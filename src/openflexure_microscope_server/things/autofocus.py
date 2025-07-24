@@ -696,6 +696,9 @@ class AutofocusThing(lt.Thing):
 
         :param captures: a list of the capture objects to for testing if the
             sharpness has converged in the centre
+        :param method: a string of the method to check results. "peak" is
+            simply the location of the peak image, "stringent" checks the
+            shape of the peak around the focused image
 
         :returns: A tuple with two values:
 
