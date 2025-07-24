@@ -650,7 +650,9 @@ class AutofocusThing(lt.Thing):
 
             # If the number of images is enough to test, test them
             if len(captures) >= stack_parameters.min_images_to_test:
-                result, capture_id = self.check_stack_result(captures[ims_to_check])
+                result, capture_id = self.check_stack_result(
+                    captures[ims_to_check], method="stringent"
+                )
 
                 if result == "success":
                     return True, captures, capture_id
@@ -688,7 +690,7 @@ class AutofocusThing(lt.Thing):
         )
 
     def check_stack_result(
-        self, captures: list[CaptureInfo]
+        self, captures: list[CaptureInfo], method: Literal["peak", "stringent"] = "peak"
     ) -> tuple[Literal["success", "continue", "restart"], int]:
         """Check if the sharpest image in a list of captures is central enough.
 
@@ -731,4 +733,13 @@ class AutofocusThing(lt.Thing):
             return "restart", capture_id
         if sharpest_index >= sharpness_length - exclusion_range:
             return "continue", capture_id
-        return "success", capture_id
+        if method == "peak":
+            return "success", capture_id
+        # If the method isn't "peak", then a more stringent check;
+        # are all sharpnesses up to the peak increasing, and all after it decreasing?
+        approach = [x.sharpness for x in captures[:sharpest_index]]
+        recede = [x.sharpness for x in captures[sharpest_index:]]
+
+        if sorted(approach) == approach and sorted(recede, reverse=True):
+            return "success", capture_id
+        return "continue", capture_id
