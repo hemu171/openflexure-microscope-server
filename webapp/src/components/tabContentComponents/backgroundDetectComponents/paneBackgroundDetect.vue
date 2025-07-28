@@ -1,60 +1,43 @@
 <template>
   <div class="uk-padding-small">
-    <div v-show="!backendOK" class="uk-alert-danger">
-      The background detect Thing seems to be missing or incompatible.
-    </div>
-    <div v-show="backendOK">
+    <div>
       <ul uk-accordion="multiple: true">
         <li>
           <a class="uk-accordion-title" href="#">Settings</a>
           <div class="uk-accordion-content">
-            <div class="uk-margin">
-              <propertyControl
-                thing-name="background_detect"
-                property-name="tolerance"
-                label="Tolerance"
-              />
-            </div>
-            <div class="uk-margin">
-              <propertyControl
-                thing-name="background_detect"
-                property-name="fraction"
-                label="Sample Coverage Required (%)"
-              />
-            </div>
-            <div class="uk-margin">
-              <action-button
-                thing="background_detect"
-                action="background_fraction"
-                submit-label="Check Coverage"
-                :can-terminate="false"
-                :poll-interval="0.1"
-                @response="alertBackgroundFraction"
-                @error="backgroundDetectError"
-              />
-            </div>
+            <input-from-schema
+              v-if="backgroundDetectorStatus"
+              v-model="backgroundDetectorStatus.settings"
+              :data-schema="backgroundDetectorStatus.settings_schema"
+              label=""
+              @requestUpdate="readSettings"
+              @sendValue="writeSettings"
+            />
           </div>
         </li>
       </ul>
       <div class="uk-margin">
         <action-button
-          thing="background_detect"
+          thing="camera"
           action="set_background"
           submit-label="Set Background"
           :can-terminate="false"
           :poll-interval="0.1"
           @response="alertBackgroundSet"
+          @error="modalError"
         />
       </div>
       <div class="uk-margin">
+        <!--Once status is read this should be disabled id not ready..-->
         <action-button
-          thing="background_detect"
+          thing="camera"
           action="image_is_sample"
           submit-label="Check Current Image"
+          :isDisabled="!ready"
           :can-terminate="false"
           :poll-interval="0.1"
           @response="alertImageLabel"
-          @error="backgroundDetectError"
+          @error="modalError"
         />
       </div>
     </div>
@@ -63,39 +46,54 @@
 
 <script>
 import ActionButton from "../../labThingsComponents/actionButton.vue";
-import propertyControl from "../../labThingsComponents/propertyControl.vue";
+import InputFromSchema from "../../labThingsComponents/inputFromSchema.vue";
 
 export default {
   components: {
     ActionButton,
-    propertyControl
+    InputFromSchema
+  },
+
+  data() {
+    return {
+      backgroundDetectorStatus: undefined,
+    };
   },
 
   computed: {
-    backendOK() {
-      return this.thingAvailable("background_detect");
+    ready() {
+      const status = this.backgroundDetectorStatus;
+      return status && status.ready === true;
     }
   },
 
   methods: {
-    alertBackgroundFraction(r) {
-      let fraction = r.output;
-      // let percentage = (fraction * 100).toFixed(0);
-      this.modalNotify(`Current image is ${fraction.toFixed(0)}% background.`);
-    },
     alertBackgroundSet() {
       this.modalNotify(`Background image has been updated`);
     },
     alertImageLabel(r) {
-      let label = r.output === true ? "sample" : "background";
-      this.modalNotify(`Current image is ${label}`);
+      let label = r.output[0] ? "sample" : "background";
+      this.modalNotify(`Current image is ${label} (${r.output[1]})`);
     },
-    backgroundDetectError() {
-      this.modalError(
-        "Background detection failed, most likely you need to set a background image." +
-          " There may be more information in the log."
+    readSettings: async function() {
+      this.backgroundDetectorStatus = await this.readThingProperty(
+        "camera",
+        "background_detector_status"
+      );
+    },
+    writeSettings: async function(requestedValue) {
+      await this.invokeAction(
+        "camera",
+        "update_detector_settings",
+        {"data": requestedValue}
       );
     }
+  },
+  async created() {
+    this.backgroundDetectorStatus = await this.readThingProperty(
+      "camera",
+      "background_detector_status"
+    );
   }
 };
 </script>
