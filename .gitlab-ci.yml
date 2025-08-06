@@ -159,6 +159,11 @@ combined-tests:
       coverage_report:
         coverage_format: cobertura
         path: coverage.xml
+    paths:
+      - openapi.json
+      - thing_descriptions.json
+      - openapi_simulation.json
+      - thing_descriptions_simulation.json
 
 # Generate and validate OpenAPI description - needs updating to work with v3
 # openapi:
