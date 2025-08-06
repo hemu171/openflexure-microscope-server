@@ -241,14 +241,14 @@ class SimulatedCamera(BaseCamera):
             self._capture_thread = Thread(target=self._capture_frames)
             self._capture_thread.start()
 
-    @lt.thing_property
+    @lt.property
     def stream_active(self) -> bool:
         """Whether the MJPEG stream is active."""
         if self._capture_enabled and self._capture_thread:
             return self._capture_thread.is_alive()
         return False
 
-    noise_level = lt.ThingProperty(float, 2.0)
+    noise_level: float = lt.property(default=2.0)
 
     def _capture_frames(self):
         portal = lt.get_blocking_portal(self)
@@ -344,7 +344,7 @@ class SimulatedCamera(BaseCamera):
             raise RuntimeError("Sample is already in place.")
         self._show_sample = True
 
-    @lt.thing_property
+    @lt.property
     def secondary_calibration_actions(self) -> list[ActionButton]:
         """The calibration actions that appear only in settings panel."""
         return [
@@ -352,7 +352,7 @@ class SimulatedCamera(BaseCamera):
             action_button_for(self.remove_sample, submit_label="Remove Sample"),
         ]
 
-    @lt.thing_property
+    @lt.property
     def manual_camera_settings(self) -> list[PropertyControl]:
         """The camera settings to expose as property controls in the settings panel."""
         return [property_control_for(self, "noise_level", label="Noise Level")]

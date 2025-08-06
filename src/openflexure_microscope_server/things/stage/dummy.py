@@ -36,10 +36,8 @@ class DummyStage(BaseStage):
     def __exit__(self, _exc_type, _exc_value, _traceback):
         """Nothing to do when the Thing context manager is closed."""
 
-    axis_inverted = lt.ThingSetting(
-        initial_value={"x": True, "y": False, "z": False},
-        model=Mapping[str, bool],
-        readonly=True,
+    axis_inverted: Mapping[str, bool] = lt.setting(
+        default={"x": True, "y": False, "z": False}, readonly=True
     )
     """Used to convert coordinates between the program frame and the hardware frame."""
 

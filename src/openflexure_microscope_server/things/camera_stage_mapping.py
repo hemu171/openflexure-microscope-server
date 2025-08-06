@@ -199,7 +199,7 @@ class CameraStageMapper(lt.Thing):
 
         return data
 
-    @lt.thing_property
+    @lt.property
     def image_to_stage_displacement_matrix(
         self,
     ) -> Optional[List[List[float]]]:  # 2x2 integer array
@@ -229,12 +229,10 @@ class CameraStageMapper(lt.Thing):
         ]
         return np.array(displacement_matrix).tolist()
 
-    last_calibration = lt.ThingSetting(
-        initial_value=None, model=Optional[dict], readonly=True
-    )
+    last_calibration: Optional[dict] = lt.setting(default=None, readonly=True)
     """The most recent CSM calibration."""
 
-    @lt.thing_property
+    @lt.property
     def image_resolution(self) -> Optional[Tuple[float, float]]:
         """The image size used to calibrate the image_to_stage_displacement_matrix."""
         if self.last_calibration is None:
@@ -272,7 +270,7 @@ class CameraStageMapper(lt.Thing):
         )
         stage.move_relative(x=relative_move[0], y=relative_move[1])
 
-    @lt.thing_property
+    @lt.property
     def thing_state(self) -> dict[str, Any]:
         """Summary metadata describing the current state of the Thing."""
         return {

@@ -212,7 +212,7 @@ class BaseCamera(lt.Thing):
             self.mjpeg_stream._streaming = False
             self.lores_mjpeg_stream._streaming = False
 
-    @lt.thing_property
+    @lt.property
     def stream_active(self) -> bool:
         """Whether the MJPEG stream is active."""
         raise NotImplementedError(
@@ -237,7 +237,7 @@ class BaseCamera(lt.Thing):
             "CameraThings must define their own capture_array method"
         )
 
-    downsampled_array_factor = lt.ThingProperty(int, 2)
+    downsampled_array_factor: int = lt.property(default=2)
     """The downsampling factor when calling capture_downsampled_array."""
 
     @lt.thing_action
@@ -460,7 +460,7 @@ class BaseCamera(lt.Thing):
         except Exception as e:
             raise IOError(f"An error occurred while saving {jpeg_path}") from e
 
-    settling_time = lt.ThingSetting(float, 0.2)
+    settling_time: float = lt.setting(default=0.2)
     """The settling time when calling the ``settle()`` method."""
 
     @lt.thing_action
@@ -476,24 +476,24 @@ class BaseCamera(lt.Thing):
         time.sleep(self.settling_time)
         self.discard_frames()
 
-    @lt.thing_property
+    @lt.property
     def primary_calibration_actions(self) -> list[ActionButton]:
         """The calibration actions for both calibration wizard and settings panel."""
         return []
 
-    @lt.thing_property
+    @lt.property
     def secondary_calibration_actions(self) -> list[ActionButton]:
         """The calibration actions that appear only in settings panel."""
         return []
 
-    @lt.thing_property
+    @lt.property
     def manual_camera_settings(self) -> list[PropertyControl]:
         """The camera settings to expose as property controls in the settings panel."""
         return []
 
     # Note that the default detector name is set at init. This is over written if
     # setting is loaded from disk.
-    @lt.thing_setting
+    @lt.setting
     def detector_name(self) -> str:
         """The name of the active background selector."""
         return self._detector_name
@@ -510,7 +510,7 @@ class BaseCamera(lt.Thing):
         """The active background detector instance."""
         return self.background_detectors[self.detector_name]
 
-    @lt.thing_property
+    @lt.property
     def background_detector_status(self) -> BackgroundDetectorStatus:
         """The status of the active detector for the UI."""
         return self.active_detector.status
@@ -531,7 +531,7 @@ class BaseCamera(lt.Thing):
         # Manually save settings as the setter is not called.
         self.save_settings()
 
-    @lt.thing_setting
+    @lt.setting
     def background_detector_data(self) -> dict:
         """The data for each background detector, used to save to disk."""
         data = {}

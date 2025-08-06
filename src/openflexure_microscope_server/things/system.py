@@ -43,7 +43,7 @@ class OpenFlexureSystem(lt.Thing):
 
     _microscope_id: Optional[str] = None
 
-    @lt.thing_setting
+    @lt.setting
     def microscope_id(self) -> UUID:
         """A unique identifier for this microscope."""
         if self._microscope_id is None:
@@ -55,14 +55,14 @@ class OpenFlexureSystem(lt.Thing):
         # TODO make read only but still settable from disk
         self._microscope_id = uuid
 
-    @lt.thing_property
+    @lt.property
     def hostname(self) -> str:
         """The hostname of the microscope, as reported by its operating system."""
         return socket.gethostname()
 
     _version_data: Optional[VersionData] = None
 
-    @lt.thing_property
+    @lt.property
     def version_data(self) -> VersionData:
         """The version string and version source for the server.
 
@@ -77,7 +77,7 @@ class OpenFlexureSystem(lt.Thing):
             self._version_data = robust_version_strings()
         return self._version_data
 
-    @lt.thing_property
+    @lt.property
     def is_raspberrypi(self) -> bool:
         """Return True if running on a Raspberry Pi."""
         return os.path.exists("/usr/bin/raspi-config")

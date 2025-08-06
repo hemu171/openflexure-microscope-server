@@ -67,28 +67,21 @@ class BaseStage(lt.Thing):
                 "_hardware_move_relative and/or _hardware_move_absolute instead."
             )
 
-    @lt.thing_property
+    @lt.property
     def axis_names(self) -> Sequence[str]:
         """The names of the stage's axes, in order."""
         return self._axis_names
 
-    @lt.thing_property
+    @lt.property
     def position(self) -> Mapping[str, int]:
         """Current position of the stage."""
         return self._apply_axis_direction(self._hardware_position)
 
-    moving = lt.ThingProperty(
-        bool,
-        False,
-        readonly=True,
-        observable=True,
-    )
+    moving: bool = lt.property(default=False, readonly=True)
     """Whether the stage is in motion."""
 
-    axis_inverted = lt.ThingSetting(
-        initial_value={"x": False, "y": False, "z": False},
-        model=Mapping[str, bool],
-        readonly=True,
+    axis_inverted: Mapping[str, bool] = lt.setting(
+        default={"x": False, "y": False, "z": False}, readonly=True
     )
     """Used to convert coordinates between the program frame and the hardware frame."""
 

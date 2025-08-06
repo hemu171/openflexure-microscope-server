@@ -435,19 +435,13 @@ class AutofocusThing(lt.Thing):
                     stage.move_absolute(z=peak_height)
             return heights.tolist(), sizes.tolist()
 
-    stack_images_to_save = lt.ThingSetting(
-        initial_value=1,
-        model=int,
-    )
+    stack_images_to_save: int = lt.setting(default=1)
     """The number of images to save in a stack.
 
     Defaults to 1 unless you need to see either side of focus
     """
 
-    stack_min_images_to_test = lt.ThingSetting(
-        initial_value=9,
-        model=int,
-    )
+    stack_min_images_to_test: int = lt.setting(default=9)
     """The minimum number of images to capture in a stack.
 
     This many images are captures and tested for focus, if the focus is not central
@@ -457,7 +451,7 @@ class AutofocusThing(lt.Thing):
     Defaults to 9 which balances reliability and speed/
     """
 
-    stack_dz = lt.ThingSetting(initial_value=50, model=int)
+    stack_dz: int = lt.setting(default=50)
     """Distance in steps between images in a z-stack.
 
     Suggested values:

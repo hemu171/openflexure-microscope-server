@@ -212,7 +212,7 @@ class SmartScanThing(lt.Thing):
                 "of motion."
             )
 
-    @lt.thing_property
+    @lt.property
     def latest_scan_name(self) -> Optional[str]:
         """The name of the last scan to be started."""
         return self._latest_scan_name
@@ -587,51 +587,30 @@ class SmartScanThing(lt.Thing):
             raise HTTPException(404, "File not found")
         return FileResponse(preview_path)
 
-    save_resolution = lt.ThingSetting(
-        initial_value=(1640, 1232),
-        model=tuple[int, int],
-    )
+    save_resolution: tuple[int, int] = lt.setting(default=(1640, 1232))
     """A tuple of the image resolution to capture."""
 
-    max_range = lt.ThingSetting(
-        initial_value=45000,
-        model=int,
-    )
+    max_range: int = lt.setting(default=45000)
     """The maximum distance in steps from the centre of the scan."""
 
-    stitch_tiff = lt.ThingSetting(
-        initial_value=False,
-        model=bool,
-    )
+    stitch_tiff: bool = lt.setting(default=False)
     """Whether or not to also produce a pyramidal tiff at the end of a scan."""
 
-    skip_background = lt.ThingSetting(
-        initial_value=True,
-        model=bool,
-    )
+    skip_background: bool = lt.setting(default=True)
     """Whether to detect and skip empty fields of view.
 
     This uses the settings from the ``BackgroundDetectThing``."""
 
-    autofocus_dz = lt.ThingSetting(
-        initial_value=1000,
-        model=int,
-    )
+    autofocus_dz: int = lt.setting(default=1000)
     """The z distance to perform an autofocus in steps."""
 
-    overlap = lt.ThingSetting(
-        initial_value=0.45,
-        model=float,
-    )
+    overlap: float = lt.setting(default=0.45)
     """The fraction (0-1) that adjacent images should overlap in x or y."""
 
-    stitch_automatically = lt.ThingSetting(
-        initial_value=True,
-        model=bool,
-    )
+    stitch_automatically: bool = lt.setting(default=True)
     """Whether to run a final stitch at the end of a successful scan."""
 
-    @lt.thing_property
+    @lt.property
     def scans(self) -> list[scan_directories.ScanInfo]:
         """All the available scans.
 
@@ -740,7 +719,7 @@ class SmartScanThing(lt.Thing):
             scan_name=self.latest_scan_name, filename="preview.jpg", check_exists=True
         )
 
-    @lt.thing_property
+    @lt.property
     def latest_preview_stitch_time(self) -> Optional[float]:
         """The modification time of the latest preview image, to allow live updating.
 
@@ -828,10 +807,8 @@ class SmartScanThing(lt.Thing):
     ) -> CompletedProcess:
         """Run a  subprocess and log any output.
 
-        Raises:
-            ChildProcessError if exit code is not zero
-            InvocationCancelledError if the action is cancelled.
-
+        :raises ChildProcessError: if exit code is not zero
+        :raises InvocationCancelledError: if the action is cancelled.
         """
         logger.info(f"Running command in subprocess: `{' '.join(cmd)}`")
 

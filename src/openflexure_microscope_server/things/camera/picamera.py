@@ -144,31 +144,20 @@ class StreamingPiCamera2(BaseCamera):
             # a server. But we know this, so we ignore the error.
             pass
 
-    stream_resolution = lt.ThingProperty(
-        tuple[int, int],
-        initial_value=(820, 616),
-    )
+    stream_resolution: tuple[int, int] = lt.property(default=(820, 616))
     """Resolution to use for the MJPEG stream."""
 
-    mjpeg_bitrate = lt.ThingProperty(
-        Optional[int],
-        initial_value=100000000,
-    )
+    mjpeg_bitrate: Optional[int] = lt.property(default=100000000)
     """Bitrate for MJPEG stream (None for default)."""
 
-    stream_active = lt.ThingProperty(
-        bool,
-        initial_value=False,
-        observable=True,
-        readonly=True,
-    )
+    stream_active: bool = lt.property(default=False, readonly=True)
     """Whether the MJPEG stream is active."""
 
     def save_settings(self):
         """Override save_settings to ensure that camera properties don't recurse.
 
         This method is run by any Thing when a ThingSetting is saved. However, the
-        method reads the thing_setting. As reading the thing setting talks to the
+        method reads the setting. As reading the thing setting talks to the
         camera and calls save_settings if the value is not as expected, this could
         cause recursion. Also this means that saving one setting causes all others
         to be read each time.
@@ -183,7 +172,7 @@ class StreamingPiCamera2(BaseCamera):
 
     _analogue_gain: float = 1.0
 
-    @lt.thing_setting
+    @lt.setting
     def analogue_gain(self) -> float:
         """The Analogue gain applied by the camera sensor."""
         if not self._setting_save_in_progress and self.streaming:
@@ -203,7 +192,7 @@ class StreamingPiCamera2(BaseCamera):
 
     _colour_gains: tuple[float, float] = (1.0, 1.0)
 
-    @lt.thing_setting
+    @lt.setting
     def colour_gains(self) -> tuple[float, float]:
         """The red and blue colour gains, must be between 0.0 and 32.0."""
         if not self._setting_save_in_progress and self.streaming:
@@ -223,7 +212,7 @@ class StreamingPiCamera2(BaseCamera):
 
     _exposure_time: int = 0
 
-    @lt.thing_setting
+    @lt.setting
     def exposure_time(self) -> int:
         """The camera exposure time in microseconds.
 
@@ -265,7 +254,7 @@ class StreamingPiCamera2(BaseCamera):
 
     _sensor_modes = None
 
-    @lt.thing_property
+    @lt.property
     def sensor_modes(self) -> list[SensorMode]:
         """All the available modes the current sensor supports."""
         if not self._sensor_modes:
@@ -275,7 +264,7 @@ class StreamingPiCamera2(BaseCamera):
 
     _sensor_mode: Optional[dict] = None
 
-    @lt.thing_property
+    @lt.property
     def sensor_mode(self) -> Optional[SensorModeSelector]:
         """The intended sensor mode of the camera."""
         if self._sensor_mode is None:
@@ -298,13 +287,13 @@ class StreamingPiCamera2(BaseCamera):
         with self._streaming_picamera(pause_stream=True):
             pass
 
-    @lt.thing_property
+    @lt.property
     def sensor_resolution(self) -> Optional[tuple[int, int]]:
         """The native resolution of the camera's sensor."""
         with self._streaming_picamera() as cam:
             return cam.sensor_resolution
 
-    tuning = lt.ThingSetting(Optional[dict], None, readonly=True)
+    tuning: Optional[dict] = lt.setting(default=None, readonly=True)
     """The Raspberry PiCamera Tuning File JSON."""
 
     def _initialise_picamera(self):
@@ -528,7 +517,7 @@ class StreamingPiCamera2(BaseCamera):
         with self._streaming_picamera() as cam:
             return cam.capture_array(stream_name, wait=wait)
 
-    @lt.thing_property
+    @lt.property
     def camera_configuration(self) -> Mapping:
         """The "configuration" dictionary of the picamera2 object.
 
@@ -599,7 +588,7 @@ class StreamingPiCamera2(BaseCamera):
         piexif.insert(piexif.dump(exif_dict), path)
         return JPEGBlob.from_temporary_directory(folder, fname)
 
-    @lt.thing_property
+    @lt.property
     def capture_metadata(self) -> dict:
         """Return the metadata from the camera."""
         with self._streaming_picamera() as cam:
@@ -683,7 +672,7 @@ class StreamingPiCamera2(BaseCamera):
             recalibrate_utils.set_static_lst(self.tuning, L, Cr, Cb)
             self._initialise_picamera()
 
-    @lt.thing_property
+    @lt.property
     def colour_correction_matrix(
         self,
     ) -> tuple[float, float, float, float, float, float, float, float, float]:
@@ -783,7 +772,7 @@ class StreamingPiCamera2(BaseCamera):
             )
             self._initialise_picamera()
 
-    @lt.thing_property
+    @lt.property
     def primary_calibration_actions(self) -> list[ActionButton]:
         """The calibration actions for both calibration wizard and settings panel."""
         return [
@@ -822,7 +811,7 @@ class StreamingPiCamera2(BaseCamera):
             ),
         ]
 
-    @lt.thing_property
+    @lt.property
     def secondary_calibration_actions(self) -> list[ActionButton]:
         """The calibration actions that appear only in settings panel."""
         return [
@@ -838,7 +827,7 @@ class StreamingPiCamera2(BaseCamera):
             ),
         ]
 
-    @lt.thing_property
+    @lt.property
     def manual_camera_settings(self) -> list[PropertyControl]:
         """The camera settings to expose as property controls in the settings panel."""
         return [
@@ -865,7 +854,7 @@ class StreamingPiCamera2(BaseCamera):
             ),
         ]
 
-    @lt.thing_property
+    @lt.property
     def lens_shading_tables(self) -> Optional[LensShading]:
         """The current lens shading (i.e. flat-field correction).
 
@@ -968,7 +957,7 @@ class StreamingPiCamera2(BaseCamera):
             recalibrate_utils.copy_alsc_section(self.default_tuning, self.tuning)
             self._initialise_picamera()
 
-    @lt.thing_property
+    @lt.property
     def lens_shading_is_static(self) -> bool:
         """Whether the lens shading is static.
 
