@@ -83,7 +83,7 @@ def subscribe_to_mjpeg_stream() -> subprocess.Popen:
 
     :returns: The Popen object for the ongoing process.
 
-    :raises: RuntimeError if the stream is not still connected after 2s
+    :raises RuntimeError: if the stream is not still connected after 2s
     """
     # Use nohup to stop process hanging up unexpectedly. Explicitly forward stream
     # to /dev/null to keep curl connected.

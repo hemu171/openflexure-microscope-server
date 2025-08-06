@@ -209,11 +209,9 @@ class ScanPlanner:
     ) -> None:
         """Mark the location as visited.
 
-        Args:
-            xyz_pos: the x_y_z position
-            imaged: true if an image was taken, false if not (due to background detect)
-            focused: true if autofocus completed successfully
-
+        :param xyz_pos: the x_y_z position
+        :param imaged: true if an image was taken, false if not (due to background detect)
+        :param focused: true if autofocus completed successfully
         """
         # ensure is tuple!
         xyz_pos = enforce_xyz_tuple(xyz_pos)
@@ -286,11 +284,9 @@ class SmartSpiral(ScanPlanner):
     ) -> None:
         """Mark the location as visited. Adjust extra positions accordingly.
 
-        Args:
-            xyz_pos: the x_y_z position
-            imaged: true if an image was taken, false if not (due to background detect)
-            focused: true if autofocus completed successfully
-
+        :param xyz_pos: the x_y_z position
+        :param imaged: true if an image was taken, false if not (due to background detect)
+        :param focused: true if autofocus completed successfully
         """
         # First call the base class to update the positions
         super().mark_location_visited(xyz_pos, imaged, focused)
