@@ -100,3 +100,7 @@ openflexure/
 
 # Hypothesis
 .hypothesis
+
+# OpenAPI and Thing Descriptions
+openapi.json
+thing_descriptions.json
