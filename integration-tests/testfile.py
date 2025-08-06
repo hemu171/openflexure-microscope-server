@@ -11,8 +11,10 @@ from typing import Optional
 import subprocess
 import os
 import shutil
+import json
 from time import sleep, time
 
+import httpx
 from PIL import Image
 
 import labthings_fastapi as lt
@@ -50,6 +52,7 @@ def main() -> None:
         error_if_server_not_started(server_process, timeout=15)
 
         test_client_connection()
+        download_api_descriptions()
 
         # This also sleeps for 2s and checks it is still connected
         subscriber_process = subscribe_to_mjpeg_stream()
@@ -76,6 +79,20 @@ def test_client_connection() -> None:
     print(f"Successfully grabbed image of size {img.size}")
     assert img.size == (820, 616)
     print("Successfully grabbed image from camera mjpeg stream")
+
+
+def download_api_descriptions() -> None:
+    """Check we can retrieve the Thing Descriptions and OpenAPI docs.
+
+    These will be uploaded as artifacts.
+    """
+    client = httpx.Client()
+    openapi_response = client.get("http://localhost:5000/openapi.json")
+    with open("openapi_simulation.json", mode="w") as file:
+        json.dump(openapi_response.json(), file, indent=4)
+    td_response = client.get("http://localhost:5000/thing_descriptions")
+    with open("thing_descriptions_simulation.json", mode="w") as file:
+        json.dump(td_response.json(), file, indent=4)
 
 
 def subscribe_to_mjpeg_stream() -> subprocess.Popen:

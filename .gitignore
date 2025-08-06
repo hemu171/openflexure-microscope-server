@@ -103,4 +103,6 @@ openflexure/
 
 # OpenAPI and Thing Descriptions
 openapi.json
+openapi_simulation.json
 thing_descriptions.json
+thing_descriptions_simulation.json
