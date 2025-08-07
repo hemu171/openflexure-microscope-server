@@ -154,11 +154,9 @@ combined-tests:
   coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
   artifacts:
     when: always
-    reports:
-      junit: report.xml
-      coverage_report:
-        coverage_format: cobertura
-        path: coverage.xml
+    paths:
+      - openapi.json
+      - thing_descriptions.json
 
 # Generate and validate OpenAPI description - needs updating to work with v3
 # openapi:
@@ -229,6 +227,10 @@ server_integration_tests:
       artifacts: true
   script:
     - integration-tests/testfile.py
+  artifacts:
+    paths:
+      - thing_descriptions_simulation.json
+      - openapi_simulation.json
 
 
 # # Package application into distribution tarball

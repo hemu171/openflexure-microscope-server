@@ -118,3 +118,13 @@ def test_camera_stage_mapping_calibration(client):
     camera.settling_time = 0
     camera_stage_mapping = lt.ThingClient.from_url("/camera_stage_mapping/", client)
     camera_stage_mapping.calibrate_xy()
+
+
+def test_generate_apidocs(client):
+    """Generate and save the API documentation as Thing Descriptions and OpenAPI."""
+    td_response = client.get("/thing_descriptions/")
+    with open("thing_descriptions.json", mode="w") as f:
+        json.dump(td_response.json(), f, indent=4)
+    openapi_response = client.get("/openapi.json")
+    with open("openapi.json", mode="w") as f:
+        json.dump(openapi_response.json(), f, indent=4)
