@@ -46,6 +46,10 @@ STITCHING_CMD = "openflexure-stitch"
 STITCHING_RESOLUTION = (820, 616)
 
 
+class SubprocessOOMKilledError(MemoryError):
+    """Exception called when stitch is killed by Linux out of memory."""
+
+
 class ScanNotRunningError(RuntimeError):
     """Exception called when scan not running that requires a scan to be running."""
 
@@ -868,6 +872,10 @@ class SmartScanThing(lt.Thing):
 
         if process.poll() == 0:
             logger.info("Stitching complete")
+        elif process.poll() == -9:
+            raise SubprocessOOMKilledError(
+                "Stitching was killed due to insufficient memory."
+            )
         else:
             raise ChildProcessError(f"Subprocess {cmd[0]} exited with an error.")
 
