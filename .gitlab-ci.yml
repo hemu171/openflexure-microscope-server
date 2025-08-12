@@ -4,6 +4,18 @@ include:
   - project: 'openflexure/ci-templates'
     file: '/javascript.yml'
 
+.javascript_webapp:
+  extends: .javascript
+  variables:
+    JS_IMAGE: node:18
+    JS_PATH: webapp
+    JS_CACHE_PATH: webapp/node_modules
+
+.python_toml:
+  rules:
+    - changes:
+        - "pyproject.toml"
+
 stages:
   - prepare
   - analysis
@@ -56,9 +68,6 @@ ruff-checks:
     - ruff check
     - ruff format --check
   # Only run on changed python files
-  rules:
-    - changes:
-        - "**/*.py"
 
 # Increased checking of the code with ruff this is allowed to fail
 # while we improve the code quality. Rules from this are
@@ -87,14 +96,12 @@ mypy:
         coverage_format: cobertura
         path: mypy/cobertura.xml
 
-  rules:
-    - changes:
-        - "**/*.py"
-
 # Python unit tests with PyTest
 pytest:
   stage: testing
-  extends: .python
+  extends:
+    - .python
+    - .python_toml
   script:
     - pytest
     - mv .coverage .coverage.main
@@ -105,15 +112,12 @@ pytest:
       - report.xml
       - .coverage.main
 
-  rules:
-    - changes:
-        - "**/*.py"
-        - "pyproject.toml"
-
 # Combine CI coverage with coverage from Picamera
 combined-tests:
   stage: testing
-  extends: .python
+  extends:
+    - .python
+    - .python_toml
   needs:
     - job: pytest
       artifacts: true
@@ -132,28 +136,18 @@ combined-tests:
         coverage_format: cobertura
         path: coverage.xml
 
-  rules:
-    - changes:
-        - "**/*.py"
-        - "pyproject.toml"
-
 # JavaScript linting with ESLint (via Vue CLI)
 eslint:
   stage: analysis
-  extends: .javascript
+  extends: .javascript_webapp
   script:
     # Build JS application for production
     - npm run lint
-  # Only run on JS file changes
-  rules:
-    - changes:
-        - "**/*.js"
-        - "**/*.vue"
 
 # Build JS app
 build:
   stage: build
-  extends: .javascript
+  extends: .javascript_webapp
   script:
     - export NODE_OPTIONS=--openssl-legacy-provider
     # Build JS application for production
