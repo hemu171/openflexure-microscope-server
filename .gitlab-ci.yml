@@ -9,7 +9,7 @@ include:
   variables:
     JS_IMAGE: node:18
     JS_PATH: webapp
-    JS_CACHE_PATH: 'webapp/node_modules'
+    JS_CACHE_PATH: webapp/node_modules
 
 .python_toml:
   rules:
