@@ -11,6 +11,13 @@ include:
     JS_PATH: webapp
     JS_CACHE_PATH: webapp/node_modules
 
+.rules_common:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "tag"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
 stages:
   - prepare
   - analysis
@@ -20,6 +27,7 @@ stages:
   - package
   - deploy
 
+# Only runs when .meta/Dockerfile is edited
 meta-build-image:
   image: docker:stable
   services:
@@ -38,24 +46,23 @@ meta-build-image:
 # Check webapp and server have matching version string
 version-check:
   stage: analysis
+  extends: .rules_common
   #use a base python image as nothing needs to be installed
   image: python:3.11
   script:
     - ./check_version_sync.py
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_PIPELINE_SOURCE == "tag"
-    - if: $CI_PIPELINE_SOURCE == "web"
 
 # A job to protect reviewers from Julian's terrible spelling.
 spelling:
   stage: analysis
-  extends: .python
+  extends:
+    - .python
+    - .rules_common
   script:
     - codespell .
 
 # Python static analysis and formatting with ruff
+# Only runs when a .py file is edited
 ruff-checks:
   stage: analysis
   extends: .python
@@ -67,6 +74,7 @@ ruff-checks:
 # Increased checking of the code with ruff this is allowed to fail
 # while we improve the code quality. Rules from this are
 # slowly moved into the main check
+# Only runs when a .py file is edited
 ruff-lint-increased:
   stage: analysis
   extends: .python
@@ -76,6 +84,7 @@ ruff-lint-increased:
 
 
 # Python type checking with Mypy
+# Only runs when a .py file is edited
 mypy:
   stage: analysis
   extends: .python
@@ -92,6 +101,7 @@ mypy:
         path: mypy/cobertura.xml
 
 # Python unit tests with PyTest
+# Only runs when a .py file is edited
 pytest:
   stage: testing
   extends: .python
@@ -106,6 +116,7 @@ pytest:
       - .coverage.main
 
 # Combine CI coverage with coverage from Picamera
+# Only runs when a .py file is edited
 combined-tests:
   stage: testing
   extends: .python
@@ -128,6 +139,7 @@ combined-tests:
         path: coverage.xml
 
 # JavaScript linting with ESLint (via Vue CLI)
+# Only runs when a .js or .vue file is edited
 eslint:
   stage: analysis
   extends: .javascript_webapp
@@ -138,7 +150,9 @@ eslint:
 # Build JS app
 build:
   stage: build
-  extends: .javascript_webapp
+  extends:
+    - .javascript_webapp
+    - .rules_common
   script:
     - export NODE_OPTIONS=--openssl-legacy-provider
     # Build JS application for production
@@ -149,6 +163,7 @@ build:
     paths:
       - "src/openflexure_microscope_server/static/"
 
+# Only runs when a .py file is edited unless the commit branch is V3
 build-docs:
   extends: .python
   stage: build
@@ -172,8 +187,12 @@ build-docs:
   environment:
     name: review/$CI_COMMIT_REF_SLUG
     url: https://$CI_PROJECT_ROOT_NAMESPACE.gitlab.io/-/openflexure-microscope-server/-/jobs/$JOB_ID/artifacts/apidocs/index.html
+  rules:
+    - !reference [.python, rules]
+    # So that 'pages' job at the end always works
+    - if: '$CI_COMMIT_BRANCH == "v3"'
 
-
+# Only runs when a .py file is edited
 server_integration_tests:
   extends: .python
   stage: integration
