@@ -3,6 +3,8 @@
 Currently these tests don't test the Thing itself, just surrounding functionality
 """
 
+# TODO - REMOVE. THIS IS FOR CI TESTING
+
 from typing import Optional
 from random import randint
 
