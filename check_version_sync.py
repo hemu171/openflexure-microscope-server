@@ -1,6 +1,6 @@
 #! /usr/bin/env python3
 """Check that the npm version string matches the Python version string exactly."""
-# TODO
+
 import json
 import tomllib
 import os
