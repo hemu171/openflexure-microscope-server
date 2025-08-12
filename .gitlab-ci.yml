@@ -105,6 +105,11 @@ pytest:
       - report.xml
       - .coverage.main
 
+  rules:
+    - changes:
+        - "src/**/*.py"
+        - "pyproject.toml"
+
 # Combine CI coverage with coverage from Picamera
 combined-tests:
   stage: testing
@@ -126,6 +131,11 @@ combined-tests:
       coverage_report:
         coverage_format: cobertura
         path: coverage.xml
+
+  rules:
+    - changes:
+        - "src/**/*.py"
+        - "pyproject.toml"
 
 # JavaScript linting with ESLint (via Vue CLI)
 eslint:
