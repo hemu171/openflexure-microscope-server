@@ -16,3 +16,4 @@ module.exports = {
 
   extends: ["plugin:vue/recommended", "eslint:recommended", "@vue/prettier"]
 };
+// Add comment to trigger js jobs
