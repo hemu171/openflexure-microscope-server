@@ -3,6 +3,7 @@
 This does not actually run stitching. Instead it checks that the expected commands are
 generated, and the subprocess calling works as expected.
 """
+# TODO
 
 import logging
 import os
