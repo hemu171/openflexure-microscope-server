@@ -1,3 +1,9 @@
+include:
+  - project: 'openflexure/ci-templates'
+    file: '/python.yml'
+  - project: 'openflexure/ci-templates'
+    file: '/javascript.yml'
+
 stages:
   - prepare
   - analysis
@@ -17,47 +23,10 @@ meta-build-image:
     - cd .meta-testimage-python
     - docker build -t $CI_REGISTRY/openflexure/openflexure-microscope-server/testimage-python:latest .
     - docker push $CI_REGISTRY/openflexure/openflexure-microscope-server/testimage-python:latest
-  only:
-    refs:    # commented out for initial run
-      - v3
-    changes:
-      - .meta/Dockerfile
-
-
-# Re-usable block to install (and cache) Poetry and openflexure-microscope-server
-.python:
-  image: registry.gitlab.com/openflexure/openflexure-microscope-server/testimage-python
-  retry: 1
-  before_script:
-    - python --version
-    - python -m venv .venv        # NB this does not overwrite an existing cached venv
-    - source .venv/bin/activate
-    - pip install -e .[dev]
-  cache:
-    key: "${CI_COMMIT_REF_SLUG}"
-    paths:
-      - .cache/pip
-      - .venv
-  only:
-    - branches
-    - merge_requests
-    - tags
-    - web
-
-.javascript:
-  image: node:18
-  before_script:
-    - cd webapp
-    - npm install
-  cache:
-    key: "${CI_COMMIT_REF_SLUG}"
-    paths:
-      - webapp/node_modules
-  only:
-    - branches
-    - merge_requests
-    - tags
-    - web
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "v3"'
+      changes:
+        - .meta/Dockerfile
 
 # Check webapp and server have matching version string
 version-check:
@@ -66,11 +35,11 @@ version-check:
   image: python:3.11
   script:
     - ./check_version_sync.py
-  only:
-    - branches
-    - merge_requests
-    - tags
-    - web
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "tag"
+    - if: $CI_PIPELINE_SOURCE == "web"
 
 # A job to protect reviewers from Julian's terrible spelling.
 spelling:
@@ -79,12 +48,17 @@ spelling:
   script:
     - codespell .
 
-# Python static analysis with ruff
-ruff-lint:
+# Python static analysis and formatting with ruff
+ruff-checks:
   stage: analysis
   extends: .python
   script:
     - ruff check
+    - ruff format --check
+  # Only run on changed python files
+  rules:
+    - changes:
+        - "**/*.py"
 
 # Increased checking of the code with ruff this is allowed to fail
 # while we improve the code quality. Rules from this are
@@ -96,12 +70,6 @@ ruff-lint-increased:
   script:
     - ruff --config ruff-increased-checking.toml check
 
-# Python formatting with ruff
-ruff-format:
-  stage: analysis
-  extends: .python
-  script:
-    - ruff format --check
 
 # Python type checking with Mypy
 mypy:
@@ -109,8 +77,7 @@ mypy:
   extends: .python
   script:
     - mypy --cobertura-xml-report mypy --no-error-summary src | tee mypy/stdout.txt
-  after_script:
-    - cat mypy/stdout.txt | mypy-gitlab-code-quality > codequality.json
+    - mypy-gitlab-code-quality mypy/stdout.txt > codequality.json
   allow_failure: true
 
   artifacts:
@@ -120,15 +87,15 @@ mypy:
         coverage_format: cobertura
         path: mypy/cobertura.xml
 
+  rules:
+    - changes:
+        - "**/*.py"
+
 # Python unit tests with PyTest
 pytest:
   stage: testing
   extends: .python
   script:
-    # Our unit tests  create fake Git repositories. This doesn't work unless
-    # Git is configured with a name and email.
-    - git config --global user.name "Sir Unit of Test"
-    - git config --global user.email "fake@email.no"
     - pytest
     - mv .coverage .coverage.main
 #    --gitlab-code-quality-report=pytest-warnings.json # can restore when it installs ok
@@ -137,6 +104,11 @@ pytest:
     paths:
       - report.xml
       - .coverage.main
+
+  rules:
+    - changes:
+        - "**/*.py"
+        - "pyproject.toml"
 
 # Combine CI coverage with coverage from Picamera
 combined-tests:
@@ -160,19 +132,10 @@ combined-tests:
         coverage_format: cobertura
         path: coverage.xml
 
-# Generate and validate OpenAPI description - needs updating to work with v3
-# openapi:
-#   stage: testing
-#   extends: .python
-#   script:
-#     - mkdir -p docs/build/
-#     - ofm-generate-openapi -o docs/build/swagger.yaml --validate
-#   artifacts:
-#     name: "openapi"
-#     expose_as: "OpenAPI Description"
-#     expire_in: 1 week
-#     paths:
-#       - "./docs/build/swagger.yaml"
+  rules:
+    - changes:
+        - "**/*.py"
+        - "pyproject.toml"
 
 # JavaScript linting with ESLint (via Vue CLI)
 eslint:
@@ -181,6 +144,11 @@ eslint:
   script:
     # Build JS application for production
     - npm run lint
+  # Only run on JS file changes
+  rules:
+    - changes:
+        - "**/*.js"
+        - "**/*.vue"
 
 # Build JS app
 build:
@@ -230,68 +198,6 @@ server_integration_tests:
   script:
     - integration-tests/testfile.py
 
-
-# # Package application into distribution tarball
-# package:
-#   stage: package
-#   dependencies:
-#     - build
-#     - openapi
-
-#   image: ubuntu:latest
-
-#   script:
-#     # Build distribution archive
-#     - mkdir -p dist
-#     - tar -c --exclude-vcs --exclude-from .tarignore -vzf dist/openflexure-microscope-server-${CI_COMMIT_REF_NAME}.tar.gz .
-#     - tar -c --exclude-vcs --exclude-from .tarignore -vzf dist/openflexure-microscope-webapp-${CI_COMMIT_REF_NAME}.tar.gz ./openflexure_microscope_server/static/
-#     - cp docs/build/swagger.yaml dist/openflexure-microscope-api-${CI_COMMIT_REF_NAME}.yaml
-#     - cd dist/
-#     - sha256sum openflexure-microscope-server-${CI_COMMIT_REF_NAME}.tar.gz > openflexure-microscope-server-${CI_COMMIT_REF_NAME}.tar.gz.sha256
-#     - sha256sum openflexure-microscope-webapp-${CI_COMMIT_REF_NAME}.tar.gz > openflexure-microscope-webapp-${CI_COMMIT_REF_NAME}.tar.gz.sha256
-#     - sha256sum openflexure-microscope-api-${CI_COMMIT_REF_NAME}.yaml > openflexure-microscope-api-${CI_COMMIT_REF_NAME}.yaml.sha256
-
-#   artifacts:
-#     name: "dist"
-#     expire_in: 1 week
-#     paths:
-#       - "./dist/"
-
-#   only:
-#     - master
-#     - merge_requests
-#     - tags
-#     - web
-
-# # Deploy to builds.openflexure.org
-# deploy:
-#   stage: deploy
-#   dependencies:
-#     - package
-
-#   image: ubuntu:latest
-
-#   before_script:
-#     - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )"
-#     - eval $(ssh-agent -s)
-#     - ssh-add <(echo "$SSH_PRIVATE_KEY_BATH_OPENFLEXURE_BASE64" | base64 --decode)
-#     - mkdir -p ~/.ssh
-#     - echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config
-
-#   script:
-#     # Install rsync if not already installed
-#     - "which rsync || ( apt-get update -y && apt-get install rsync -y )"
-
-#     # Upload the builds folder to openflexure-microscope builds
-#     - rsync -hrvz -e ssh dist/ ci-user@openflexure.bath.ac.uk:/var/www/build/openflexure-microscope-server
-
-#     # Run update-latest.py on the build server
-#     - ssh -t ci-user@openflexure.bath.ac.uk "/var/www/build/update-latest.py"
-
-#   only:
-#     - tags
-#     - web
-
 pages:
   needs:
     - job: build-docs
@@ -303,5 +209,5 @@ pages:
   artifacts:
       paths:
       - public
-  only:
-    - v3
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "v3"'
