@@ -6,7 +6,7 @@
   >
     <loadingContent v-if="!$store.getters.ready" />
     <appContent v-if="$store.getters.ready" />
-    <!-- Runtime modals TODO REMOVE -->
+    <!-- Runtime modals -->
     <div
       id="modal-center"
       ref="keyboardManualModal"
