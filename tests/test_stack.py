@@ -1,6 +1,6 @@
 """Tests for the smart/fast stacking.
 
-Currently these tests don't test the Thing itself, just surrounding functionality
+Currently these tests don't test the Thing itself, just surrounding functionality TODO REMOVE
 """
 
 from typing import Optional
