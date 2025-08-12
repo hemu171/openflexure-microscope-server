@@ -58,7 +58,7 @@ ruff-checks:
   # Only run on changed python files
   rules:
     - changes:
-        - "src/**/*.py"
+        - "**/*.py"
 
 # Increased checking of the code with ruff this is allowed to fail
 # while we improve the code quality. Rules from this are
@@ -89,7 +89,7 @@ mypy:
 
   rules:
     - changes:
-        - "src/**/*.py"
+        - "**/*.py"
 
 # Python unit tests with PyTest
 pytest:
@@ -107,7 +107,7 @@ pytest:
 
   rules:
     - changes:
-        - "src/**/*.py"
+        - "**/*.py"
         - "pyproject.toml"
 
 # Combine CI coverage with coverage from Picamera
@@ -134,7 +134,7 @@ combined-tests:
 
   rules:
     - changes:
-        - "src/**/*.py"
+        - "**/*.py"
         - "pyproject.toml"
 
 # JavaScript linting with ESLint (via Vue CLI)
@@ -147,8 +147,8 @@ eslint:
   # Only run on JS file changes
   rules:
     - changes:
-        - "src/**/*.js"
-        - "src/**/*.vue"
+        - "**/*.js"
+        - "**/*.vue"
 
 # Build JS app
 build:
