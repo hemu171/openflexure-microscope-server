@@ -11,11 +11,6 @@ include:
     JS_PATH: webapp
     JS_CACHE_PATH: webapp/node_modules
 
-.python_toml:
-  rules:
-    - changes:
-        - "pyproject.toml"
-
 stages:
   - prepare
   - analysis
@@ -99,9 +94,7 @@ mypy:
 # Python unit tests with PyTest
 pytest:
   stage: testing
-  extends:
-    - .python
-    - .python_toml
+  extends: .python
   script:
     - pytest
     - mv .coverage .coverage.main
@@ -115,9 +108,7 @@ pytest:
 # Combine CI coverage with coverage from Picamera
 combined-tests:
   stage: testing
-  extends:
-    - .python
-    - .python_toml
+  extends: .python
   needs:
     - job: pytest
       artifacts: true
