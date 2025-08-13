@@ -106,7 +106,7 @@ mypy:
   stage: analysis
   extends: .python
   script:
-    - mkdir -p
+    - mkdir -p mypy
     # "|| true" is used for preventing job failure when mypy find errors
     - mypy src --cobertura-xml-report mypy --no-error-summary > mypy-out.txt || true
     - mypy-gitlab-code-quality < mypy-out.txt > codequality.json
