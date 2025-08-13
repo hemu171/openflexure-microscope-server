@@ -1,9 +1,20 @@
+# These templates do the following:
+# python.yml:
+# - creates a venv and installs dev dependencies
+# - configures git username and email for unit tests
+# - sets python jobs to only run when a .py file is edited
+# javascript.yml:
+# - performs npm install based on the provided image and path
+# - sets javascript jobs to only run when a .js or .vue
+#   file is edited
 include:
   - project: 'openflexure/ci-templates'
     file: '/python.yml'
   - project: 'openflexure/ci-templates'
     file: '/javascript.yml'
 
+# We are using this job to pass the image name, path,
+# and cache path to the javascript template job
 .javascript_webapp:
   extends: .javascript
   variables:
@@ -11,12 +22,16 @@ include:
     JS_PATH: webapp
     JS_CACHE_PATH: webapp/node_modules
 
+# Collects together common trigger rules for
+# reusability
 .rules_common:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - when: never
 
 stages:
   - prepare
@@ -57,6 +72,8 @@ spelling:
   stage: analysis
   extends:
     - .python
+    # Extending this job means that the rules section defined
+    # in .rules_common overwrites any rules defined in .python
     - .rules_common
   script:
     - codespell .
@@ -188,9 +205,16 @@ build-docs:
     name: review/$CI_COMMIT_REF_SLUG
     url: https://$CI_PROJECT_ROOT_NAMESPACE.gitlab.io/-/openflexure-microscope-server/-/jobs/$JOB_ID/artifacts/apidocs/index.html
   rules:
-    - !reference [.python, rules]
     # So that 'pages' job at the end always works
+    # Add new rule first as the rules defined in .python
+    # end in when: never, so if this new rule goes after that
+    # clause, it will never be reached as rules are
+    # evaluated top to bottom
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    # This syntax means we append the rules from the .python
+    # job to this job, instead of overwriting them by creating
+    # this new rules section
+    - !reference [.python, rules]
 
 # Only runs when a .py file is edited
 server_integration_tests:
