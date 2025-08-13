@@ -7,6 +7,8 @@ The mocks do not subclass existing Things. Instead, they return predefined
 answers to functions.
 """
 
+from collections.abc import Mapping
+
 
 class MockStageThing:
     """A mock Thing for a stage that imports no code from BaseStage.
@@ -16,4 +18,10 @@ class MockStageThing:
     is not artificially inflated.
     """
 
-    position = (111, 222, 333)
+    position = {"x": 111, "y": 222, "z": 333}
+
+    def move_absolute(self, **kwargs: Mapping[str, int]):
+        """Imitate an absolute move by setting position to incoming kwargs."""
+        for axis, pos in kwargs.items():
+            if axis in self.position.keys():
+                self.position[axis] = pos
