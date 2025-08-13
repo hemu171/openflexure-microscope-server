@@ -15,6 +15,7 @@ from openflexure_microscope_server.things.autofocus import (
     CaptureInfo,
     _get_capture_by_id,
     _get_capture_index_by_id,
+    AutofocusThing,
 )
 from openflexure_microscope_server.scan_directories import IMAGE_REGEX
 
@@ -228,3 +229,69 @@ def test_retrieval_of_captures(start):
         _get_capture_by_id(captures, start - 1)
     with pytest.raises(ValueError):
         _get_capture_by_id(captures, start + 21)
+
+
+@pytest.fixture
+def autofocus_thing():
+    """Return a smart scan thing as a fixture."""
+    return AutofocusThing()
+
+
+def test_check_stack_result(autofocus_thing):
+    """Test the result of various stacks with different heights, ids and sharpnesses."""
+    captures = [
+        CaptureInfo(buffer_id="0", position={"x": 0, "y": 0, "z": 0}, sharpness=12),
+        CaptureInfo(buffer_id="1", position={"x": 0, "y": 0, "z": 100}, sharpness=5),
+        CaptureInfo(buffer_id="2", position={"x": 0, "y": 0, "z": 200}, sharpness=9),
+    ]
+
+    result = autofocus_thing.check_stack_result(captures)
+    assert result == ("restart", "0")
+
+    captures = [
+        CaptureInfo(buffer_id="0", position={"x": 0, "y": 0, "z": 0}, sharpness=3),
+        CaptureInfo(buffer_id="1", position={"x": 0, "y": 0, "z": 100}, sharpness=12),
+        CaptureInfo(buffer_id="2", position={"x": 0, "y": 0, "z": 200}, sharpness=9),
+    ]
+
+    result = autofocus_thing.check_stack_result(captures)
+    assert result == ("success", "1")
+
+    captures = [
+        CaptureInfo(buffer_id="0", position={"x": 0, "y": 0, "z": 0}, sharpness=3),
+        CaptureInfo(buffer_id="1", position={"x": 0, "y": 0, "z": 100}, sharpness=5),
+        CaptureInfo(buffer_id="2", position={"x": 0, "y": 0, "z": 200}, sharpness=9),
+    ]
+
+    result = autofocus_thing.check_stack_result(captures)
+    assert result == ("continue", "2")
+
+    captures.append(
+        CaptureInfo(buffer_id="3", position={"x": 0, "y": 0, "z": 300}, sharpness=4)
+    )
+
+    result = autofocus_thing.check_stack_result(captures)
+    assert result == ("continue", "2")
+
+    captures.append(
+        CaptureInfo(buffer_id="5", position={"x": 0, "y": 0, "z": 400}, sharpness=1)
+    )
+
+    result = autofocus_thing.check_stack_result(captures)
+    assert result == ("success", "2")
+
+    captures = [
+        CaptureInfo(buffer_id="0", position={"x": 0, "y": 0, "z": 0}, sharpness=3),
+    ]
+    result = autofocus_thing.check_stack_result(captures)
+    assert result == ("success", "0")
+
+    captures = [
+        CaptureInfo(buffer_id="0", position={"x": 0, "y": 0, "z": 0}, sharpness=12),
+        CaptureInfo(buffer_id="1", position={"x": 0, "y": 0, "z": 100}, sharpness=5),
+        CaptureInfo(buffer_id="2", position={"x": 0, "y": 0, "z": 200}, sharpness=9),
+        CaptureInfo(buffer_id="3", position={"x": 0, "y": 0, "z": 300}, sharpness=3),
+        CaptureInfo(buffer_id="4", position={"x": 0, "y": 0, "z": 400}, sharpness=6),
+    ]
+    result = autofocus_thing.check_stack_result(captures)
+    assert result == ("restart", "0")

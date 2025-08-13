@@ -158,6 +158,26 @@ def test_delete_all_scans(smart_scan_thing, caplog):
         assert len(caplog.records) == 0
 
 
+def test_move_to_next_point(smart_scan_thing):
+    """Test that move_to_next_point correctly handles missing or supplied z_est."""
+    mock_stage = MockStageThing()
+    mock_stage.position = {"x": 0, "y": 0, "z": 0}
+    smart_scan_thing._stage = mock_stage
+    smart_scan_thing._scan_logger = LOGGER
+    destination = smart_scan_thing._move_to_next_point(
+        next_point=(1000, 0), z_estimate=None
+    )
+    assert destination == (1000, 0, 0)
+    destination = smart_scan_thing._move_to_next_point(
+        next_point=(1000, 1000), z_estimate=1000
+    )
+    assert destination == (1000, 1000, 1000)
+    destination = smart_scan_thing._move_to_next_point(
+        next_point=(-1000, 1000), z_estimate=None
+    )
+    assert destination == (-1000, 1000, 1000)
+
+
 def _run_only_outer_scan(adjust_initial_state: Optional[Callable] = None):
     """Create a subclass of SmartScanThing to mock _run_scan and run sample_scan.
 
