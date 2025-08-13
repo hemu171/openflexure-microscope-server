@@ -106,9 +106,10 @@ mypy:
   stage: analysis
   extends: .python
   script:
-    - mkdir -p mypy
-    - mypy --cobertura-xml-report mypy --no-error-summary --no-color src > stdout.txt || true
-    - mypy-gitlab-code-quality stdout.txt > codequality.json || echo "[]" > codequality.json
+    - mkdir -p
+    # "|| true" is used for preventing job failure when mypy find errors
+    - mypy src --cobertura-xml-report mypy --no-error-summary > mypy-out.txt || true
+    - mypy-gitlab-code-quality < mypy-out.txt > codequality.json
   allow_failure: true
 
   artifacts:
