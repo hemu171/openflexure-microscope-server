@@ -156,26 +156,6 @@ class ScanPlanner:
         # Ensure tuple for correct matching!
         return tuple(position) in self._remaining_locations
 
-    def get_next_location_and_z_estimate(self) -> tuple[XYPos, Optional[int]]:
-        """Return the next location to scan and its estimated z-position.
-
-        Note z-position may be None! This indicates that the current z, position
-        should be used.
-        """
-        if self.scan_complete:
-            raise RuntimeError("Can't get next position, scan is complete")
-
-        next_location = self._remaining_locations[0]
-
-        # If focussed locations exist return closest location, favouring most recent
-        closest_pos = self.closest_focus_site(next_location)
-        if closest_pos is None:
-            z = None
-        else:
-            z = closest_pos[2]
-
-        return next_location, z
-
     def closest_focus_site(self, xy_pos: XYPos) -> Optional[XYZPos]:
         """Return the xyz position of the closest site where focus was achieved.
 
