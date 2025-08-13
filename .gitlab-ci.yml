@@ -107,7 +107,7 @@ mypy:
   extends: .python
   script:
     - mkdir -p mypy
-    - mypy --cobertura-xml-report mypy --no-error-summary src | tee stdout.txt || true
+    - mypy --cobertura-xml-report mypy --no-error-summary --no-color src > stdout.txt || true
     - mypy-gitlab-code-quality stdout.txt > codequality.json || echo "[]" > codequality.json
   allow_failure: true
 
