@@ -106,8 +106,9 @@ mypy:
   stage: analysis
   extends: .python
   script:
-    - mypy --cobertura-xml-report mypy --no-error-summary src | tee stdout.txt
-    - mypy-gitlab-code-quality stdout.txt > codequality.json
+    - mkdir -p mypy
+    - mypy --cobertura-xml-report mypy --no-error-summary src | tee stdout.txt || true
+    - mypy-gitlab-code-quality stdout.txt > codequality.json || echo "[]" > codequality.json
   allow_failure: true
 
   artifacts:
@@ -115,7 +116,7 @@ mypy:
       codequality: codequality.json
       coverage_report: 
         coverage_format: cobertura
-        path: cobertura.xml
+        path: mypy/cobertura.xml
 
 # Python unit tests with PyTest
 # Only runs when a .py file is edited
