@@ -15,7 +15,7 @@ include:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_PIPELINE_SOURCE == "tag"
+    - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "web"
 
 stages:
@@ -39,7 +39,7 @@ meta-build-image:
     - docker build -t $CI_REGISTRY/openflexure/openflexure-microscope-server/testimage-python:latest .
     - docker push $CI_REGISTRY/openflexure/openflexure-microscope-server/testimage-python:latest
   rules:
-    - if: '$CI_COMMIT_REF_NAME == "v3"'
+    - if: $CI_COMMIT_REF_NAME == "v3"
       changes:
         - .meta/Dockerfile
 
@@ -190,7 +190,7 @@ build-docs:
   rules:
     - !reference [.python, rules]
     # So that 'pages' job at the end always works
-    - if: '$CI_COMMIT_BRANCH == "v3"'
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 # Only runs when a .py file is edited
 server_integration_tests:
@@ -214,4 +214,4 @@ pages:
       paths:
       - public
   rules:
-    - if: '$CI_COMMIT_BRANCH == "v3"'
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
