@@ -274,7 +274,7 @@ def test_check_stack_result(autofocus_thing):
     assert result == ("continue", "2")
 
     captures.append(
-        CaptureInfo(buffer_id="5", position={"x": 0, "y": 0, "z": 400}, sharpness=1)
+        CaptureInfo(buffer_id="4", position={"x": 0, "y": 0, "z": 400}, sharpness=1)
     )
 
     result = autofocus_thing.check_stack_result(captures)
