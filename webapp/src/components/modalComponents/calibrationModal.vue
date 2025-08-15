@@ -54,9 +54,26 @@
       </div>
 
       <div v-show="stepValue == 2">
+        <h3>Insert a sample</h3>
+        <p>
+          Place a slide on your stage, with the sample facing the objective.
+        </p>
+        <p>
+          The ideal sample is full of features, so it's obvious when the stage has moved.
+          Don't worry about focus for now, that's the next step.
+        </p>
+        
+        </div>
+
+        <miniStreamDisplay
+          v-if="stepValue == 2"
+          class="mini-preview"
+        ></miniStreamDisplay>
+
+      <div v-show="stepValue == 3">
         <h3>Adjust z height</h3>
         <p>
-          Insert a sample and adjust the z position of 
+          Adjust the z position of 
           the stage using the buttons below, until the 
           sample is in focus.
         </p>
@@ -65,7 +82,7 @@
         </p>
 
         <miniStreamDisplay
-          v-if="stepValue == 2"
+          v-if="stepValue == 3"
           class="mini-preview"
         ></miniStreamDisplay>
         <div class="action-button-container">
@@ -92,7 +109,7 @@
         </div>
       </div>
 
-      <div v-show="stepValue == 3">
+      <div v-show="stepValue == 4">
         <h3>Camera-stage mapping</h3>
         <div v-if="isCSMCalibrated">
           <p>
@@ -112,25 +129,16 @@
         </div>
         <div v-else>
           <p>
-            <b
-              >Follow the important steps below before starting camera-stage
-              mapping calibration!</b
-            >
+            Your sample should be in focus, with obvious features. <br>
+            Your stage should be reasonably centred, with room to move on all sides.
           </p>
-          <ul class="uk-list uk-list-bullet">
-            <li>Insert a clearly visible sample to the microscope</li>
-            <li>
-              Ensure the sample is reasonably well centered on the microscope
-              camera
-            </li>
-          </ul>
 
           <miniStreamDisplay
-            v-if="stepValue == 3"
+            v-if="stepValue == 4"
             class="mini-preview"
           ></miniStreamDisplay>
 
-          <p>Once you're ready, click auto-calibrate.</p>
+          <p>Click Auto-Calibrate Using Camera to begin stage calibration.</p>
 
           <CSMCalibrationSettings
             :show-extra-settings="false"
@@ -138,7 +146,7 @@
         </div>
       </div>
 
-      <div v-show="stepValue == 4">
+      <div v-show="stepValue == 5">
         <p>
           <b>Calibration complete</b>
         </p>
@@ -157,7 +165,7 @@
           Cancel
         </button>
         <button
-          v-show="stepValue == 4"
+          v-show="stepValue == 5"
           class="uk-button uk-button-default"
           type="button"
           @click="restart()"
@@ -165,7 +173,7 @@
           Restart
         </button>
         <button
-          v-show="stepValue < 4"
+          v-show="stepValue < 5"
           class="uk-button uk-button-primary uk-margin-left"
           type="button"
           @click="increment()"
@@ -173,7 +181,7 @@
           Next
         </button>
         <button
-          v-show="stepValue == 4"
+          v-show="stepValue == 5"
           class="uk-button uk-button-primary uk-margin-left"
           type="button"
           @click="hide()"
@@ -302,7 +310,7 @@ export default {
 
     increment: function() {
       // Upper bound on section number
-      if (this.stepValue < 4) {
+      if (this.stepValue < 5) {
         this.stepValue = this.stepValue + 1;
         return true;
       }
