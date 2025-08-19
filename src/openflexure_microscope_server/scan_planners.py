@@ -20,9 +20,10 @@ XYZPosList: TypeAlias = list[XYZPos]
 
 
 # how many times the minimum distance between images to include as a "nearby" image
-# default 1.4 includes images offset in x or y, but not diagonally.
+# default 1.6 includes images offset in x or y, but not diagonally.
 # This wis based of a 4:3 aspect ratio. So x moves are 1.33 times larger than y
-NEIGHBOUR_CUTOFF = 1.4
+# testing revealed that asymmetric CSM led to anything below 1.5 being insufficient
+NEIGHBOUR_CUTOFF = 1.6
 
 
 def enforce_xy_tuple(value: XYPos) -> XYPos:
@@ -369,10 +370,12 @@ class SmartSpiral(ScanPlanner):
 
         Lowest position is best, as starting too high causes smart stacking to
         autofocus and restart. Starting too low just requires extra movements in +z.
-        Nearby is defined as within NEIGHBOUR_CUTOFF times the distance to the closest
-        neighbour.
+        Nearby is defined as within 1.1 times the larger of the x and y scan offsets.
 
-        Returns None if there if no focused locations are present
+        If no focused sites are within this range, use the height of the nearest
+        focused site.
+
+        Returns None if no focused locations are present
         """
         if not self._focused_locations:
             return None
@@ -385,9 +388,20 @@ class SmartSpiral(ScanPlanner):
         # Note linalg.norm always uses float64
         dists = np.linalg.norm((path_pos - current_pos), axis=1)
 
-        # Get indices of all focused sites within NEIGHBOUR_CUTOFF the minimum distance.
+        # distance_cutoff is the larger of the x and y offsets, times 1.1 to ensure
+        # that rounding at any point doesn't cause problems
+        distance_cutoff = max([self._dx, self._dy]) * 1.1
+
+        # Get indices of all focused sites within distance_cutoff.
         # Note np.where always returns a tuple of arrays, hence the trailing [0]
-        indices = np.where(dists <= NEIGHBOUR_CUTOFF * np.min(dists))[0]
+        indices = np.where(dists <= distance_cutoff)[0]
+
+        # Handle the case that no focused positions are within this range, and
+        # instead use the nearest focused position. This will always return a
+        # height, due to the check that self._focused_locations exists.
+        if len(indices) == 0:
+            distance_cutoff = min(dists)
+            indices = np.where(dists <= distance_cutoff)[0]
 
         # Turning into an array allows slicing based on a list
         focused_locations_array = np.array(self._focused_locations)
