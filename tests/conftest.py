@@ -17,3 +17,12 @@ def mock_app(mocker):
     app = mocker.Mock()
     app.get.return_value = wrapper
     return app
+
+
+@pytest.fixture
+def mock_server(mocker):
+    """Return a LabThings FastAPI server where .app is the mock_app fixture."""
+    wrapper = mocker.Mock()
+    app = mocker.Mock()
+    app.get.return_value = wrapper
+    return app
