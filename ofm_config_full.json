@@ -7,6 +7,18 @@
         "camera_stage_mapping": "openflexure_microscope_server.things.camera_stage_mapping:CameraStageMapper",
         "system": "openflexure_microscope_server.things.system:OpenFlexureSystem",
         "illumination": "openflexure_microscope_server.things.illumination:SangaIllumination",
+        "drift_test": "openflexure_microscope_server.things.drift_test:DriftThing",
+        "accrep_test": "openflexure_microscope_server.things.accrep_test:AccRepThing",
+        "/temperature_sensor/": {
+            "class": "openflexure_microscope_server.things.temperature_sensor:TemperatureSensors",
+            "kwargs": {
+                "addresses": [
+                    "0x1A",
+                    "0x18",
+                    "0x1C"
+                ]
+            }
+        },
         "smart_scan": {
             "class": "openflexure_microscope_server.things.smart_scan:SmartScanThing",
             "kwargs": {
