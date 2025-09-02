@@ -1,0 +1,178 @@
+"""Module contains the required functions and methods to carry out accuracy, repeatability and drift tests on the OFM stage."""
+
+import labthings_fastapi as lt
+from PIL import Image
+import numpy as np
+import random
+from camera_stage_mapping import fft_image_tracking
+from labthings_fastapi.types.numpy import DenumpifyingDict
+import numpy.typing as npt
+import time
+import json
+import os
+
+# Things
+from .autofocus import AutofocusThing
+from .camera import CameraDependency as CamDep
+from .stage import StageDependency as StageDep
+
+AutofocusDep = lt.deps.direct_thing_client_dependency(AutofocusThing, "/autofocus/")
+
+
+class DriftTracker:
+    """Class for tracking data collection."""
+
+    def __init__(
+        self,
+        stage_pos,
+        time_period,
+        interval,
+        correlations=None,
+    ):
+        """Initialise necessary variables for tracking."""
+        self.stage_pos = stage_pos
+        self.time_period = time_period
+        self.interval = interval
+        self.correlations = correlations if correlations is not None else []
+
+
+def _generate_random_step_sizes(xrange: list[int], yrange: list[int]) -> dict[str, int]:
+    """Generate a dictionary of step sizes within the FOV.
+
+    :param xrange: A list where the first index is the lowest of the range and the second index is the highest of the range for the x axis step size.
+    :param yrange: A list where the first index is the lowest of the range and the second index is the highest of the range for the y axis step size.
+    :return: A dictionary with keys 'x' and 'y' of randomly generated step sizes.
+    """
+    x_step = random.randrange(xrange[0], xrange[1]) * random.choice([1, -1])
+    y_step = random.randrange(yrange[0], yrange[1]) * random.choice([1, -1])
+    return {"x": x_step, "y": y_step}
+
+
+def save_data(data: DriftTracker, path: str) -> dict:
+    """Organise data into a dictionary and save as a json file."""
+    dataset = {
+        "stage_pos": data.stage_pos,
+        "time_period": data.time_period,
+        "interval": data.interval,
+        "correlations": data.correlations,
+    }
+
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dataset, f, ensure_ascii=False, indent=4)
+
+    return dataset
+
+
+def file_manager(path: str) -> int:
+    """Check if relevant filepaths exist and creates them if they don't.
+
+    This creates directories in a sequential way. For example, if driftTest2 is
+    the last directory created, it will create a new directory called driftTest3.
+
+    :param path: Directory path
+    :return: Next directory number.
+    """
+    if not os.path.exists(path):
+        os.makedirs(path)
+
+    if len(os.listdir(path)) == 0:
+        os.makedirs(f"{path}/driftTest_0")
+        index = 0
+    else:
+        folder_nums = []
+        for folder_name in os.listdir(path):
+            folder_nums.append(int(folder_name.split("_")[1]))
+        index = max(folder_nums) + 1
+        os.makedirs(f"{path}/driftTest_{index}")
+
+    return index
+
+
+class DriftThing(lt.Thing):
+    """A class for measuring the drift of the OpenFlexure Microscope Stage."""
+
+    def _capture_image(self, cam: CamDep) -> npt.ArrayLike:
+        """Capture an image using the microscope.
+
+        :param cam: A raw_thing_client depeendency for the camera.
+        :return: A numpy array of the captured image.
+        """
+        test_jpeg = cam.grab_jpeg()  # pyright: ignore[reportAttributeAccessIssue]
+        return np.array(Image.open(test_jpeg.open()))
+
+    def measure(self, data: DriftTracker, interval: float, cam: CamDep) -> DriftTracker:
+        """Capture an image, save the image and wait a given interval.
+
+        :param interval: Time between images being captured.
+        :param data: A dataclass used to track the data.
+        :param cam: A raw_thing_client depeendency for the camera.
+        :return: Dataclass with everything needed for analysis.
+        """
+        image1 = self._capture_image(cam=cam)
+        time.sleep(interval)
+        image2 = self._capture_image(cam=cam)
+
+        offset = fft_image_tracking.displacement_between_images(
+            image_0=image1,
+            image_1=image2,
+            sigma=10,
+            fractional_threshold=0.1,
+            pad=True,
+        )
+
+        data.correlations.append([offset[0], offset[1]])
+
+        return data
+
+    @lt.thing_action
+    def drift_measurement(
+        self,
+        initial_move: bool,
+        period: float,
+        interval: float,
+        stage: StageDep,
+        autofocus: AutofocusDep,
+        cam: CamDep,
+    ) -> None:
+        """Measure drift of the stage over a given time period.
+
+        :param initial_move: When `True`, measurement begins with an initial movement
+        in a random direction and magnitude.
+        :param period: Time(minutes) that the drift measurement runs for.
+        :param interval: Time between images being captured.
+        :param autofocus: A direct_thing_client dependency for autofocus.
+        :param cam: A raw_thing_client depeendency for the camera.
+        :param stage: A direct_thing_client dependency for the the microscope stage.
+        :return: Dataclass with everything needed for analysis.
+        """
+        if initial_move:
+            step_size = _generate_random_step_sizes([1500, 2500], [1500, 2500])
+            stage.move_relative(x=step_size["x"], y=step_size["y"])
+            autofocus.looping_autofocus(dz=800)
+
+        drift_path = "/var/openflexure/drift_test"
+
+        index = file_manager(path=drift_path)
+
+        data = DriftTracker(
+            stage_pos=stage.position,
+            time_period=period,
+            interval=interval,
+        )
+
+        image_path = f"{drift_path}/driftTest_{index}/drift_test{index}_"
+
+        cam.capture_and_save(jpeg_path=f"{image_path}start.jpeg")
+
+        t_end = time.time() + (60 * period)
+
+        while time.time() < t_end:
+            self.measure(data=data, interval=interval, cam=cam)
+
+        cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
+
+        dataset = save_data(data=data, path=f"{image_path}data.json")
+
+        self.last_calibration = DenumpifyingDict(dataset).model_dump()
+
+    last_calibration = lt.ThingSetting(initial_value=None, model=dict, readonly=True)
