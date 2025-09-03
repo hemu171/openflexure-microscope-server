@@ -97,7 +97,7 @@ class DriftThing(lt.Thing):
         :param cam: A raw_thing_client depeendency for the camera.
         :return: A numpy array of the captured image.
         """
-        test_jpeg = cam.grab_jpeg()  # pyright: ignore[reportAttributeAccessIssue]
+        test_jpeg = cam.grab_jpeg()
         return np.array(Image.open(test_jpeg.open()))
 
     def measure(self, data: DriftTracker, interval: float, cam: CamDep) -> DriftTracker:
@@ -143,7 +143,6 @@ class DriftThing(lt.Thing):
         :param autofocus: A direct_thing_client dependency for autofocus.
         :param cam: A raw_thing_client depeendency for the camera.
         :param stage: A direct_thing_client dependency for the the microscope stage.
-        :return: Dataclass with everything needed for analysis.
         """
         if initial_move:
             step_size = _generate_random_step_sizes([1500, 2500], [1500, 2500])
