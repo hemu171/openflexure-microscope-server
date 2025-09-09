@@ -48,6 +48,7 @@ from . import BaseCamera, ArrayModel
 HIGH_RESOLUTION = (3280, 2464)
 LOW_RESOLUTION = (320, 240)
 
+
 class MissingCalibrationError(RuntimeError):
     """Picamera tuning file is missing or doesn't contain the requested algorithm."""
 
@@ -1022,38 +1023,3 @@ class StreamingPiCamera2(BaseCamera):
         to be static (except "reset")
         """
         return recalibrate_utils.lst_is_static(self.tuning)
-
-    @lt.thing_action
-    def image_is_sample(self, portal: lt.deps.BlockingPortal) -> tuple[bool, str]:
-        """Label the current image as either background or sample."""
-        # Check the current stream resolution
-        current_image = self.grab_as_array(portal)
-        res = current_image.shape[:2]
-
-        # Check whether the resolution is in the high-res mode we use for scanning
-        if res != (LOW_RESOLUTION[1], LOW_RESOLUTION[0]):
-            logging.info(res)
-            # If not in high res mode, switch to it
-            self.start_streaming(main_resolution=HIGH_RESOLUTION)
-            current_image = self.grab_as_array(portal)
-            self.start_streaming()
-        return self.active_detector.image_is_sample(current_image)
-
-    @lt.thing_action
-    def set_background(self, portal: lt.deps.BlockingPortal) -> None:
-        """Grab an image, and use its statistics to set the background.
-
-        This should be run when the microscope is looking at an empty region,
-        and will calculate the mean and standard deviation of the pixel values
-        in the LUV colourspace. These values will then be used to compare
-        future images to the distribution, to determine if each pixel is
-        foreground or background.
-        """
-        # Switch into the high resolution mode to ensure background image
-        # is in the same mode as scanning
-        self.start_streaming(main_resolution=HIGH_RESOLUTION)
-        background = self.grab_as_array(portal)
-        self.start_streaming()
-        self.active_detector.set_background(background)
-        # Manually save settings as the setter is not called.
-        self.save_settings()
