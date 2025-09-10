@@ -83,11 +83,41 @@ sudo -u openflexure-ws openflexure-microscope-server --fallback -c microscope_co
 
 To start the simulation server:
 
+* Ensure all steps of the installation for your platform of choice are complete.
 * Activate the virtual environment that was set up during installation
 * Run:
 
-    openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
+    `openflexure-microscope-server --fallback -c ./ofm_config_simulation.json`
 
+* If you receive an error saying that port 5000 is already in use, you can specify a port to run the simulation on:
+
+    `openflexure-microscope-server --fallback --port 8081 -c ./ofm_config_simulation.json`
+
+* Open the address in any browser.
+* To close the simulation server, return to the command console and press `ctrl + c`.
+
+## Using the Simulation Server
+
+The simulation server GUI is a copy of the GUI you would find on the hardware with a simulated sample you can explore. Most functionality included in the hardware operates on
+the simulation server. This includes:
+
+* Camera stage mapping and 'click to move'
+* Scanning and stitching
+* Autofocus
+* Image capture
+* Stage navigation
+
+### Simulating a Scan
+
+To run a simulated scan, you first need to set a background image:
+
+1. Click on the settings tab on the left
+2. Navigate to the **Camera** settings under **Microscope Settings**
+3. Click `Remove Sample`. This removes the simulated sample from the camera stream
+4. Click on the **Background Detect** tab on the left and click `Set Background`
+5. Repeat the steps 1 and 2 to return to the camera settings and click `Add Sample`
+
+You are now ready to start a simulated scan.
 
 ## General development overview
 
