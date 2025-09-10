@@ -45,9 +45,6 @@ from openflexure_microscope_server.ui import (
 from . import picamera_recalibrate_utils as recalibrate_utils
 from . import BaseCamera, ArrayModel
 
-HIGH_RESOLUTION = (3280, 2464)
-LOW_RESOLUTION = (320, 240)
-
 
 class MissingCalibrationError(RuntimeError):
     """Picamera tuning file is missing or doesn't contain the requested algorithm."""
