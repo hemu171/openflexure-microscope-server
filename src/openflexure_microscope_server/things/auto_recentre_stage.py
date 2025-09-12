@@ -15,6 +15,10 @@ CSMDep = lt.deps.direct_thing_client_dependency(
 AutofocusDep = lt.deps.direct_thing_client_dependency(AutofocusThing, "/autofocus/")
 
 
+class RecentringFailedError(RuntimeError):
+    """Exception called when attempting to recentre the stage fails."""
+
+
 class RecentringThing(lt.Thing):
     """A Thing for recentring the stage by monitoring parasitic z motion of the stage.
 
@@ -41,6 +45,8 @@ class RecentringThing(lt.Thing):
         XY travel. This routine moves in X and Y, monitoring the
         Z value of the focal plane, and attempts to find the point
         where Z does not vary with X and Y, which is where it stops.
+        It will set the motor position to (0,0,0) at the estimated
+        peak.
 
         max_steps: The maximum number of moves in x or y before
         aborting due to a poorly positioned stage or hard to focus
@@ -70,7 +76,8 @@ class RecentringThing(lt.Thing):
         logging.info(focused_pos[1])
         logging.info(f"Centre of ROM is at {centre_estimate}")
 
-        return focused_pos
+        # Set the central position to (0,0,0)
+        stage.set_zero_position()
 
     def recentre_axis(
         self,
@@ -89,7 +96,7 @@ class RecentringThing(lt.Thing):
         focused_list = [starting_pos.copy()]
 
         move_direction = +1
-        step_count = 0
+        step_count = 1
 
         quad_fit_func = None
 
@@ -125,9 +132,6 @@ class RecentringThing(lt.Thing):
                     turning_point > lo + lateral_distance
                     and turning_point < hi - lateral_distance
                 ):
-                    logging.info(
-                        "Breaking because the turning point is within the measured positions"
-                    )
                     return focused_list, turning_point, peak_height
 
                 if turning_point < np.mean(all_lateral_positions):
@@ -136,10 +140,9 @@ class RecentringThing(lt.Thing):
                     move_direction = 1
 
             if step_count == max_steps:
-                logging.warning(
+                raise RecentringFailedError(
                     "Couldn't find a suitable position. Roughly centre the stage and check your sample is suitable for autofocus"
                 )
-                break
 
     def find_turning_point(
         self, focused_list: list[list], axis: int
