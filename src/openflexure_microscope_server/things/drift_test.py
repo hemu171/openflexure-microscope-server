@@ -133,18 +133,21 @@ class DriftThing(lt.Thing):
         stage: StageDep,
         autofocus: AutofocusDep,
         cam: CamDep,
+        logger: lt.deps.InvocationLogger,
     ) -> None:
         """Measure drift of the stage over a given time period.
 
         :param initial_move: When `True`, measurement begins with an initial movement
         in a random direction and magnitude.
         :param period: Time(minutes) that the drift measurement runs for.
-        :param interval: Time between images being captured.
+        :param interval: Time(seconds) between images being captured.
         :param autofocus: A direct_thing_client dependency for autofocus.
         :param cam: A raw_thing_client depeendency for the camera.
-        :param stage: A direct_thing_client dependency for the the microscope stage.
+        :param stage: A direct_thing_client dependency for the microscope stage.
+        :param logger: A direct_thing_client dependency for logging
         """
         if initial_move:
+            logger.info("Making initial move")
             step_size = _generate_random_step_sizes([1500, 2500], [1500, 2500])
             stage.move_relative(x=step_size["x"], y=step_size["y"])
             autofocus.looping_autofocus(dz=800)
@@ -167,10 +170,13 @@ class DriftThing(lt.Thing):
 
         while time.time() < t_end:
             self.measure(data=data, interval=interval, cam=cam)
+            logger.info("Measurement complete.")
 
         cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
 
         dataset = save_data(data=data, path=f"{image_path}data.json")
+
+        logger.info("Drift test complete!")
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
