@@ -3,11 +3,11 @@
 import labthings_fastapi as lt
 from PIL import Image
 import numpy as np
-import random
 from camera_stage_mapping import fft_image_tracking
 from labthings_fastapi.types.numpy import DenumpifyingDict
 from typing import Literal
 import numpy.typing as npt
+from .drift_test import generate_random_step_sizes as dt
 
 # Things
 from .autofocus import AutofocusThing
@@ -49,18 +49,6 @@ class AccRepTracker:
         :param pixel_diff: Pixel difference between two images.
         """
         self.start_difs.append(pixel_diff)
-
-
-def _generate_random_step_sizes(xrange: list[int], yrange: list[int]) -> dict[str, int]:
-    """Generate a dictionary of step sizes within the FOV.
-
-    :param xrange: A list where the first index is the lowest of the range and the second index is the highest of the range for the x axis step size.
-    :param yrange: A list where the first index is the lowest of the range and the second index is the highest of the range for the y axis step size.
-    :return: A dictionary with keys 'x' and 'y' of randomly generated step sizes.
-    """
-    x_step = random.randrange(xrange[0], xrange[1]) * random.choice([1, -1])
-    y_step = random.randrange(yrange[0], yrange[1]) * random.choice([1, -1])
-    return {"x": x_step, "y": y_step}
 
 
 def _compare_start_pos(
@@ -172,9 +160,9 @@ class AccRepThing(lt.Thing):
         """
         data = AccRepTracker()
         if step_size == "small":
-            number_steps = _generate_random_step_sizes([300, 410], [250, 308])
+            number_steps = dt._generate_random_step_sizes([300, 410], [250, 308])
         else:
-            number_steps = _generate_random_step_sizes([1500, 2500], [1500, 2500])
+            number_steps = dt._generate_random_step_sizes([1500, 2500], [1500, 2500])
 
         self.prep_start(x_move=number_steps["x"], y_move=number_steps["y"], stage=stage)
         print(number_steps)

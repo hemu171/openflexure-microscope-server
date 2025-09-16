@@ -5,17 +5,6 @@ from PIL import Image
 import numpy as np
 
 
-def test_generate_random_step_sizes():
-    """Check that step sizes are generated randomly."""
-    mock_xrange = [300, 410]
-    mock_yrange = [250, 308]
-    mock_step_dict = act._generate_random_step_sizes(
-        xrange=mock_xrange, yrange=mock_yrange
-    )
-    assert -mock_xrange[1] < mock_step_dict["x"] < mock_xrange[0]
-    assert -mock_yrange[1] < mock_step_dict["y"] < mock_yrange[0]
-
-
 def test_compare_start_pos():
     """Check that the dataclass has the correct data appended to it."""
     mock_image1 = np.array(Image.open("test_image1.jpeg"))
