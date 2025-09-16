@@ -93,6 +93,7 @@ class AccRepThing(lt.Thing):
 
         :param x_move: The number of steps the stage will move in x.
         :param y_move: The number of steps the stage will move in y.
+        :param stage: A direct_thing_client dependency for the microscope stage.
         """
         if x_move == 0 and y_move != 0:
             x_factor = 0
@@ -109,6 +110,7 @@ class AccRepThing(lt.Thing):
     def capture_image(self, cam: CamDep) -> npt.ArrayLike:
         """Capture an image using the microscope.
 
+        :param cam: A raw_thing_client depeendency for the camera.
         :return: A numpy array of the captured image.
         """
         test_jpeg = cam.grab_jpeg()
@@ -130,6 +132,9 @@ class AccRepThing(lt.Thing):
         :param y_move: The step size moved in y.
         :param data: A class object for tracking data.
         :param starter: Specifies whether the first or second image is the starting position.
+        :param autofocus: A direct_thing_client dependency for autofocus.
+        :param cam: A raw_thing_client depeendency for the camera.
+        :param stage: A direct_thing_client dependency for the microscope stage.
         :return: The image of the starting position. This is specified by starter param.
         """
         image1 = self.capture_image(cam=cam)
@@ -167,6 +172,9 @@ class AccRepThing(lt.Thing):
 
         :param repeats: The number of times repeatability is tested.
         :param step_size: Defines whether it uses big step range or small step range.
+        :param autofocus: A direct_thing_client dependency for autofocus.
+        :param cam: A raw_thing_client depeendency for the camera.
+        :param stage: A direct_thing_client dependency for the microscope stage.
         """
         data = AccRepTracker()
         if step_size == "small":
