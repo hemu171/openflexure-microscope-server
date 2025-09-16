@@ -7,7 +7,7 @@ from camera_stage_mapping import fft_image_tracking
 from labthings_fastapi.types.numpy import DenumpifyingDict
 from typing import Literal
 import numpy.typing as npt
-from .drift_test import generate_random_step_sizes as dt
+from .drift_test import _generate_random_step_sizes as dt
 
 # Things
 from .autofocus import AutofocusThing
