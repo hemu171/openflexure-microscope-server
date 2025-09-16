@@ -7,7 +7,7 @@ from camera_stage_mapping import fft_image_tracking
 from labthings_fastapi.types.numpy import DenumpifyingDict
 from typing import Literal
 import numpy.typing as npt
-from .drift_test import _generate_random_step_sizes as dt
+from .drift_test import _generate_random_step_sizes as random_step
 
 # Things
 from .autofocus import AutofocusThing
@@ -94,8 +94,15 @@ class AccRepThing(lt.Thing):
         :param x_move: The number of steps the stage will move in x.
         :param y_move: The number of steps the stage will move in y.
         """
-        x_factor = x_move / abs(x_move)
-        y_factor = y_move / abs(y_move)
+        if x_move == 0 and y_move != 0:
+            x_factor = 0
+            y_factor = y_move / abs(y_move)
+        elif y_move == 0 and x_move != 0:
+            x_factor = x_move / abs(x_move)
+            y_factor = 0
+        else:
+            x_factor = x_move / abs(x_move)
+            y_factor = y_move / abs(y_move)
         for i in [200, -400, 200]:
             stage.move_relative(x=i * x_factor, y=i * y_factor)
 
@@ -115,6 +122,7 @@ class AccRepThing(lt.Thing):
         starter: Literal[1, 2],
         stage: StageDep,
         cam: CamDep,
+        autofocus: AutofocusDep,
     ) -> npt.ArrayLike:
         """Capture an image and move a given step size and capture a second image. Displacement in pixels between the two images is calculated.
 
@@ -126,6 +134,8 @@ class AccRepThing(lt.Thing):
         """
         image1 = self.capture_image(cam=cam)
         stage.move_relative(x=x_move, y=y_move)
+        if abs(x_move) > 1000 or abs(y_move) > 1000:
+            autofocus.looping_autofocus(dz=600)
         image2 = self.capture_image(cam=cam)
         offset = fft_image_tracking.displacement_between_images(
             image_0=image1,
@@ -143,7 +153,7 @@ class AccRepThing(lt.Thing):
         return start_image
 
     @lt.thing_action
-    def accrep_test(
+    def accrep_test_rand(
         self,
         repeats: int,
         step_size: Literal["small", "big"],
@@ -160,9 +170,9 @@ class AccRepThing(lt.Thing):
         """
         data = AccRepTracker()
         if step_size == "small":
-            number_steps = dt._generate_random_step_sizes([300, 410], [250, 308])
+            number_steps = random_step([300, 410], [250, 308])
         else:
-            number_steps = dt._generate_random_step_sizes([1500, 2500], [1500, 2500])
+            number_steps = random_step([1500, 2500], [1500, 2500])
 
         self.prep_start(x_move=number_steps["x"], y_move=number_steps["y"], stage=stage)
         print(number_steps)
@@ -176,6 +186,7 @@ class AccRepThing(lt.Thing):
                 starter=1,
                 stage=stage,
                 cam=cam,
+                autofocus=autofocus,
             )
             start_img2 = self.move_and_measure(
                 x_move=-number_steps["x"],
@@ -184,6 +195,7 @@ class AccRepThing(lt.Thing):
                 starter=2,
                 stage=stage,
                 cam=cam,
+                autofocus=autofocus,
             )
             _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
 
@@ -191,6 +203,62 @@ class AccRepThing(lt.Thing):
             "stage_coords": data.stage_coords,
             "pixels": data.pixels,
             "start_difs": data.start_difs,
+        }
+
+        self.last_calibration = DenumpifyingDict(dataset).model_dump()
+
+    @lt.thing_action
+    def accrep_test(
+        self,
+        repeats: int,
+        x_size: int,
+        y_size: int,
+        stage: StageDep,
+        autofocus: AutofocusDep,
+        cam: CamDep,
+    ) -> None:
+        """Move the stage between the starting position and a chosen distance.
+
+        The randomly selected position needs to be within the starting FOV.
+
+        :param repeats: The number of times repeatability is tested.
+        :param x_size: Number of steps moved in x
+        :param y_size: Number of steps moved in y
+        :param autofocus: A direct_thing_client dependency for autofocus.
+        :param cam: A raw_thing_client depeendency for the camera.
+        :param stage: A direct_thing_client dependency for the microscope stage.
+        """
+        data = AccRepTracker()
+
+        self.prep_start(x_move=x_size, y_move=y_size, stage=stage)
+        print(f"Starting position is {stage.position}")  # pyright: ignore[reportAttributeAccessIssue]
+        autofocus.looping_autofocus(dz=800)  # pyright: ignore[reportAttributeAccessIssue]
+        for _ in range(repeats):
+            start_img1 = self.move_and_measure(
+                x_move=x_size,
+                y_move=y_size,
+                data=data,
+                starter=1,
+                stage=stage,
+                cam=cam,
+                autofocus=autofocus,
+            )
+            start_img2 = self.move_and_measure(
+                x_move=-x_size,
+                y_move=-y_size,
+                data=data,
+                starter=2,
+                stage=stage,
+                cam=cam,
+                autofocus=autofocus,
+            )
+            _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
+
+        dataset = {
+            "stage_coords": data.stage_coords,
+            "pixels": data.pixels,
+            "start_difs": data.start_difs,
+            "step_size": [x_size, y_size],
         }
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
