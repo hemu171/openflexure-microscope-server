@@ -289,7 +289,11 @@ class SmartSpiral(ScanPlanner):
         return [self._initial_position]
 
     def mark_location_visited(
-        self, xyz_pos: XYZPos, imaged: bool = True, focused: bool = True, append: bool = True
+        self,
+        xyz_pos: XYZPos,
+        imaged: bool = True,
+        focused: bool = True,
+        append: bool = True,
     ) -> None:
         """Mark the location as visited. Adjust extra positions accordingly.
 
@@ -328,9 +332,8 @@ class SmartSpiral(ScanPlanner):
         for new_pos in new_positions:
             self._append_position(new_pos, xy_pos)
 
-
     def _append_position(self, new_pos, xy_pos):
-        """ Attempt to append a new candidate position to the list of remaining locations.
+        """Attempt to append a new candidate position to the list of remaining locations.
 
         Position will only be appended if:
         1. It has not already been planned or visited.
@@ -341,18 +344,17 @@ class SmartSpiral(ScanPlanner):
                         used for re-sorting the remaining locations.
         :return: None
         """
-            # Skip position if already planned or visited
-            if self.position_planned(new_pos) or self.position_visited(new_pos):
-                pass
+        # Skip position if already planned or visited
+        if self.position_planned(new_pos) or self.position_visited(new_pos):
+            pass
 
+        else:
+            dist = distance_between(new_pos, self._initial_position)
+            if dist > self._max_dist:
+                LOGGER.debug("Rejected moving to %s as it is out of range", new_pos)
             else:
-                dist = distance_between(new_pos, self._initial_position)
-                if dist > self._max_dist:
-                    LOGGER.debug("Rejected moving to %s as it is out of range", new_pos)
-                else:
-                    self._remaining_locations.append(new_pos)
-                    self._re_sort_remaining_locations(xy_pos)
-
+                self._remaining_locations.append(new_pos)
+                self._re_sort_remaining_locations(xy_pos)
 
     def _re_sort_remaining_locations(self, current_pos: XYPos) -> None:
         """Sort the remaining positions based on the current location."""
@@ -435,10 +437,10 @@ class SmartSpiral(ScanPlanner):
         return tuple(chosen_focused_site.tolist())
 
     def select_nearest_focus_site(self, xy_pos: XYPos) -> Optional[XYZPos]:
-        """Return the xyz position of the nearest focused site. 
+        """Return the xyz position of the nearest focused site.
 
         :param xy_pos: The position to compare to, generally the current pos
-        
+
         Returns None if no focused locations are present
         """
         if not self._focused_locations:
@@ -476,9 +478,9 @@ class SmartSpiral(ScanPlanner):
 
         return np.max(np.abs(displacement_in_moves))
 
-    def intermediate_move(self, current_position: XYZPos):
+    def intermediate_move(self, current_position: XYZPos) -> tuple:
         """Find a new position 2/3rds between the current and nearest focused pos.
-        
+
         Find the location from the current 3D position toward the nearest focus site,
         stopping 2/3 of the way along the line that connects them to
         perform an additional background check.
@@ -494,12 +496,12 @@ class SmartSpiral(ScanPlanner):
         nearest_focus_site = self.select_nearest_focus_site(current_position[:2])
 
         # Compute weighted position: 1/3 from current, 2/3 from nearest
-        new_position = tuple(
-            int(round((1 * c + 2 * n) / 3.0))
-            for current, neighbour in zip(current_position, nearest_focus_site)
+        return tuple(
+            int(round((1 * current + 2 * neighbour) / 3.0))
+            for current, neighbour in zip(
+                current_position, nearest_focus_site, strict=True
+            )
         )
-
-        return new_position
 
 
 def distance_between(

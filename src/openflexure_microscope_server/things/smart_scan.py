@@ -439,7 +439,9 @@ class SmartScanThing(lt.Thing):
                 )
                 msg = f"Skipping {new_pos_xyz} as it is {bg_message}."
                 self._scan_logger.info(msg)
-                intermediate = route_planner.intermediate_move(current_pos_xyz,self._scan_logger)
+                intermediate = route_planner.intermediate_move(
+                    current_pos_xyz, self._scan_logger
+                )
                 self._move_to_next_point(intermediate[:2], intermediate[2])
                 capture_intermediate_image, bg_message = self._cam.image_is_sample()
                 if not capture_intermediate_image:
