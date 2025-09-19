@@ -428,6 +428,7 @@ class SmartScanThing(lt.Thing):
             )
 
             capture_image = True
+            append = True
             # If skipping background, take an image to check if current field of view is background
             if self._scan_data.skip_background:
                 capture_image, bg_message = self._cam.image_is_sample()
@@ -438,7 +439,17 @@ class SmartScanThing(lt.Thing):
                 )
                 msg = f"Skipping {new_pos_xyz} as it is {bg_message}."
                 self._scan_logger.info(msg)
-                continue
+                intermediate = route_planner.intermediate_move(current_pos_xyz,self._scan_logger)
+                self._move_to_next_point(intermediate[:2], intermediate[2])
+                capture_intermediate_image, bg_message = self._cam.image_is_sample()
+                if not capture_intermediate_image:
+                    msg = f"Skipping {intermediate} as it is {bg_message}."
+                    self._scan_logger.info(msg)
+                    continue
+                msg = f"Capturing bonus site {intermediate} as it is {bg_message}."
+                self._scan_logger.info(msg)
+                route_planner._append_position(intermediate[:2], intermediate[:2])
+                append = False
 
             focused, focused_height = self._autofocus.run_smart_stack(
                 images_dir=self._ongoing_scan.images_dir,
@@ -449,7 +460,7 @@ class SmartScanThing(lt.Thing):
             current_pos_xyz = (new_pos_xyz[0], new_pos_xyz[1], focused_height)
 
             route_planner.mark_location_visited(
-                current_pos_xyz, imaged=True, focused=focused
+                current_pos_xyz, imaged=True, focused=focused, append=append
             )
 
             # increment capture counter as thread has completed

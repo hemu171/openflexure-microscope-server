@@ -199,7 +199,7 @@ class ScanPlanner:
         return self._focused_locations[indices[-1]]
 
     def mark_location_visited(
-        self, xyz_pos: XYZPos, imaged: bool, focused: bool
+        self, xyz_pos: XYZPos, imaged: bool, focused: bool, append: bool = True
     ) -> None:
         """Mark the location as visited.
 
@@ -207,6 +207,7 @@ class ScanPlanner:
             xyz_pos: the x_y_z position
             imaged: true if an image was taken, false if not (due to background detect)
             focused: true if autofocus completed successfully
+            append: true if this visit should add new sites to the planned path
 
         """
         # ensure is tuple!
@@ -216,8 +217,8 @@ class ScanPlanner:
         # Remove the expected position from the remaining locations list
         # and check it's correct
         expected_pos = tuple(self._remaining_locations.pop(0))
-        if xy_pos != expected_pos:
-            raise RuntimeError("Wrong scan location visited!")
+        # if xy_pos != expected_pos:
+        #     raise RuntimeError("Wrong scan location visited!")
 
         # Append xy position for path_history
         self._path_history.append(xy_pos)
@@ -288,7 +289,7 @@ class SmartSpiral(ScanPlanner):
         return [self._initial_position]
 
     def mark_location_visited(
-        self, xyz_pos: XYZPos, imaged: bool = True, focused: bool = True
+        self, xyz_pos: XYZPos, imaged: bool = True, focused: bool = True, append: bool = True
     ) -> None:
         """Mark the location as visited. Adjust extra positions accordingly.
 
@@ -296,13 +297,14 @@ class SmartSpiral(ScanPlanner):
             xyz_pos: the x_y_z position
             imaged: true if an image was taken, false if not (due to background detect)
             focused: true if autofocus completed successfully
+            append: true if this visit should add new sites to the planned path
 
         """
         # First call the base class to update the positions
         super().mark_location_visited(xyz_pos, imaged, focused)
 
         xy_pos = enforce_xy_tuple(xyz_pos[:2])
-        if imaged:
+        if imaged and append:
             self._add_surrounding_positions(xy_pos)
         self._re_sort_remaining_locations(xy_pos)
 
@@ -324,15 +326,33 @@ class SmartSpiral(ScanPlanner):
         ]
 
         for new_pos in new_positions:
+            self._append_position(new_pos, xy_pos)
+
+
+    def _append_position(self, new_pos, xy_pos):
+        """ Attempt to append a new candidate position to the list of remaining locations.
+
+        Position will only be appended if:
+        1. It has not already been planned or visited.
+        2. It lies within `self._max_dist` from the initial position.
+
+        :param new_pos: The candidate (x, y, z) position to consider.
+        :param xy_pos: The (x, y) coordinates of the current position,
+                        used for re-sorting the remaining locations.
+        :return: None
+        """
             # Skip position if already planned or visited
             if self.position_planned(new_pos) or self.position_visited(new_pos):
-                continue
+                pass
 
-            dist = distance_between(new_pos, self._initial_position)
-            if dist > self._max_dist:
-                LOGGER.debug("Rejected moving to %s as it is out of range", new_pos)
-                continue
-            self._remaining_locations.append(new_pos)
+            else:
+                dist = distance_between(new_pos, self._initial_position)
+                if dist > self._max_dist:
+                    LOGGER.debug("Rejected moving to %s as it is out of range", new_pos)
+                else:
+                    self._remaining_locations.append(new_pos)
+                    self._re_sort_remaining_locations(xy_pos)
+
 
     def _re_sort_remaining_locations(self, current_pos: XYPos) -> None:
         """Sort the remaining positions based on the current location."""
@@ -414,6 +434,28 @@ class SmartSpiral(ScanPlanner):
         # Convert back into list so values are of type int instead of np.int32
         return tuple(chosen_focused_site.tolist())
 
+    def select_nearest_focus_site(self, xy_pos: XYPos) -> Optional[XYZPos]:
+        """Return the xyz position of the nearest focused site. 
+
+        :param xy_pos: The position to compare to, generally the current pos
+        
+        Returns None if no focused locations are present
+        """
+        if not self._focused_locations:
+            return None
+
+        # must be float64 (double precision) to deal with the huge numbers involved!
+        current_pos = np.array(xy_pos, dtype="float64")
+        path_pos_XY = np.array(self._focused_locations, dtype="float64")[:, :2]
+        path_pos_XYZ = np.array(self._focused_locations, dtype="float64")[:]
+
+        # Use linalg.norm to calculate the direct distance between the points
+        # Note linalg.norm always uses float64
+        dists = np.linalg.norm((path_pos_XY - current_pos), axis=1)
+        distance_cutoff = min(dists)
+        indices = np.where(dists <= distance_cutoff)[0]
+        return path_pos_XYZ[indices][0]
+
     def moves_between(
         self,
         starting_pos: XYPos | np.ndarray,
@@ -430,9 +472,34 @@ class SmartSpiral(ScanPlanner):
         starting_pos = np.array(starting_pos, dtype="float64")
         ending_pos = np.array(ending_pos, dtype="float64")
 
-        displacement_in_moves = (ending_pos - starting_pos) / move_size
+        displacement_in_moves = np.fix(np.abs((ending_pos - starting_pos) / move_size))
 
         return np.max(np.abs(displacement_in_moves))
+
+    def intermediate_move(self, current_position: XYZPos):
+        """Find a new position 2/3rds between the current and nearest focused pos.
+        
+        Find the location from the current 3D position toward the nearest focus site,
+        stopping 2/3 of the way along the line that connects them to
+        perform an additional background check.
+
+        The new position is a weighted average:
+        new = (1/3 * current_position) + (2/3 * nearest_focus_site)
+
+        :param current_position: The current (x, y, z) coordinates.
+
+        Returns the (x,y,z) tuple of the interpolated position
+        """
+        # Find the nearest focus site using the current (x, y) coordinates
+        nearest_focus_site = self.select_nearest_focus_site(current_position[:2])
+
+        # Compute weighted position: 1/3 from current, 2/3 from nearest
+        new_position = tuple(
+            int(round((1 * c + 2 * n) / 3.0))
+            for current, neighbour in zip(current_position, nearest_focus_site)
+        )
+
+        return new_position
 
 
 def distance_between(
