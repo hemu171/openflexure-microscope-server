@@ -68,6 +68,18 @@
               @finished="updatePosition"
               @error="modalError"
             />
+            <action-button
+              thing="auto_recentre_stage"
+              action="recentre"
+              submit-label="Recentre stage"
+              :can-terminate="true"
+              @finished="updatePosition"
+              @error="modalError"
+              :requires-confirmation="true"
+              :confirmation-message="
+                'Start recalibration of the stage to align to centre? This may take a while, and requires a large, flat sample. The centre will be set to coordinates (0, 0, 0)'
+              "
+            />
           </div>
         </li>
 
