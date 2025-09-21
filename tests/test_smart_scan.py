@@ -358,6 +358,8 @@ def check_run_scan(scan_thing, caplog, expected_exception=None):
         * The logging records
         * a dictionary of call counts
     """
+    # Keep a copy of the ongoing scan as it will be deleted if the scan completes
+    ongoing_scan = scan_thing._ongoing_scan
     if expected_exception is None:
         with caplog.at_level(logging.WARNING):
             scan_thing._scan_data = scan_thing._run_scan()
@@ -367,14 +369,14 @@ def check_run_scan(scan_thing, caplog, expected_exception=None):
     # The preview stitcher object should still exist. And images dir should be set.
     assert scan_thing._preview_stitcher.images_dir == MOCK_SCAN_DIR
 
-    final_scan_data = scan_thing._ongoing_scan.save_scan_data.call_args[0][0]
+    final_scan_data = ongoing_scan.save_scan_data.call_args[0][0]
     calls = {
         "cam_start_streaming_calls": scan_thing._cam.start_streaming.call_count,
         "main_scan_loop_calls": scan_thing._main_scan_loop.call_count,
         "return_to_start_calls": scan_thing._return_to_starting_position.call_count,
         "perform_final_stitch_calls": scan_thing._perform_final_stitch.call_count,
         "purge_empty_scans_calls": scan_thing.purge_empty_scans.call_count,
-        "save_scan_data_calls": scan_thing._ongoing_scan.save_scan_data.call_count,
+        "save_scan_data_calls": ongoing_scan.save_scan_data.call_count,
     }
     return final_scan_data.scan_result, caplog.records, calls
 
