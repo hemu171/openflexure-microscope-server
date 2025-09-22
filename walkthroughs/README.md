@@ -1,1 +1,0 @@
-# The videos in this directory follow the steps detailed in the OpenFlexure Microscope Server README under the ['Installation and set up on other platforms' heading](../README.md#installation-and-set-up-on-other-platforms).
