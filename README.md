@@ -63,9 +63,14 @@ You should install Python 3.11. If you have a different version of python we rec
 * Clone the source code: `git clone https://gitlab.com/openflexure/openflexure-microscope-server.git`
 * Enter the directory `cd openflexure-microscope-server`
 * Create the virtual environment, for example with `uv venv --python 3.11`
-* Activate your virtual environment with `source .venv/bin/activate` (on Linux) or `.venv\Scripts\activate.bat` (on Windows)
+* Activate your virtual environment with `source .venv/bin/activate` (on Linux) or `.venv\Scripts\activate.bat` (on Windows CMD) or `.venv\Scripts\activate` (on Windows Powershell)
+
+   _Note: If you activate the venv in a CMD terminal in VSCode on Windows, the venv will not visually show as activated until you open a new powershell window._
+
 * Install the application `uv pip install -e .[dev]` (or `pip install -e .[dev]` if you are not using UV)
 * Run `python pull_webapp.py` to get the latest static files for the web application.
+
+Full walkthroughs of the software installation process can be found in the [walkthroughs directory](./walkthroughs/).
 
 ## Running the server
 
@@ -84,9 +89,11 @@ sudo -u openflexure-ws openflexure-microscope-server --fallback -c microscope_co
 To start the simulation server:
 
 * Activate the virtual environment that was set up during installation
-* Run:
+* Run the following command (if you are using Windows, this command must be run in a CMD terminal):
 
     openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
+
+A [full walkthrough of running the simulation server](./walkthroughs/simulation_walkthrough.md) is available in the [walkthroughs directory](./walkthroughs/).
 
 
 ## General development overview
