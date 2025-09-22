@@ -8,3 +8,12 @@ To start the simulation server:
     openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
 
 A [full walkthrough of running the simulation server](./walkthroughs/simulation_walkthrough.md) is available in the [walkthroughs directory](./walkthroughs/).
+
+
+sample coverage of 25% is too high (plus where to find that setting in the UI)
+
+
+      Write specific instructions for the sim, including setting background (load and remove sample)
+
+
+      Add info that a scan of 0 images will be overwritten when a new scan happens - it disappears from scan list
