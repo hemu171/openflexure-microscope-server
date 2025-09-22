@@ -79,8 +79,14 @@ Full video walkthroughs of the software installation process can be found in the
 There are two types of server available to run:
 
 * A live OpenFlexure Microscope Server, that runs on a Raspberry Pi within your OpenFlexure Microscope. This server processes real image from the micropscope's camera.
+
+   | ![The View Tab in the UI for the OFM Server](/docs/ofm_microscope_ui_view.jpeg "The View Tab in the UI for the OFM Server") | ![The Slide Scan Tab in the UI for the OFM Server](/docs/ofm_microscope_ui_scan.jpeg "The Slide Scan Tab in the UI for the OFM Server")|
+   |:---:|:---:|
+
 * A Simulation Server, which replicates the software functionality of the live server, but instwead runs on your computer. Instead of receiving a live feed from a microscope, the server 'scans' simulated data froma  simulated camera.
 
+   | ![The View Tab in the UI for the Simulated Server](/docs/ofm_sim_ui_view.png "The View Tab in the UI for the Simulated Server") | ![The Slide Scan Tab in the UI for the Simulated Server](/docs/ofm_sim_ui_scan.png "The Slide Scan Tab in the UI for the Simulated Server")|
+   |:---:|:---:|
 ### Running the server on a Raspberry Pi
 
 You can manage the server with the `ofm` command, using `ofm start`, `ofm stop`, and `ofm restart` to do the respective actions. Often, stopping the server and running it manually will make errors easier to spot. To do this, run:
