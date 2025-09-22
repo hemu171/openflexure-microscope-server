@@ -16,6 +16,7 @@
 
 ## Installing
 
+[!note]
 If you are using a Windows OS, the following commands must be executed in a Powershell terminal.
 
 * Install Node.js (and npm)

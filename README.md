@@ -60,19 +60,27 @@ The Pi should already come with the static files for the web application.
 
 You should install Python 3.11. If you have a different version of python we recommend using [UV](https://docs.astral.sh/uv/) to set up a Python 3.11 virtual environment.
 
+You can check your Python version by running `py --version` or `python --version` in any terminal. Your Python version should be >= 3.11.0.
+
 * Clone the source code: `git clone https://gitlab.com/openflexure/openflexure-microscope-server.git`
 * Enter the directory `cd openflexure-microscope-server`
-* Create the virtual environment, for example with `uv venv --python 3.11`
+* Create the virtual environment, for example with `uv venv --python 3.11` (or `py -m venv .venv` if not using uv)
 * Activate your virtual environment with `source .venv/bin/activate` (on Linux) or `.venv\Scripts\activate.bat` (on Windows CMD) or `.venv\Scripts\activate` (on Windows Powershell)
 
-   _Note: If you activate the venv in a CMD terminal in VSCode on Windows, the venv will not visually show as activated until you open a new powershell window._
+[!note]
+If you activate the venv in a CMD terminal in VSCode on Windows, the venv will not visually show as activated until you open a new powershell window.
 
 * Install the application `uv pip install -e .[dev]` (or `pip install -e .[dev]` if you are not using UV)
 * Run `python pull_webapp.py` to get the latest static files for the web application.
 
-Full walkthroughs of the software installation process can be found in the [walkthroughs directory](./walkthroughs/).
+Full video walkthroughs of the software installation process can be found in the [walkthroughs directory](./walkthroughs/).
 
 ## Running the server
+
+There are two types of server available to run:
+
+* A live OpenFlexure Microscope Server, that runs on a Raspberry Pi within your OpenFlexure Microscope. This server processes real image from the micropscope's camera.
+* A Simulation Server, which replicates the software functionality of the live server, but instwead runs on your computer. Instead of receiving a live feed from a microscope, the server 'scans' simulated data froma  simulated camera.
 
 ### Running the server on a Raspberry Pi
 
