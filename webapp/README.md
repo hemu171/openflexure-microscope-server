@@ -16,8 +16,7 @@
 
 ## Installing
 
-[!note]
-If you are using a Windows OS, the following commands must be executed in a Powershell terminal.
+_Note: If you are using a Windows OS, the following commands must be executed in a Powershell terminal._
 
 * Install Node.js (and npm)
 * Install dependencies with `npm install`
