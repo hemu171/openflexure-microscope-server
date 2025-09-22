@@ -107,7 +107,7 @@ sudo -u openflexure-ws openflexure-microscope-server --fallback -c microscope_co
 To start the simulation server:
 
 * Activate the virtual environment that was set up during installation
-* Run the following command (if you are using Windows, this command must be run in a CMD terminal):
+* Run the following command (**if you are using Windows, this command must be run in a CMD terminal**):
 
     openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
 
