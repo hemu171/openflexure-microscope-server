@@ -1,22 +1,68 @@
-### Running the simulation server on other platforms
+# Guide: Running the OpenFlexure Microscope Simulation Server
 
-To start the simulation server:
+This guide walks you through running the simulation server for the OpenFlexure Microscope, along with useful tips for using the simulation features.
 
-* Activate the virtual environment that was set up during installation
-* Run the following command (if you are using Windows, this command must be run in a CMD terminal):
+---
 
-    openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
+## Starting the Simulation Server
 
-A [full video walkthrough of running the simulation server](https://youtu.be/iC3zYjlXHK0) is available on our YouTube Channel.
+1. **Activate your virtual environment** (the same one created during installation, as described in the [README](./README.md)).
+2. **Run the simulation server** using the following command:
 
+   ```bash
+   openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
+   ```
 
-sample coverage of 25% is too high (plus where to find that setting in the UI)
+   > ⚠️ On Windows, this command must be run in a **CMD terminal** (not PowerShell).
 
+---
 
-      Write specific instructions for the sim, including setting background (load and remove sample)
+## Video Walkthrough
 
+For a step-by-step demonstration, watch the [full video walkthrough on running the simulation server](https://youtu.be/iC3zYjlXHK0).
 
-      Add info that a scan of 0 images will be overwritten when a new scan happens - it disappears from scan list
+---
 
-      Autocalibration for wrong direction
-      Screen size for jitter (with recording)
+## Simulation Settings and Tips
+
+### Sample Coverage
+
+* The default **sample coverage** of 25% is often too high for simulations. A figure closer to 10% performs better.
+* You can adjust this in the **Background Detect tab** under:
+  **Configure → Sample Coverage**
+
+---
+
+### Background and Samples
+
+* You can **load a sample** to simulate imaging conditions, using the **Load Sample** options in the **Settings tab**.
+* To remove a sample and reset the view, use the **Remove Sample** option in the **Settings tab**.
+* You can load and remove simulated samples under: **Settings → Camera → Load/Remove Sample**
+
+---
+
+### Scans
+
+* If you perform a scan with **0 images** (i.e. cancelling the scan before any images are collected), it will **disappear** from the scan list as soon as a new scan starts.
+* Scans are automatically given **Scan IDs** in numerical order if the user does not provide one.
+
+---
+
+### Autocalibration
+
+* Your simulated microscope should prompt you to complete the auto-calibration wizard upon your first use of the simulated server.
+* If the stage moves in the wrong direction in the **View** or **Navigate** tabs, you can re-run **Auto-calibration** from the UI to correct it.
+* To auto-calibrate your microscope, go to: **Settings → Camera to Stage Mapping → Auto-Calibrate Using Camera**.
+
+---
+
+### Screen Size
+
+* During a Smart Scan (performed in the **Slide Scan tab**), some screen sizes can cause unwanted jitter as shown in the animation below.
+* If this happens, change the size of your window until the UI stabilises.
+
+    ![Jitter in the OFM Simulator caused by screen size](/docs/images/ofm_sim_jitter.gif "Jitter in the OFM Simulator caused by screen size")
+
+---
+
+If you need further help, reach out to the community on the [OpenFlexure Forum](https://openflexure.discourse.group/).
