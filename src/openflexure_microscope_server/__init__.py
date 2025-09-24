@@ -16,4 +16,3 @@ of the repository the server can be started with run:
 
 Note: If you are using Windows, this command must be run in a CMD terminal.
 """
-
