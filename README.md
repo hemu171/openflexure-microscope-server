@@ -75,7 +75,7 @@ _Note: If you activate the venv in a CMD terminal in VSCode on Windows, the venv
 Full video walkthroughs of the software installation process are available below:
 
 * [Windows Walkthrough](https://www.youtube.com/watch?v=LhnOLlIk-b8)
-* [Linux Walkthrough](TODO)
+* [Linux Walkthrough](https://youtu.be/huDsznEmHok)
 
 > If you are using Windows and you cannot activate your virtual environment from powershell, you probably need to change the execution policy. The official Microsoft docs have the right command in example #1: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/set-executionpolicy?view=powershell-7.5#example-1-set-an-execution-policy.
 
@@ -92,6 +92,8 @@ There are two types of server available to run:
 
    | ![The View Tab in the UI for the Simulated Server](/docs/ofm_sim_ui_view.png "The View Tab in the UI for the Simulated Server") | ![The Slide Scan Tab in the UI for the Simulated Server](/docs/ofm_sim_ui_scan.png "The Slide Scan Tab in the UI for the Simulated Server")|
    |:---:|:---:|
+
+
 ### Running the server on a Raspberry Pi
 
 You can manage the server with the `ofm` command, using `ofm start`, `ofm stop`, and `ofm restart` to do the respective actions. Often, stopping the server and running it manually will make errors easier to spot. To do this, run:
