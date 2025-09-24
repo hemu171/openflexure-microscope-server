@@ -113,7 +113,9 @@ To start the simulation server:
 
     openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
 
-A [full walkthrough of running the simulation server](./walkthroughs/simulation_walkthrough.md) is available in the [walkthroughs directory](./walkthroughs/).
+A [full video walkthrough of running the simulation server](https://youtu.be/iC3zYjlXHK0) is available on our YouTube Channel.
+
+You can find more information on using the simulation server in the [Simulation Guide](./simulation_guide.md).
 
 
 ## General development overview
