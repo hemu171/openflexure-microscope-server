@@ -25,6 +25,16 @@ For a step-by-step demonstration, watch the [full video walkthrough on running t
 
 ## Simulation Settings and Tips
 
+---
+
+### Autocalibration
+
+* Your simulated microscope should prompt you to complete the auto-calibration wizard upon your first use of the simulated server.
+* If the stage moves in the wrong direction in the **View** or **Navigate** tabs, you can re-run **Auto-calibration** from the UI to correct it.
+* To auto-calibrate your microscope, go to: **Settings → Camera to Stage Mapping → Auto-Calibrate Using Camera**.
+
+---
+
 ### Sample Coverage
 
 * The default **sample coverage** of 25% is often too high for simulations. A figure closer to 10% performs better.
@@ -45,14 +55,6 @@ For a step-by-step demonstration, watch the [full video walkthrough on running t
 
 * If you perform a scan with **0 images** (i.e. cancelling the scan before any images are collected), it will **disappear** from the scan list as soon as a new scan starts.
 * Scans are automatically given **Scan IDs** in numerical order if the user does not provide one.
-
----
-
-### Autocalibration
-
-* Your simulated microscope should prompt you to complete the auto-calibration wizard upon your first use of the simulated server.
-* If the stage moves in the wrong direction in the **View** or **Navigate** tabs, you can re-run **Auto-calibration** from the UI to correct it.
-* To auto-calibrate your microscope, go to: **Settings → Camera to Stage Mapping → Auto-Calibrate Using Camera**.
 
 ---
 
