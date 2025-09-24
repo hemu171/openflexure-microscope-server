@@ -75,7 +75,7 @@ _Note: If you activate the venv in a CMD terminal in VSCode on Windows, the venv
 Full video walkthroughs of the software installation process are available below:
 
 * [Windows Walkthrough](https://www.youtube.com/watch?v=LhnOLlIk-b8)
-* [Linux Walkthrough](https://youtu.be/huDsznEmHok)
+* [Linux Walkthrough](https://youtu.be/81jkMKOBeHQ)
 
 > If you are using Windows and you cannot activate your virtual environment from powershell, you probably need to change the execution policy. The official Microsoft docs have the right command in example #1: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/set-executionpolicy?view=powershell-7.5#example-1-set-an-execution-policy.
 
