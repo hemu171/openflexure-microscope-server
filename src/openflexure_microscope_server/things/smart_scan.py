@@ -386,7 +386,10 @@ class SmartScanThing(lt.Thing):
         self._return_to_starting_position()
         self._perform_final_stitch()
 
-        # Remove any scan folders containing zero images
+        # Now stitching is complete, set ongoing scan to None, so that purge can clear
+        # it if it is empty.
+        self._ongoing_scan = None
+        # Remove any scan folders containing zero images.
         self.purge_empty_scans(logger=self._scan_logger)
 
     @_scan_running
