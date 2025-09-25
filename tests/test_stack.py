@@ -5,10 +5,11 @@ Currently these tests don't test the Thing itself, just surrounding functionalit
 
 from typing import Optional
 from random import randint
+import logging
 
 import pytest
 import numpy as np
-from hypothesis import given, strategies as st
+from hypothesis import given, strategies as st, assume
 
 from openflexure_microscope_server.things.autofocus import (
     StackParams,
@@ -19,6 +20,8 @@ from openflexure_microscope_server.things.autofocus import (
 from openflexure_microscope_server.scan_directories import IMAGE_REGEX
 
 RANDOM_GENERATOR = np.random.default_rng()
+# A global logger to pass in as an Invocation Logger
+LOGGER = logging.getLogger("mock-invocation_logger")
 
 
 def odd_integers(min_value=0, max_value=1000):
@@ -42,7 +45,7 @@ def even_integers(min_value=0, max_value=1000):
 
 
 @given(
-    save_ims=odd_integers(min_value=0, max_value=10),
+    save_ims=odd_integers(min_value=1, max_value=9),
     extra_ims=even_integers(min_value=0, max_value=10),
 )
 def test_stack_params_validation(save_ims, extra_ims):
@@ -53,6 +56,9 @@ def test_stack_params_validation(save_ims, extra_ims):
     images_to_save. (even so that, min_images_to_test is odd and larger than
     images_to_save
     """
+    # StackParams will overrule test ims less than 3
+    assume(save_ims + extra_ims >= 3)
+
     StackParams(
         stack_dz=50,
         images_to_save=save_ims,
@@ -60,7 +66,41 @@ def test_stack_params_validation(save_ims, extra_ims):
         autofocus_dz=2000,
         images_dir="/this/is/fake",
         save_resolution=(1640, 1232),
+        logger=LOGGER,
     )
+
+
+def test_stack_params_overruling():
+    """Test the overruling of the image numbers for a stack when too high or low."""
+    # Set up a stack so that images to test is 1, which is below 3 and so is overruled
+    # and set to 3
+    save_ims = 1
+    extra_ims = 0
+    x = StackParams(
+        stack_dz=50,
+        images_to_save=save_ims,
+        min_images_to_test=save_ims + extra_ims,
+        autofocus_dz=2000,
+        images_dir="/this/is/fake",
+        save_resolution=(1640, 1232),
+        logger=LOGGER,
+    )
+    assert x.min_images_to_test == 3
+
+    # Set up a stack so that images to test is 11, which is above 9 and so is overruled
+    # and set to 9
+    save_ims = 1
+    extra_ims = 10
+    x = StackParams(
+        stack_dz=50,
+        images_to_save=save_ims,
+        min_images_to_test=save_ims + extra_ims,
+        autofocus_dz=2000,
+        images_dir="/this/is/fake",
+        save_resolution=(1640, 1232),
+        logger=LOGGER,
+    )
+    assert x.min_images_to_test == 9
 
 
 @given(
@@ -74,6 +114,9 @@ def test_stack_params_not_enough_test_images(save_ims, extra_ims):
 
     For arguments see test_stack_params_validation
     """
+    # StackParams will overrule test ims less than 3, so re-roll the combination
+    assume(save_ims + extra_ims >= 3)
+
     with pytest.raises(ValueError):
         StackParams(
             stack_dz=50,
@@ -82,6 +125,7 @@ def test_stack_params_not_enough_test_images(save_ims, extra_ims):
             autofocus_dz=2000,
             images_dir="/this/is/fake",
             save_resolution=(1640, 1232),
+            logger=LOGGER,
         )
 
 
@@ -102,6 +146,7 @@ def test_stack_params_negative_images_to_save(save_ims, extra_ims):
             autofocus_dz=2000,
             images_dir="/this/is/fake",
             save_resolution=(1640, 1232),
+            logger=LOGGER,
         )
 
 
@@ -114,6 +159,9 @@ def test_even_min_images_to_test(save_ims, extra_ims):
 
     For arguments see test_stack_params_validation
     """
+    # StackParams will overrule test ims less than 3 or more than 9
+    assume(save_ims + extra_ims >= 3)
+    assume(save_ims + extra_ims <= 9)
     with pytest.raises(ValueError):
         StackParams(
             stack_dz=50,
@@ -122,6 +170,7 @@ def test_even_min_images_to_test(save_ims, extra_ims):
             autofocus_dz=2000,
             images_dir="/this/is/fake",
             save_resolution=(1640, 1232),
+            logger=LOGGER,
         )
 
 
@@ -142,6 +191,7 @@ def test_even_images_to_save(save_ims, extra_ims):
             autofocus_dz=2000,
             images_dir="/this/is/fake",
             save_resolution=(1640, 1232),
+            logger=LOGGER,
         )
 
 
@@ -157,6 +207,7 @@ def test_computed_stack_params():
         autofocus_dz=2000,
         images_dir="/this/is/fake",
         save_resolution=(1640, 1232),
+        logger=LOGGER,
     )
 
     assert stack_parameters.stack_z_range == 8 * 50
