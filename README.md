@@ -109,11 +109,13 @@ sudo -u openflexure-ws openflexure-microscope-server --fallback -c microscope_co
 To start the simulation server:
 
 * Activate the virtual environment that was set up during installation
-* Run the following command (**if you are using Windows, this command must be run in a CMD terminal**):
+* Run the following command:
 
     openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
 
-A [full video walkthrough of running the simulation server](https://youtu.be/iC3zYjlXHK0) is available on our YouTube Channel.
+> Note: If you are using Windows, we advise running this command in PowerShell. If it doesn't work this, might be a permission issue on managed machines, in which case try executing the command in a CMD terminal.
+
+A [full video walkthrough of running the simulation server](https://youtu.be/Z8verCqfj9s) is available on our YouTube Channel.
 
 You can find more information on using the simulation server in the [Simulation Guide](./simulation_guide.md).
 
@@ -137,7 +139,7 @@ Currently, the camera and stage classes are provided by external libraries, `lab
 
 ### Python: Formatting, linting, and tests
 
-All of the commands below assume that you are running in the OFM virtual environment, i.e. you have run `ofm activate` on an OpenFlexure SD card, or `source .venv/bin/activate` on Linux, or `.venv/Scripts/activate`on Windows.
+All of the commands below assume that you are running in the OFM virtual environment, i.e. you have run `ofm activate` on an OpenFlexure SD card, or `source .venv/bin/activate` on Linux, or `.venv/Scripts/activate`on Windows Powershell, or `.venv\Scripts\activate.bat` on Windows CMD.
 
 **Before committing** you should lint and auto-format your code:
 

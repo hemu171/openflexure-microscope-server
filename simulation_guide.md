@@ -19,7 +19,7 @@ This can fail with an error that the chosen port is already in use. In that case
 
 ## Video Walkthrough
 
-For a step-by-step demonstration, watch the [full video walkthrough on running the simulation server](https://youtu.be/iC3zYjlXHK0).
+For a step-by-step demonstration, watch the [full video walkthrough on running the simulation server](https://youtu.be/Z8verCqfj9s).
 
 ---
 
