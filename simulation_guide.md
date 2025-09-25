@@ -14,7 +14,9 @@ This guide walks you through running the simulation server for the OpenFlexure M
    ```
 
    > ⚠️ On Windows, this command must be run in a **CMD terminal** (not PowerShell).
+
 This can fail with an error that the chosen port is already in use. In that case, append `--port 8081`
+
 ---
 
 ## Video Walkthrough
