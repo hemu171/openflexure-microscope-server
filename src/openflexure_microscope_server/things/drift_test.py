@@ -4,6 +4,7 @@ import labthings_fastapi as lt
 from PIL import Image
 import numpy as np
 import random
+from typing import Optional
 from camera_stage_mapping import fft_image_tracking
 from labthings_fastapi.types.numpy import DenumpifyingDict
 import numpy.typing as npt
@@ -91,16 +92,28 @@ def file_manager(path: str) -> int:
 class DriftThing(lt.Thing):
     """A class for measuring the drift of the OpenFlexure Microscope Stage."""
 
-    def _capture_image(self, cam: CamDep) -> npt.ArrayLike:
+    def _capture_image(
+        self, cam: CamDep, image_path: Optional[str] = None, save: bool = False
+    ) -> npt.ArrayLike:
         """Capture an image using the microscope.
 
         :param cam: A raw_thing_client depeendency for the camera.
+        :param image_path: Location where image is saved to.
+        :param save: If true, image is saved to disk at image_path location.
         :return: A numpy array of the captured image.
         """
         test_jpeg = cam.grab_jpeg()
+        if save:
+            Image.open(test_jpeg).save(f"{image_path}start.jpeg")
         return np.array(Image.open(test_jpeg.open()))
 
-    def measure(self, data: DriftTracker, interval: float, cam: CamDep) -> DriftTracker:
+    def measure(
+        self,
+        data: DriftTracker,
+        interval: float,
+        starting_image: npt.ArrayLike,
+        cam: CamDep,
+    ) -> DriftTracker:
         """Capture an image, save the image and wait a given interval.
 
         :param interval: Time between images being captured.
@@ -108,12 +121,11 @@ class DriftThing(lt.Thing):
         :param cam: A raw_thing_client depeendency for the camera.
         :return: Dataclass with everything needed for analysis.
         """
-        image1 = self._capture_image(cam=cam)
         time.sleep(interval)
         image2 = self._capture_image(cam=cam)
 
         offset = fft_image_tracking.displacement_between_images(
-            image_0=image1,
+            image_0=starting_image,
             image_1=image2,
             sigma=10,
             fractional_threshold=0.1,
@@ -164,12 +176,14 @@ class DriftThing(lt.Thing):
 
         image_path = f"{drift_path}/driftTest_{index}/drift_test{index}_"
 
-        cam.capture_and_save(jpeg_path=f"{image_path}start.jpeg")
-
         t_end = time.time() + (60 * period)
 
+        starting_image = self._capture_image(cam=cam, save=True, image_path=image_path)
+
         while time.time() < t_end:
-            self.measure(data=data, interval=interval, cam=cam)
+            self.measure(
+                data=data, interval=interval, starting_image=starting_image, cam=cam
+            )
             logger.info("Measurement complete.")
 
         cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
