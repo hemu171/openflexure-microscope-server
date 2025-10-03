@@ -51,6 +51,7 @@ class AccRepTracker:
         """
         self.start_difs.append(pixel_diff)
 
+
 def circle(radius: float, x: float) -> float:
     """Circle function assuming (0,0) centre.
 
@@ -59,6 +60,7 @@ def circle(radius: float, x: float) -> float:
     :return: Corresponding y coordinate of the circle.
     """
     return np.sqrt(radius**2 - x**2)
+
 
 def _compare_start_pos(
     image1: npt.ArrayLike, image2: npt.ArrayLike, data: AccRepTracker
@@ -88,6 +90,7 @@ def _backlash_move(x_move: int, y_move: int) -> dict[str, float]:
     200 depending on the direction the stage will move.
     """
     return {"x": (x_move / abs(x_move)) * 200, "y": (y_move / abs(y_move)) * 200}
+
 
 def circle_move(radius):
     """Generate move to point around a circle."""
@@ -286,12 +289,13 @@ class AccRepThing(lt.Thing):
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
     def acc_rep_test_rand_dir(
-            self,
-            repeats: int,
-            radius: float,
-            stage: StageDep,
-            autofocus: AutofocusDep,
-            cam: CamDep,):
+        self,
+        repeats: int,
+        radius: float,
+        stage: StageDep,
+        autofocus: AutofocusDep,
+        cam: CamDep,
+    ):
         """Measure accuracy and repeatability with constant magnitude and random direction."""
         data = AccRepTracker()
         print(f"Starting position is {stage.position}")  # pyright: ignore[reportAttributeAccessIssue]
