@@ -104,7 +104,7 @@ class DriftThing(lt.Thing):
         """
         test_jpeg = cam.grab_jpeg()
         if save:
-            Image.open(test_jpeg).save(f"{image_path}start.jpeg")
+            test_jpeg.save(f"{image_path}start.jpeg")
         return np.array(Image.open(test_jpeg.open()))
 
     def measure(
