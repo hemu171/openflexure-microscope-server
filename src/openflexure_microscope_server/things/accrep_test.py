@@ -288,6 +288,7 @@ class AccRepThing(lt.Thing):
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
+    @lt.thing_action
     def acc_rep_test_rand_dir(
         self,
         repeats: int,
