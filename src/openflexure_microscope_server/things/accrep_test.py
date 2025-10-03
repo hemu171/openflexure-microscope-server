@@ -8,6 +8,7 @@ from labthings_fastapi.types.numpy import DenumpifyingDict
 from typing import Literal
 import numpy.typing as npt
 from .drift_test import _generate_random_step_sizes as random_step
+import random
 
 # Things
 from .autofocus import AutofocusThing
@@ -50,6 +51,14 @@ class AccRepTracker:
         """
         self.start_difs.append(pixel_diff)
 
+def circle(radius: float, x: float) -> float:
+    """Circle function assuming (0,0) centre.
+
+    :param radius: Radius of the circle.
+    :param x: X coordinate of the circle.
+    :return: Corresponding y coordinate of the circle.
+    """
+    return np.sqrt(radius**2 - x**2)
 
 def _compare_start_pos(
     image1: npt.ArrayLike, image2: npt.ArrayLike, data: AccRepTracker
@@ -79,6 +88,11 @@ def _backlash_move(x_move: int, y_move: int) -> dict[str, float]:
     200 depending on the direction the stage will move.
     """
     return {"x": (x_move / abs(x_move)) * 200, "y": (y_move / abs(y_move)) * 200}
+
+def circle_move(radius):
+    """Generate move to point around a circle."""
+    rand_x = random.randrange(-radius, radius)
+    return [rand_x, round(circle(radius=radius, x=rand_x) * random.choice([1, -1]))]
 
 
 class AccRepThing(lt.Thing):
@@ -267,6 +281,48 @@ class AccRepThing(lt.Thing):
             "pixels": data.pixels,
             "start_difs": data.start_difs,
             "step_size": [x_size, y_size],
+        }
+
+        self.last_calibration = DenumpifyingDict(dataset).model_dump()
+
+    def acc_rep_test_rand_dir(
+            self,
+            repeats: int,
+            radius: float,
+            stage: StageDep,
+            autofocus: AutofocusDep,
+            cam: CamDep,):
+        """Measure accuracy and repeatability with constant magnitude and random direction."""
+        data = AccRepTracker()
+        print(f"Starting position is {stage.position}")  # pyright: ignore[reportAttributeAccessIssue]
+        autofocus.looping_autofocus(dz=800)
+        for _ in range(repeats):
+            move = circle_move(radius)
+            start_img1 = self.move_and_measure(
+                x_move=move[0],
+                y_move=move[1],
+                data=data,
+                starter=1,
+                stage=stage,
+                cam=cam,
+                autofocus=autofocus,
+            )
+            start_img2 = self.move_and_measure(
+                x_move=-move[0],
+                y_move=-move[1],
+                data=data,
+                starter=2,
+                stage=stage,
+                cam=cam,
+                autofocus=autofocus,
+            )
+            _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
+
+        dataset = {
+            "stage_coords": data.stage_coords,
+            "pixels": data.pixels,
+            "start_difs": data.start_difs,
+            "radius": radius,
         }
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
