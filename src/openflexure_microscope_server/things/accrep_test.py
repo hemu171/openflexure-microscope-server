@@ -62,6 +62,62 @@ def circle(radius: float, x: float) -> float:
     return np.sqrt(radius**2 - x**2)
 
 
+def cal_radius(x: int, y: int) -> float:
+    """Calculate radius based on x and y coordinates.
+
+    :param x: x coordinate.
+    :param y: y coordinate.
+    :return: Radius of circle.
+    """
+    return np.sqrt(x**2 + y**2)
+
+
+def find_theta(x: int, y: int) -> float:
+    """Calculate theta for polar coordinates.
+
+    :param x: x coordinate.
+    :param y: y coordinate.
+    :return: Angle theta for polar coordinates.
+    """
+    return np.arctan(y / x)
+
+
+def new_x(r: float, theta: float) -> float:
+    """Calculate x position based on new radius.
+
+    :param r: Radius of circle
+    :param theta: Angle of x and y coordinates.
+    :return: x position in new circle.
+    """
+    return r * np.cos(theta)
+
+
+def new_y(r: float, theta: float) -> float:
+    """Calculate y position based on new radius.
+
+    :param r: Radius of circle
+    :param theta: Angle of x and y coordinates.
+    :return: y position in new circle.
+    """
+    return r * np.sin(theta)
+
+
+def backlash_coords(x: int, y: int) -> list[float]:
+    """Calculate backlash accounted move using polar coordinates.
+
+    Extends the radius by 200 and calculates coordinates in new circle.
+
+    :param x: x coordinate.
+    :param y: y coordinate.
+    :return: x and y coordinates in circle with increased radius of 200
+    """
+    backlash_dir = _backlash_dir(x_move=x, y_move=y)
+    radius = cal_radius(x=x, y=y)
+    theta = find_theta(x=x, y=y)
+    new_radius = (radius + 200) * backlash_dir["x"]
+    return [new_x(r=new_radius, theta=theta), new_y(r=new_radius, theta=theta)]
+
+
 def _compare_start_pos(
     image1: npt.ArrayLike, image2: npt.ArrayLike, data: AccRepTracker
 ) -> None:
@@ -81,15 +137,15 @@ def _compare_start_pos(
     data.save_start_diffs(offset)
 
 
-def _backlash_move(x_move: int, y_move: int) -> dict[str, float]:
+def _backlash_dir(x_move: int, y_move: int) -> dict[str, float]:
     """Calculate the direction the stage needs to move to account for backlash.
 
     :param x_move: The number of steps the stage will move in x.
     :param y_move: The number of steps the stage will move in y.
-    :return: Dictionary with keys 'x' and 'y' where both are +/-
-    200 depending on the direction the stage will move.
+    :return: Dictionary with keys 'x' and 'y' where both are
+    +/-1 depending on the direction the stage will move.
     """
-    return {"x": (x_move / abs(x_move)) * 200, "y": (y_move / abs(y_move)) * 200}
+    return {"x": (x_move / abs(x_move)), "y": (y_move / abs(y_move))}
 
 
 def circle_move(radius):
@@ -139,6 +195,7 @@ class AccRepThing(lt.Thing):
         y_move: int,
         data: AccRepTracker,
         starter: Literal[1, 2],
+        backlash: bool,
         stage: StageDep,
         cam: CamDep,
         autofocus: AutofocusDep,
@@ -152,10 +209,17 @@ class AccRepThing(lt.Thing):
         :param autofocus: A direct_thing_client dependency for autofocus.
         :param cam: A raw_thing_client depeendency for the camera.
         :param stage: A direct_thing_client dependency for the microscope stage.
+        :param backlash: If true, the move will account for backlash.
         :return: The image of the starting position. This is specified by starter param.
         """
         image1 = self.capture_image(cam=cam)
-        stage.move_relative(x=x_move, y=y_move)
+        if backlash:
+            backlash_x, backlash_y = backlash_coords(x=x_move, y=y_move)
+            target_move = [backlash_x - x_move, backlash_y - y_move]
+            stage.move_relative(x=backlash_x, y=backlash_y)
+            stage.move_relative(x=-target_move[0], y=-target_move[1])
+        else:
+            stage.move_relative(x=x_move, y=y_move)
         if abs(x_move) > 1000 or abs(y_move) > 1000:
             autofocus.looping_autofocus(dz=600)
         image2 = self.capture_image(cam=cam)
@@ -209,6 +273,7 @@ class AccRepThing(lt.Thing):
                 y_move=number_steps["y"],
                 data=data,
                 starter=1,
+                backlash=False,
                 stage=stage,
                 cam=cam,
                 autofocus=autofocus,
@@ -218,6 +283,7 @@ class AccRepThing(lt.Thing):
                 y_move=-number_steps["y"],
                 data=data,
                 starter=2,
+                backlash=False,
                 stage=stage,
                 cam=cam,
                 autofocus=autofocus,
@@ -264,6 +330,7 @@ class AccRepThing(lt.Thing):
                 y_move=y_size,
                 data=data,
                 starter=1,
+                backlash=False,
                 stage=stage,
                 cam=cam,
                 autofocus=autofocus,
@@ -273,6 +340,7 @@ class AccRepThing(lt.Thing):
                 y_move=-y_size,
                 data=data,
                 starter=2,
+                backlash=False,
                 stage=stage,
                 cam=cam,
                 autofocus=autofocus,
@@ -308,6 +376,7 @@ class AccRepThing(lt.Thing):
                 y_move=move[1],
                 data=data,
                 starter=1,
+                backlash=True,
                 stage=stage,
                 cam=cam,
                 autofocus=autofocus,
@@ -317,6 +386,7 @@ class AccRepThing(lt.Thing):
                 y_move=-move[1],
                 data=data,
                 starter=2,
+                backlash=True,
                 stage=stage,
                 cam=cam,
                 autofocus=autofocus,
