@@ -25,13 +25,15 @@ class DriftTracker:
 
     def __init__(
         self,
-        stage_pos,
+        initial_stage_pos,
         time_period,
         interval,
+        new_stage_pos=None,
         correlations=None,
     ):
         """Initialise necessary variables for tracking."""
-        self.stage_pos = stage_pos
+        self.initial_stage_pos = initial_stage_pos
+        self.new_stage_pos = new_stage_pos
         self.time_period = time_period
         self.interval = interval
         self.correlations = correlations if correlations is not None else []
@@ -52,7 +54,8 @@ def _generate_random_step_sizes(xrange: list[int], yrange: list[int]) -> dict[st
 def save_data(data: DriftTracker, path: str) -> dict:
     """Organise data into a dictionary and save as a json file."""
     dataset = {
-        "stage_pos": data.stage_pos,
+        "initial_stage_pos": data.initial_stage_pos,
+        "new_stage_pos": data.new_stage_pos,
         "time_period": data.time_period,
         "interval": data.interval,
         "correlations": data.correlations,
@@ -158,21 +161,22 @@ class DriftThing(lt.Thing):
         :param stage: A direct_thing_client dependency for the microscope stage.
         :param logger: A direct_thing_client dependency for logging
         """
+        data = DriftTracker(
+            initial_stage_pos=stage.position,
+            time_period=period,
+            interval=interval,
+        )
+
         if initial_move:
             logger.info("Making initial move")
             step_size = _generate_random_step_sizes([1500, 2500], [1500, 2500])
             stage.move_relative(x=step_size["x"], y=step_size["y"])
             autofocus.looping_autofocus(dz=800)
+            data.new_stage_pos = stage.position
 
         drift_path = "/var/openflexure/drift_test"
 
         index = file_manager(path=drift_path)
-
-        data = DriftTracker(
-            stage_pos=stage.position,
-            time_period=period,
-            interval=interval,
-        )
 
         image_path = f"{drift_path}/driftTest_{index}/drift_test{index}_"
 
