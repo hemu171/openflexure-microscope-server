@@ -67,6 +67,19 @@
             Camera to Stage Mapping
           </tabIcon>
         </li>
+        <li>
+          <tabIcon
+            id="settings-camera-icon"
+            tab-i-d="micat"
+            :show-title="false"
+            :show-tooltip="false"
+            :require-connection="true"
+            :current-tab="currentTab"
+            @set-tab="setTab"
+          >
+            micat
+          </tabIcon>
+        </li>
       </ul>
     </div>
     <div class="view-component uk-width-expand uk-padding-small">
@@ -110,6 +123,17 @@
           <CSMSettings />
         </div>
       </tabContent>
+      
+      <tabContent
+        tab-i-d="micat"
+        :require-connection="false"
+        :current-tab="currentTab"
+      >
+        <div class="settings-pane uk-padding-small">
+          <micatSettings />
+        </div>
+      </tabContent>
+
     </div>
   </div>
 </template>
@@ -121,6 +145,7 @@ import cameraSettings from "./settingsComponents/cameraSettings.vue";
 import appSettings from "./settingsComponents/appSettings.vue";
 import CSMSettings from "./settingsComponents/CSMSettings.vue";
 import stageSettings from "./settingsComponents/stageSettings.vue";
+import micatSettings from "./settingsComponents/micatSettings.vue";
 // Import generic components
 import tabIcon from "../genericComponents/tabIcon";
 import tabContent from "../genericComponents/tabContent";
@@ -135,6 +160,7 @@ export default {
     stageSettings,
     CSMSettings,
     appSettings,
+    micatSettings,
     tabIcon,
     tabContent,
     calibrationModal
