@@ -36,6 +36,18 @@ class ScanInfo(BaseModel):
     number_of_images: int
     stitch_available: bool
     dzi: Optional[str]
+    duration: str
+
+
+def format_timedelta(value: Optional[timedelta]) -> str:
+    """Format timedelta as Hrs:Min:Sec or 'Unknown'."""
+    if value is None:
+        return "Unknown"
+    total_secs = value.total_seconds()
+    hrs = int(total_secs // 3600)
+    mins = int((total_secs % 3600) // 60)
+    secs = int(total_secs % 60)
+    return f"{hrs}:{mins:02}:{secs:02}"
 
 
 class ScanData(BaseModel):
@@ -138,17 +150,9 @@ class ScanData(BaseModel):
         return value
 
     @field_serializer("duration")
-    def serialize_timedelta(self, value: Optional[timedelta]) -> str:
-        """Serialise timedelta to Hrs:Min:Sec (or "Unknown" if None)."""
-        if value is None:
-            return "Unknown"
-        # Calculate the string manually rather than use str(), as this may convert to
-        # days for a very very long scan, and then it is much harder to parse.
-        total_secs = value.total_seconds()
-        hrs = int(total_secs // 3600)
-        mins = int((total_secs % 3600) // 60)
-        secs = int((total_secs % 60))
-        return f"{hrs}:{mins:02}:{secs:02}"
+    def _serialize_duration(self, value: Optional[timedelta]) -> str:
+        """Serialize the scan duration based on format_timedelta function."""
+        return format_timedelta(value)
 
     @field_validator("scan_result", mode="before")
     @classmethod
@@ -486,6 +490,9 @@ class ScanDirectory:
             number_of_images=number_of_images,
             stitch_available=stitch_available,
             dzi=dzi,
+            duration=format_timedelta(
+                value=timedelta(seconds=self.get_modified_time() - self.created_time)
+            ),
         )
 
     def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:
