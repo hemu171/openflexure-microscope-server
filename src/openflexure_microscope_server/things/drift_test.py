@@ -16,9 +16,10 @@ import os
 from .autofocus import AutofocusThing
 from .camera import CameraDependency as CamDep
 from .stage import StageDependency as StageDep
+from .temperature_sensor import TemperatureSensors as tempsense
 
 AutofocusDep = lt.deps.direct_thing_client_dependency(AutofocusThing, "/autofocus/")
-
+TemperatureDep = lt.deps.direct_thing_client_dependency(TemperatureSensors, "/temperature_sensor/")
 
 class DriftTracker:
     """Class for tracking data collection."""
@@ -30,12 +31,14 @@ class DriftTracker:
         interval,
         new_stage_pos=None,
         correlations=None,
+        temperature=None
     ):
         """Initialise necessary variables for tracking."""
         self.initial_stage_pos = initial_stage_pos
         self.new_stage_pos = new_stage_pos
         self.time_period = time_period
         self.interval = interval
+        self.temperature = temperature if temperature is not None else []
         self.correlations = correlations if correlations is not None else []
 
 
@@ -59,6 +62,7 @@ def save_data(data: DriftTracker, path: str) -> dict:
         "time_period": data.time_period,
         "interval": data.interval,
         "correlations": data.correlations,
+        "temperatures": data.temperature,
     }
 
     with open(path, "w", encoding="utf-8") as f:
@@ -116,12 +120,14 @@ class DriftThing(lt.Thing):
         interval: float,
         starting_image: npt.ArrayLike,
         cam: CamDep,
+        temp: tempsense,
     ) -> DriftTracker:
         """Capture an image, save the image and wait a given interval.
 
         :param interval: Time between images being captured.
         :param data: A dataclass used to track the data.
-        :param cam: A raw_thing_client depeendency for the camera.
+        :param cam: A raw_thing_client dependency for the camera.
+        :param temp: A raw_thing_client dependency for the temperature sensor.
         :return: Dataclass with everything needed for analysis.
         """
         time.sleep(interval)
@@ -136,6 +142,8 @@ class DriftThing(lt.Thing):
         )
 
         data.correlations.append([offset[0], offset[1]])
+        # tempTemp = temp.read_sensors()
+        data.temperature.append(temp.read_sensors())
 
         return data
 
@@ -186,7 +194,7 @@ class DriftThing(lt.Thing):
 
         while time.time() < t_end:
             self.measure(
-                data=data, interval=interval, starting_image=starting_image, cam=cam
+                data=data, interval=interval, starting_image=starting_image, cam=cam, temp=tempsense
             )
             logger.info("Measurement complete.")
 

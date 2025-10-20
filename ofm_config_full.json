@@ -9,7 +9,7 @@
         "illumination": "openflexure_microscope_server.things.illumination:SangaIllumination",
         "drift_test": "openflexure_microscope_server.things.drift_test:DriftThing",
         "accrep_test": "openflexure_microscope_server.things.accrep_test:AccRepThing",
-        "/temperature_sensor/": {
+        "temperature_sensor": {
             "class": "openflexure_microscope_server.things.temperature_sensor:TemperatureSensors",
             "kwargs": {
                 "addresses": [
