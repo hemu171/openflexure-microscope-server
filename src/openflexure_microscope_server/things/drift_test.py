@@ -16,7 +16,7 @@ import os
 from .autofocus import AutofocusThing
 from .camera import CameraDependency as CamDep
 from .stage import StageDependency as StageDep
-from .temperature_sensor import TemperatureSensors as tempsense
+from .temperature_sensor import TemperatureSensors
 
 AutofocusDep = lt.deps.direct_thing_client_dependency(AutofocusThing, "/autofocus/")
 TemperatureDep = lt.deps.direct_thing_client_dependency(TemperatureSensors, "/temperature_sensor/")
@@ -120,7 +120,7 @@ class DriftThing(lt.Thing):
         interval: float,
         starting_image: npt.ArrayLike,
         cam: CamDep,
-        temp: tempsense,
+        temp: TemperatureDep,
     ) -> DriftTracker:
         """Capture an image, save the image and wait a given interval.
 
@@ -156,6 +156,7 @@ class DriftThing(lt.Thing):
         stage: StageDep,
         autofocus: AutofocusDep,
         cam: CamDep,
+        temp: TemperatureDep,
         logger: lt.deps.InvocationLogger,
     ) -> None:
         """Measure drift of the stage over a given time period.
@@ -194,7 +195,7 @@ class DriftThing(lt.Thing):
 
         while time.time() < t_end:
             self.measure(
-                data=data, interval=interval, starting_image=starting_image, cam=cam, temp=tempsense
+                data=data, interval=interval, starting_image=starting_image, cam=cam, temp=temp
             )
             logger.info("Measurement complete.")
 
