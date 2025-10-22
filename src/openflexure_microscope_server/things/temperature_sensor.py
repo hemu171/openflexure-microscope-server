@@ -13,7 +13,7 @@ class TemperatureSensors(lt.Thing):
         :param addresses: The i2c addresses to use, or None for
             a single sensor with the default address.
         """
-        self.addresses = addresses
+        self.addresses = [int(x, 16) for x in addresses]
         self.sensors: list[MCP9808] | None = None
         self.i2c: busio.I2C | None = None
 
@@ -27,6 +27,7 @@ class TemperatureSensors(lt.Thing):
         self.i2c = board.I2C()
         if self.addresses is None:
             self.sensors = [MCP9808(self.i2c)]
+        else: self.sensors = [MCP9808(self.i2c, address = addr) for addr in self.addresses]
     
 
     def __exit__(self, *_args):
