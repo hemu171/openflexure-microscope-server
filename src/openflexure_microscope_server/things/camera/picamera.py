@@ -761,7 +761,11 @@ class StreamingPiCamera2(BaseCamera):
             # (Cb).
             L, Cr, Cb = recalibrate_utils.lst_from_camera(cam, self._sensor_info)  # noqa: N806
             tf_utils.set_static_lst(self.tuning, L, Cr, Cb)
+
             self._initialise_picamera()
+
+        with self._streaming_picamera(pause_stream=True) as cam:
+            recalibrate_utils.set_white_balance_from_lst(cam, self._sensor_info, Cr, Cb)
 
     @lt.thing_property
     def colour_correction_matrix(

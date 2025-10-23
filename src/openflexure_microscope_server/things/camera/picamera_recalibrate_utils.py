@@ -227,13 +227,18 @@ def adjust_white_balance_from_raw(  # noqa: PLR0913
     camera.configure(config)
     camera.start()
     channels = _channels_from_bayer_array(camera.capture_array("raw"))
+    LOGGER.info(channels.shape)
 
     if luminance is not None and Cr is not None and Cb is not None:
         # Reconstruct a low-resolution image from the lens shading tables
         # and use it to normalise the raw image, to compensate for
         # the brightest pixels in each channel not coinciding.
         grids = _grids_from_lst(np.array(luminance) ** luminance_power, Cr, Cb)
+        LOGGER.info(Cr)
+        LOGGER.info(Cb)
+        LOGGER.info(luminance_power)
         channel_gains = 1 / grids
+        LOGGER.info(channel_gains)
         if channel_gains.shape[1:] != channels.shape[1:]:
             channel_gains = _upsample_channels(channel_gains, channels.shape[1:])
         LOGGER.info(f"Before gains, channel maxima are {np.max(channels, axis=(1, 2))}")
@@ -251,6 +256,8 @@ def adjust_white_balance_from_raw(  # noqa: PLR0913
             channels[:, low_y_range:hi_y_range, low_x_range:hi_x_range],
             axis=(1, 2),
         )
+        LOGGER.info(centre_means)
+        LOGGER.info(sensor_info.blacklevel)
         # Subtract blacklevel before splitting into channels
         blue, g1, g2, red = centre_means - sensor_info.blacklevel
     else:
@@ -265,18 +272,42 @@ def adjust_white_balance_from_raw(  # noqa: PLR0913
         # Here, we decrease the gains by the minimum value of Cr and Cb.
         new_awb_gains = (green / red * np.min(Cr), green / blue * np.min(Cb))
 
+    new_awb_gains = (np.float64(np.min(Cr)), np.float64(np.min(Cb)))
+
     LOGGER.info(
         f"Raw white point is R: {red} G: {green} B: {blue}, "
         f"setting AWB gains to ({new_awb_gains[0]:.2f}, "
         f"{new_awb_gains[1]:.2f})."
     )
     camera.controls.AwbEnable = False
+    time.sleep(0.5)
     camera.controls.ColourGains = new_awb_gains
     time.sleep(sensor_info.long_pause)
     m = camera.capture_metadata()
-    LOGGER.debug(f"Camera confirms gains are now {m['ColourGains']}")
+    LOGGER.info(f"Camera confirms gains are now {m['ColourGains']}")
     return new_awb_gains
 
+def set_white_balance_from_lst(
+    camera: Picamera2,
+    sensor_info: SensorInfo,
+    Cr: np.ndarray = None,
+    Cb: np.ndarray = None,
+) -> Tuple[float, float]:
+    """Set colour gains based on lens shading table results"""
+    new_awb_gains = (float(1), float(1))
+
+    LOGGER.info(
+        f"setting AWB gains to ({new_awb_gains[0]:.2f}, "
+        f"{new_awb_gains[1]:.2f})."
+    )
+    camera.controls.AwbEnable = False
+    time.sleep(5)
+
+    camera.controls.ColourGains = new_awb_gains
+    time.sleep(sensor_info.long_pause)
+    m = camera.capture_metadata()
+    LOGGER.info(f"Camera confirms gains are now {m['ColourGains']}")
+    return new_awb_gains
 
 def lst_from_camera(camera: Picamera2, sensor_info: SensorInfo) -> LensShadingTables:
     """Acquire a raw image and use it to calculate a lens shading table."""
