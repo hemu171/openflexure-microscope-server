@@ -44,7 +44,7 @@ from __future__ import annotations
 import gc
 import logging
 import time
-from typing import List, Literal, Optional, Tuple
+from typing import List, Tuple
 from pydantic import BaseModel
 import numpy as np
 from scipy.ndimage import zoom

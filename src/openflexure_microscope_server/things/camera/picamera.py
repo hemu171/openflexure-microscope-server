@@ -730,7 +730,7 @@ class StreamingPiCamera2(BaseCamera):
             self._initialise_picamera()
 
         with self._streaming_picamera(pause_stream=True) as cam:
-            self.colour_gains = ((float(np.min(Cr)), float(np.min(Cb))))
+            self.colour_gains = (float(np.min(Cr)), float(np.min(Cb)))
 
     @lt.thing_property
     def colour_correction_matrix(
