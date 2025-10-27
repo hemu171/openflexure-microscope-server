@@ -7,6 +7,7 @@ from functools import wraps
 from copy import copy
 import logging
 from argparse import Namespace
+import time
 
 import labthings_fastapi as lt
 import uvicorn
@@ -39,6 +40,9 @@ def set_shutdown_function(shutdown_function: Callable[[], None]) -> None:
     @wraps(Server.handle_exit)
     def handle_exit(*args: Any, **kwargs: Any) -> None:
         shutdown_function()
+        # Add slight delay to ensure MJPEG generator is stopped before exit is sent
+        # to camera thing
+        time.sleep(0.2)
         original_handler(*args, **kwargs)
 
     Server.handle_exit = handle_exit
