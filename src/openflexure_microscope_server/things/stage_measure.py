@@ -42,6 +42,8 @@ SMALL_STEP = 20
 MEDIUM_STEP = 50
 BIG_STEP = 200
 
+# The tolerances for detecting parasitic motion and successful movements,
+# as a fraction of the intended moves
 PARASITIC_MOTION_TOL = 0.1
 DETECT_MOTION_TOL = 0.65
 
@@ -536,6 +538,192 @@ class RangeofMotionThing(lt.Thing):
             pad=True,
         )
         return {"x": offset[1], "y": offset[0]}
+
+
+class RecentreDataTracker:
+    """Class for tracking recentring data.
+
+    The attributes storing data are:
+
+    * ``stage_coords`` A list of the the stage coordinates at each measurement location
+    """
+
+    def __init__(self) -> None:
+        """Define useful data tracked throughout test."""
+        self.stage_coords: dict = {"x": [], "y": []}
+
+    def record_movement(
+        self,
+        current_pos: dict[str, int],
+        axis: str,
+    ) -> None:
+        """Record the current position and the measured offset of the last move."""
+        self.stage_coords[axis].append(current_pos)
+
+
+class RecentreThing(lt.Thing):
+    """A class used to recentre within the range of motion of the stage in X and Y."""
+
+    @lt.thing_action
+    def recentre(
+        self,
+        autofocus: AutofocusDep,
+        stage: StageDep,
+        logger: lt.deps.InvocationLogger,
+        max_steps: int = 15,
+        lateral_distance: int = 5000,
+    ) -> None:
+        """Recentre the stage, based on the focal plane.
+
+        Autofocuses at multiple points around the sample to
+        find the overall maximum (or minimum) height, which
+        corresponds to the centre of the stage. This exploits the
+        fact that the OpenFlexure stage moves in an arc, i.e. its
+        height will vary with X and Y. The point where the variation
+        of Z with X and Y motion is smallest is the centre of its
+        XY travel. This routine moves in X and Y, monitoring the
+        Z value of the focal plane, and attempts to find the point
+        where Z does not vary with X and Y, which is where it stops.
+        It will set the motor position to (0,0,0) at the estimated
+        peak.
+
+        max_steps: The maximum number of moves in x or y before
+        aborting due to a poorly positioned stage or hard to focus
+        sample
+
+        lateral_distance: The xy distance between areas to check.
+        Below 3000 becomes less reliable, as focus shouldn't shift
+        much between these sites, making the procedure more sensitive
+        to noise or a failed autofocus.
+        """
+        # A list of all the positions we've focused
+        self.recentre_holder = RecentreDataTracker()
+
+        for direction in ["x", "y"]:
+            turning_coordinate, peak_height = self.recentre_axis(
+                direction, stage, logger, lateral_distance, autofocus, max_steps
+            )
+            centre_estimate = stage.position
+            centre_estimate[direction] = turning_coordinate
+            centre_estimate["z"] = peak_height
+            stage.move_absolute(
+                x=centre_estimate["x"], y=centre_estimate["y"], z=centre_estimate["z"]
+            )
+        logger.info(self.recentre_holder.stage_coords["x"])
+        logger.info(self.recentre_holder.stage_coords["y"])
+        logger.info(f"Centre of ROM is at {centre_estimate}")
+
+        # Set the central position to (0,0,0)
+        stage.set_zero_position()
+
+    def recentre_axis(
+        self,
+        axis: str,
+        stage: StageDep,
+        logger: lt.deps.InvocationLogger,
+        lateral_distance: int,
+        autofocus: AutofocusDep,
+        max_steps: int,
+    ) -> tuple[int, int]:
+        """Move along the given axis, until the turning point has been crossed and confidently mapped."""
+        # Start off with the current position, and moving in the positive direction
+        autofocus.looping_autofocus(dz=1000)
+        current_position = dict(stage.position)
+        self.recentre_holder.record_movement(current_position, axis)
+
+        logger.info(f"Starting pos is {self.recentre_holder.stage_coords}")
+
+        move_direction = +1
+        step_count = 1
+
+        quad_fit_func = None
+
+        while True:
+            logger.info(
+                [points[axis] for points in self.recentre_holder.stage_coords[axis]]
+            )
+            if move_direction > 0:
+                starting_point = max(
+                    points[axis] for points in self.recentre_holder.stage_coords[axis]
+                )
+            else:
+                starting_point = min(
+                    points[axis] for points in self.recentre_holder.stage_coords[axis]
+                )
+
+            # Next location is an extra move in the direction we want
+            destination = dict(self.recentre_holder.stage_coords[axis][0])
+            destination[axis] = starting_point + move_direction * lateral_distance
+            if quad_fit_func is not None:
+                destination["z"] = quad_fit_func(destination[axis])
+
+            stage.move_absolute(
+                x=int(destination["x"]), y=int(destination["y"]), z=destination["z"]
+            )
+            autofocus.looping_autofocus(dz=1000)
+            current_position = dict(stage.position)
+            self.recentre_holder.record_movement(current_position, axis)
+            logger.info(f"Adding {stage.position} to the list of places visited")
+
+            step_count += 1
+
+            logger.info(
+                f"List of places visited is {self.recentre_holder.stage_coords}"
+            )
+
+            if step_count >= 3:
+                all_lateral_positions = [
+                    int(position[axis])
+                    for position in self.recentre_holder.stage_coords[axis]
+                ]
+                turning_point, peak_height, quad_fit_func = self.find_turning_point(
+                    self.recentre_holder.stage_coords[axis], axis, logger
+                )
+                lo = min(all_lateral_positions)
+                hi = max(all_lateral_positions)
+
+                if (
+                    turning_point > lo + lateral_distance
+                    and turning_point < hi - lateral_distance
+                ):
+                    return turning_point, peak_height
+
+                if turning_point < np.mean(all_lateral_positions):
+                    move_direction = -1
+                elif turning_point >= np.mean(all_lateral_positions):
+                    move_direction = 1
+
+            if step_count == max_steps:
+                raise RecentringFailedError(
+                    "Couldn't find a suitable position. Roughly centre the stage and check your sample is suitable for autofocus"
+                )
+
+    def find_turning_point(
+        self, focused_list: list[list], axis: str, logger: lt.deps.InvocationLogger
+    ) -> tuple[int, int, np.ndarray]:
+        """Find the turning point of the given coordinates, assuming a quadratic fit."""
+        all_heights = [x["z"] for x in focused_list]
+        direction_index = [x[axis] for x in focused_list]
+
+        sorted_all_heights = [
+            x for y, x in sorted(zip(direction_index, all_heights, strict=False))
+        ]
+
+        logger.info(sorted_all_heights)
+
+        sorted_lateral = sorted(direction_index)
+        quad_fit = np.polyfit(sorted_lateral, sorted_all_heights, 2)
+        quad_fit_func = np.poly1d(quad_fit)
+
+        turning = quad_fit_func.deriv()
+
+        turning_loc = -turning[0] / (turning[1])
+
+        return int(turning_loc), int(quad_fit_func(turning_loc)), quad_fit_func
+
+
+class RecentringFailedError(RuntimeError):
+    """Exception called when attempting to recentre the stage fails."""
 
 
 # The number of return arguments depends on if return_other is True or False

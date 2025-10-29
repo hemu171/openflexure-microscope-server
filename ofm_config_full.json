@@ -3,7 +3,7 @@
         "/camera/": {
             "class": "openflexure_microscope_server.things.camera.picamera:StreamingPiCamera2",
             "kwargs": {
-                "camera_board": "picamera_v2"
+                "camera_board": "picamera_hq"
             }
         },
         "/stage/": "openflexure_microscope_server.things.stage.sangaboard:SangaboardThing",
@@ -16,7 +16,8 @@
                 "scans_folder": "/var/openflexure/scans/"
             }
         },
-        "/stage_measure/":"openflexure_microscope_server.things.stage_measure:RangeofMotionThing"
+        "/stage_measure/":"openflexure_microscope_server.things.stage_measure:RangeofMotionThing",
+        "/recentre/":"openflexure_microscope_server.things.stage_measure:RecentreThing"
     },
     "settings_folder": "/var/openflexure/settings/",
     "log_folder": "/var/openflexure/logs/"
