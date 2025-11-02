@@ -83,7 +83,7 @@ export default new Vuex.Store({
   actions: {},
 
   getters: {
-    baseUri: state => state.origin,
-    ready: state => state.available,
+    baseUri: (state) => state.origin,
+    ready: (state) => state.available,
   },
 });

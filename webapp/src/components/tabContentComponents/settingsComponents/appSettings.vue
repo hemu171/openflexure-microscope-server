@@ -23,7 +23,7 @@
 export default {
   name: "AppSettings",
 
-  data: function() {
+  data: function () {
     return {};
   },
 
@@ -39,7 +39,7 @@ export default {
   },
 
   watch: {
-    appTheme: function() {
+    appTheme: function () {
       this.setLocalStorageObj("appTheme", this.appTheme);
     },
   },

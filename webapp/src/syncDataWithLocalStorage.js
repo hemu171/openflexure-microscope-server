@@ -21,7 +21,7 @@ export function syncDataWithLocalStorage(keyName, syncedObject, syncedData) {
   }
 
   // This function will update local storage with current values
-  let updateStoredValues = function() {
+  let updateStoredValues = function () {
     let newData = {};
     for (const item of syncedKeys) {
       newData[item] = syncedObject[item];
