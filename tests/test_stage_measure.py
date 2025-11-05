@@ -12,7 +12,10 @@ import pytest
 import labthings_fastapi as lt
 
 from openflexure_microscope_server.things import stage_measure
-from openflexure_microscope_server.utilities import apply_2d_matrix_to_mapping
+from openflexure_microscope_server.things.camera_stage_mapping import (
+    csm_img_to_stage,
+    csm_stage_to_img,
+)
 
 LOGGER = logging.getLogger("mock-invocation_logger")
 
@@ -167,11 +170,11 @@ def mock_rom_deps(csm_matrix, mocker) -> stage_measure.RomDeps:
 
     def apply_csm(x: float, y: float, **_kwargs: float) -> dict[str, int]:
         """Convert image coordinates to stage coordinates."""
-        return apply_2d_matrix_to_mapping(csm_matrix, x=x, y=y, to_int=True)
+        return csm_img_to_stage(csm_matrix, x=x, y=y, to_int=True)
 
     def un_apply_csm(x: float, y: float, **_kwargs: float) -> dict[str, float]:
         """Convert stage coordinates to image coordinates."""
-        return apply_2d_matrix_to_mapping(inverse_matrix, x=x, y=y, to_int=True)
+        return csm_stage_to_img(inverse_matrix, x=x, y=y, to_int=True)
 
     mock_cam = mocker.Mock()
     mock_cam.image_is_sample.return_value = (True, "Mocked not measured.")
@@ -198,7 +201,7 @@ def mock_rom_deps(csm_matrix, mocker) -> stage_measure.RomDeps:
         ({"x": 5000, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, "x", 1),
         ({"x": -5000, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, "x", -1),
         ({"x": 0, "y": 0, "z": 0}, {"x": 5000, "y": 0, "z": 0}, "x", -1),
-        # Y is not flipped due to CSM sign
+        # Y is flipped due to CSM sign
         ({"x": 0, "y": 5000, "z": 0}, {"x": 0, "y": 0, "z": 0}, "y", -1),
     ],
 )
@@ -223,11 +226,11 @@ def test_distance_in_img_percentage_err(rom_thing, mock_rom_deps):
 @pytest.mark.parametrize(
     ("pos", "target_pos", "axis", "expected_perc"),
     [
-        ({"x": 5000, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, "x", 346.625),
-        ({"x": -5000, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, "x", -346.625),
-        ({"x": 0, "y": 0, "z": 0}, {"x": 5000, "y": 0, "z": 0}, "x", -346.625),
+        ({"x": 5000, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, "x", 1126.875),
+        ({"x": -5000, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, "x", -1126.875),
+        ({"x": 0, "y": 0, "z": 0}, {"x": 5000, "y": 0, "z": 0}, "x", -1126.875),
         # Y is flipped due to CSM sign
-        ({"x": 0, "y": 5000, "z": 0}, {"x": 0, "y": 0, "z": 0}, "y", -470.0),
+        ({"x": 0, "y": 5000, "z": 0}, {"x": 0, "y": 0, "z": 0}, "y", -1477.667),
     ],
 )
 def test_distance_in_img_percentage(
@@ -236,7 +239,7 @@ def test_distance_in_img_percentage(
     """Check _distance_in_img_percentage calculates expected values based on mock CSM."""
     mock_rom_deps.stage.position = pos
     img_perc = rom_thing._distance_in_img_percentage(target_pos, axis, mock_rom_deps)
-    assert expected_perc == img_perc
+    assert round(img_perc, 3) == expected_perc
 
 
 def test_offset_from(rom_thing, mock_rom_deps, mocker):
