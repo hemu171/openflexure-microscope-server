@@ -30,6 +30,7 @@ dependencies = [
   "piexif",
   "pydantic ~= 2.10.6",
   "simplejpeg >= 1.8.2",
+  "micat @ git+https://gitlab.com/bath_open_instrumentation_group/micat.git@for_v3"
 ]
 
 [project.optional-dependencies]
