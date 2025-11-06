@@ -207,4 +207,65 @@ class DriftThing(lt.Thing):
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
+    @lt.thing_action
+    def drift_dir(
+        self,
+        initial_move: list[int],
+        period: float,
+        interval: float,
+        stage: StageDep,
+        autofocus: AutofocusDep,
+        cam: CamDep,
+        temp: TemperatureDep,
+        logger: lt.deps.InvocationLogger,
+    ) -> None:
+        """Measure drift of the stage over a given time period with a chosen initial move.
+
+        :param initial_move: X and Y step sizes in a list.
+        :param period: Time(minutes) that the drift measurement runs for.
+        :param interval: Time(seconds) between images being captured.
+        :param autofocus: A direct_thing_client dependency for autofocus.
+        :param cam: A raw_thing_client depeendency for the camera.
+        :param stage: A direct_thing_client dependency for the microscope stage.
+        :param logger: A direct_thing_client dependency for logging
+        """
+        data = DriftTracker(
+            initial_stage_pos=stage.position,
+            time_period=period,
+            interval=interval,
+        )
+
+        logger.info(f"Making initial move: (x:{initial_move[0]}, y:{initial_move[1]})")
+        stage.move_relative(x=initial_move[0], y=initial_move[1])
+        autofocus.looping_autofocus(dz=800)
+        data.new_stage_pos = stage.position
+
+        drift_path = "/var/openflexure/drift_test"
+
+        index = file_manager(path=drift_path)
+
+        image_path = f"{drift_path}/driftTest_{index}/drift_test{index}_"
+
+        t_end = time.time() + (60 * period)
+
+        starting_image = self._capture_image(cam=cam, save=True, image_path=image_path)
+
+        while time.time() < t_end:
+            self.measure(
+                data=data,
+                interval=interval,
+                starting_image=starting_image,
+                cam=cam,
+                temp=temp,
+            )
+            logger.info("Measurement complete.")
+
+        cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
+
+        dataset = save_data(data=data, path=f"{image_path}data.json")
+
+        logger.info("Drift test complete!")
+
+        self.last_calibration = DenumpifyingDict(dataset).model_dump()
+
     last_calibration = lt.ThingSetting(initial_value=None, model=dict, readonly=True)
