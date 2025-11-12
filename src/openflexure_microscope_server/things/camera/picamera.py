@@ -775,7 +775,7 @@ class StreamingPiCamera2(BaseCamera):
         self.set_static_green_equalisation()
         self.set_ce_enable_to_off()
         self.calibrate_lens_shading()
-        time.sleep(0.5)
+        time.sleep(5)
         self.set_background(portal)
 
     @lt.thing_property
