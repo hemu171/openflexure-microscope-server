@@ -169,6 +169,7 @@ class SmartScanThing(lt.Thing):
         self._scan_data = None
         try:
             self._check_background_and_csm_set()
+            self.save_resolution = (3040, 3040)
             self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
             self._latest_scan_name = self._ongoing_scan.name
             self._autofocus.looping_autofocus(dz=self.autofocus_dz, start="centre")
@@ -263,7 +264,7 @@ class SmartScanThing(lt.Thing):
         return (next_point[0], next_point[1], z_estimate)
 
     @_scan_running
-    def _calc_displacement_from_test_image(self, overlap: int) -> tuple[int, int]:
+    def _calc_displacement_from_test_image(self, overlap: int, logger) -> tuple[int, int]:
         """Take a test image and use camera stage mapping to calculate x and y displacement.
 
         :param overlap: The desired overlap as a fraction of the image. i.e. 0.5 means
@@ -274,11 +275,14 @@ class SmartScanThing(lt.Thing):
         test_image = self._cam.grab_as_array()
 
         test_image_res = list(test_image.shape)
+        logger.info(test_image_res)
         csm_image_res = [int(i) for i in self._csm.image_resolution]
+        logger.info(csm_image_res)
 
         # If current stream width is different to csm calibration width,
         # perform the conversion here
         res_ratio = csm_image_res[0] / test_image_res[0]
+        logger.info(res_ratio)
 
         # get displacement matrix. note it is for (y, x) not (x, y) coordinates
         csm_disp_matrix = np.array(self._csm.image_to_stage_displacement_matrix)
@@ -305,8 +309,9 @@ class SmartScanThing(lt.Thing):
         # Record starting position so it can be returned to at end of scan.
         starting_position = self._stage.position
         overlap = self.overlap
-        dx, dy = self._calc_displacement_from_test_image(overlap)
-        correlation_resize = stitching.STITCHING_RESOLUTION[0] / self.save_resolution[0]
+        dx, dy = self._calc_displacement_from_test_image(overlap, self._scan_logger)
+        # correlation_resize = stitching.STITCHING_RESOLUTION[0] / self.save_resolution[0]
+        correlation_resize = 0.5
 
         self._scan_logger.debug(
             f"Resizing images when correlating by a factor of {correlation_resize}"
@@ -370,7 +375,7 @@ class SmartScanThing(lt.Thing):
         starting x,y,z position.
         """
         try:
-            self._cam.start_streaming(main_resolution=(3280, 2464))
+            self._cam.start_streaming(main_resolution=(3040, 3040))
             self._scan_data = self._collect_scan_data()
             self._ongoing_scan.save_scan_data(self._scan_data)
             self._stack_params = self._autofocus.create_stack_params(

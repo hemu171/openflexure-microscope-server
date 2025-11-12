@@ -437,7 +437,7 @@ class StreamingPiCamera2(BaseCamera):
 
     @lt.thing_action
     def start_streaming(
-        self, main_resolution: tuple[int, int] = (820, 616), buffer_count: int = 6
+        self, main_resolution: tuple[int, int] = (760, 760), buffer_count: int = 6
     ) -> None:
         """Start the MJPEG stream. This is where persistent controls are sent to camera.
 
@@ -474,7 +474,7 @@ class StreamingPiCamera2(BaseCamera):
                     picam.stop_encoder()  # make sure there are no other encoders going
                 stream_config = picam.create_video_configuration(
                     main={"size": main_resolution},
-                    lores={"size": (320, 240), "format": "YUV420"},
+                    lores={"size": (380, 380), "format": "YUV420"},
                     sensor=self._sensor_mode,
                     controls=controls,
                 )
