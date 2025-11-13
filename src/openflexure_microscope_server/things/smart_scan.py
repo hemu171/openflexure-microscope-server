@@ -171,7 +171,6 @@ class SmartScanThing(lt.Thing):
             self._check_background_and_csm_set()
             self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
             self._latest_scan_name = self._ongoing_scan.name
-            self._autofocus.looping_autofocus(dz=self.autofocus_dz, start="centre")
             self._run_scan()
         except Exception as e:
             # If _scan_data is set then scan started
@@ -372,6 +371,7 @@ class SmartScanThing(lt.Thing):
         try:
             self._cam.start_streaming(main_resolution=(3280, 2464))
             self._scan_data = self._collect_scan_data()
+            self._autofocus.looping_autofocus(dz=self.autofocus_dz, start="centre")
             self._ongoing_scan.save_scan_data(self._scan_data)
             self._stack_params = self._autofocus.create_stack_params(
                 images_dir=self._ongoing_scan.images_dir,
