@@ -4,6 +4,7 @@ import board
 import busio
 from adafruit_mcp9808 import MCP9808
 
+
 class TemperatureSensors(lt.Thing):
     """Read Adafruit MCP9808 sensors"""
 
@@ -17,7 +18,6 @@ class TemperatureSensors(lt.Thing):
         self.sensors: list[MCP9808] | None = None
         self.i2c: busio.I2C | None = None
 
-
     def __enter__(self):
         """Set up hardware communications."""
         if self.sensors is not None:
@@ -27,12 +27,12 @@ class TemperatureSensors(lt.Thing):
         self.i2c = board.I2C()
         if self.addresses is None:
             self.sensors = [MCP9808(self.i2c)]
-        else: self.sensors = [MCP9808(self.i2c, address = addr) for addr in self.addresses]
-    
+        else:
+            self.sensors = [MCP9808(self.i2c, address=addr) for addr in self.addresses]
 
     def __exit__(self, *_args):
         pass
-    
+
     @lt.thing_action
     def read_sensors(self, logger: lt.deps.InvocationLogger) -> list[float]:
         """Return temperature from each connected sensor."""

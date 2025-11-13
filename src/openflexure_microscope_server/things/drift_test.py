@@ -19,7 +19,10 @@ from .stage import StageDependency as StageDep
 from .temperature_sensor import TemperatureSensors
 
 AutofocusDep = lt.deps.direct_thing_client_dependency(AutofocusThing, "/autofocus/")
-TemperatureDep = lt.deps.direct_thing_client_dependency(TemperatureSensors, "/temperature_sensor/")
+TemperatureDep = lt.deps.direct_thing_client_dependency(
+    TemperatureSensors, "/temperature_sensor/"
+)
+
 
 class DriftTracker:
     """Class for tracking data collection."""
@@ -29,15 +32,17 @@ class DriftTracker:
         initial_stage_pos,
         time_period,
         interval,
+        timestamps=None,
         new_stage_pos=None,
         correlations=None,
-        temperature=None
-    ):
+        temperature=None,
+    ) -> None:
         """Initialise necessary variables for tracking."""
         self.initial_stage_pos = initial_stage_pos
         self.new_stage_pos = new_stage_pos
         self.time_period = time_period
         self.interval = interval
+        self.timestamps = timestamps if timestamps is not None else []
         self.temperature = temperature if temperature is not None else []
         self.correlations = correlations if correlations is not None else []
 
@@ -61,6 +66,7 @@ def save_data(data: DriftTracker, path: str) -> dict:
         "new_stage_pos": data.new_stage_pos,
         "time_period": data.time_period,
         "interval": data.interval,
+        "timestamps": data.timestamps,
         "correlations": data.correlations,
         "temperatures": data.temperature,
     }
@@ -141,8 +147,9 @@ class DriftThing(lt.Thing):
             pad=True,
         )
 
+        data.timestamps.append(time.time())
+
         data.correlations.append([offset[0], offset[1]])
-        # tempTemp = temp.read_sensors()
         data.temperature.append(temp.read_sensors())
 
         return data
@@ -195,7 +202,11 @@ class DriftThing(lt.Thing):
 
         while time.time() < t_end:
             self.measure(
-                data=data, interval=interval, starting_image=starting_image, cam=cam, temp=temp
+                data=data,
+                interval=interval,
+                starting_image=starting_image,
+                cam=cam,
+                temp=temp,
             )
             logger.info("Measurement complete.")
 
