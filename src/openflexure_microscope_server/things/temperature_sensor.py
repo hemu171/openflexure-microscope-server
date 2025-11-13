@@ -1,12 +1,13 @@
+"""Thing for interfaceing with MCP9808 temperature sensors."""
+
 import labthings_fastapi as lt
-import time
 import board
 import busio
 from adafruit_mcp9808 import MCP9808
 
 
 class TemperatureSensors(lt.Thing):
-    """Read Adafruit MCP9808 sensors"""
+    """Read Adafruit MCP9808 sensors."""
 
     def __init__(self, addresses: list[int] | None = None) -> None:
         """Initialise temperature sensors.
@@ -31,6 +32,7 @@ class TemperatureSensors(lt.Thing):
             self.sensors = [MCP9808(self.i2c, address=addr) for addr in self.addresses]
 
     def __exit__(self, *_args):
+        """Exit temperature sensors safely."""
         pass
 
     @lt.thing_action

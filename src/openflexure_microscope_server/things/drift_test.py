@@ -224,17 +224,21 @@ class DriftThing(lt.Thing):
         initial_move: list[int],
         period: float,
         interval: float,
+        track_capture: bool,
         stage: StageDep,
         autofocus: AutofocusDep,
         cam: CamDep,
         temp: TemperatureDep,
         logger: lt.deps.InvocationLogger,
+        image_interval: int = 5,
     ) -> None:
         """Measure drift of the stage over a given time period with a chosen initial move.
 
         :param initial_move: X and Y step sizes in a list.
         :param period: Time(minutes) that the drift measurement runs for.
         :param interval: Time(seconds) between images being captured.
+        :param track_capture: If true images are saved at given interval.
+        :param image_interval: Frequency at which images are saved. Number of correlations between saved.
         :param autofocus: A direct_thing_client dependency for autofocus.
         :param cam: A raw_thing_client depeendency for the camera.
         :param stage: A direct_thing_client dependency for the microscope stage.
@@ -261,7 +265,10 @@ class DriftThing(lt.Thing):
 
         starting_image = self._capture_image(cam=cam, save=True, image_path=image_path)
 
+        capture_count = 1
+
         while time.time() < t_end:
+            number_of_cors = period / interval
             self.measure(
                 data=data,
                 interval=interval,
@@ -269,6 +276,11 @@ class DriftThing(lt.Thing):
                 cam=cam,
                 temp=temp,
             )
+            if track_capture and capture_count % image_interval == 0:
+                cam.capture_and_save(
+                    jpeg_path=f"{image_path}cor{str(number_of_cors)}.jpeg"
+                )
+            capture_count += 1
             logger.info("Measurement complete.")
 
         cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
