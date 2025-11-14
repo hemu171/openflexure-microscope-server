@@ -458,6 +458,7 @@ class StreamingPiCamera2(BaseCamera):
         lower may cause dropped frames. Value must be between 1 and 8, Defaults to 6.
         """
         controls = self._get_persistent_controls()
+        controls["ScalerCrop"] = [628, 120, 2800, 2800]
         # Buffer count can't be negative, zero, or too high.
         if buffer_count < 1 or buffer_count > 8:
             # 8 is slightly arbitrary. 6 is the PiCamera default for video
@@ -939,4 +940,6 @@ class StreamingPiCamera2(BaseCamera):
         """Update generic camera metadata with Picamera-specific data."""
         state = dict(super().thing_state)
         state["camera_board"] = self._camera_board
+        state["tuning"] = self.tuning
+        state["capture_metadata"] = self.capture_metadata
         return state
