@@ -34,11 +34,15 @@ SMALL_STEP = 20
 MEDIUM_STEP = 50
 BIG_STEP = 200
 
+STAGE_MEASURE_DZ = 1200
+
 PARASITIC_MOTION_TOL = 0.1
 DETECT_MOTION_TOL = 0.65
 
+
 class NoCurvatureError(RuntimeError):
     """Fit shows no curvature."""
+
 
 class RomDataTracker:
     """Class for tracking range of motion data.
@@ -104,8 +108,9 @@ class RomDataTracker:
 
         a = float(fit_func.coeffs[0])
         sigma_a = float(np.sqrt(cov[0, 0]))
-        # Check if 1 sigma confidence bounds for quadratic term are the different sign
-        if (a + sigma_a) * (a - sigma_a) < 0:
+        # Check if to 1.4 sigma confidence bounds (~80% sure) for quadratic term are
+        # the same sign. Error if signs are different.
+        if (a + 1.4 * sigma_a) * (a - 1.4 * sigma_a) < 0:
             raise NoCurvatureError("No curvature detected")
 
         # As we only move in 1 direction, pull the other axis from the coords.
@@ -242,7 +247,7 @@ class RangeofMotionThing(lt.Thing):
            correlations and the final position.
         """
         # Start by performing an autofocus and recording starting position
-        self._autofocus.looping_autofocus(dz=1000)
+        self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
         starting_position = self._stage.position
         self._rom_data.stage_coords.append(starting_position)
 
@@ -260,7 +265,7 @@ class RangeofMotionThing(lt.Thing):
             while still_moving:
                 self._big_z_corrected_movement(axis=axis, direction=direction)
                 # Autofocus and record position
-                self._autofocus.looping_autofocus(dz=800)
+                self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
                 self._rom_data.stage_coords.append(self._stage.position)
 
                 # Perform small moves to check stage is still moving.
@@ -293,7 +298,7 @@ class RangeofMotionThing(lt.Thing):
             i += 1
             # Find z then make a number of moves (and autofocussing)
             # 5 moves initially (2 subsequently).
-            self._autofocus.looping_autofocus(dz=1000)
+            self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
             self._rom_data.stage_coords.append(self._stage.position)
             self._moves_for_z_prediction(
                 axis=axis,
@@ -588,7 +593,7 @@ class RangeofMotionThing(lt.Thing):
         # Move and autofocus if required
         self._csm.move_in_image_coordinates(**movement)
         if perform_autofocus:
-            self._autofocus.looping_autofocus(dz=800)
+            self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
         # Take image and calculate offset
         offset = self._offset_from(before_img)
 
@@ -601,7 +606,7 @@ class RangeofMotionThing(lt.Thing):
                 self.logger.info(
                     f"Motion not detected. Refocusing to check. Attempt {af_repeats}/3."
                 )
-                self._autofocus.looping_autofocus(dz=800)
+                self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
                 # Re-take image and calculate offset
                 offset = self._offset_from(before_img)
                 parasitic_motion = _parasitic_motion_detected(movement, offset)
