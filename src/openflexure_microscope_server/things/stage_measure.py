@@ -42,6 +42,8 @@ BIG_STEP = 200
 PARASITIC_MOTION_TOL = 0.1
 DETECT_MOTION_TOL = 0.65
 
+class NoCurvatureError(RuntimeError):
+    """Fit shows no curvature."""
 
 class RomDataTracker:
     """Class for tracking range of motion data.
@@ -69,8 +71,8 @@ class RomDataTracker:
         """The last stage coordinate recorded."""
         return self.stage_coords[-1].copy()
 
-    def fit_axis(self, axis: Literal["x", "y"]) -> np.poly1d:
-        """Quadratic fit stage z against x or y and return poly1d of fit.
+    def fit_axis(self, axis: Literal["x", "y"]) -> tuple[np.poly1d, np.ndarray]:
+        """Quadratic fit stage z against x or y and return the fit and covariance matrix.
 
         Note that this considers only one of x and y, and ignores the other coordinate. If
         this function is used on moves where both x and y are changing, it will give misleading
@@ -78,8 +80,8 @@ class RomDataTracker:
         """
         lateral_positions = [i[axis] for i in self.stage_coords]
         z_positions = [i["z"] for i in self.stage_coords]
-        fit_params = np.polyfit(lateral_positions, z_positions, 2)
-        return np.poly1d(fit_params)
+        fit_params, cov = np.polyfit(lateral_positions, z_positions, 2, cov=True)
+        return np.poly1d(fit_params), cov
 
     def predict_z_displacement(
         self,
@@ -94,16 +96,22 @@ class RomDataTracker:
         :param stage_position: The current stage position in stage coordinates.
         :return: The predicted relative z displacement needed to stay in focus.
         """
-        fit_func = self.fit_axis(axis)
+        fit_func, _cov = self.fit_axis(axis)
         z_dest = fit_func(stage_position[axis] + stage_movement[axis])
 
         return int(z_dest - stage_position["z"])
 
     def find_turning_point(self, axis: Literal["x", "y"]) -> dict[str, int]:
         """Find the turing point from the recorded coordinates."""
-        fit_func = self.fit_axis(axis)
+        fit_func, cov = self.fit_axis(axis)
         turning_loc = fit_func.deriv().roots[0]
         turning_z = fit_func(turning_loc)
+
+        a = float(fit_func.coeffs[0])
+        sigma_a = float(np.sqrt(cov[0, 0]))
+        # Check if 1 sigma confidence bounds for quadratic term are the different sign
+        if (a + sigma_a) * (a - sigma_a) < 0:
+            raise NoCurvatureError("No curvature detected")
 
         # As we only move in 1 direction, pull the other axis from the coords.
         other_axis = "x" if axis == "y" else "y"
@@ -355,7 +363,7 @@ class RangeofMotionThing(lt.Thing):
         i = 0
         while True:
             i += 1
-            # Find z then make a number of moves (autofocussing and logging position)
+            # Find z then make a number of moves (and autofocussing)
             # 5 moves initially (2 subsequently).
             rom_deps.autofocus.looping_autofocus(dz=1000)
             self._rom_data.stage_coords.append(rom_deps.stage.position)
@@ -366,7 +374,11 @@ class RangeofMotionThing(lt.Thing):
                 n_moves=5 if i == 1 else 2,
             )
 
-            centred, direction = self._recentre_decision(axis, rom_deps)
+            try:
+                centred, direction = self._recentre_decision(axis, rom_deps)
+            except NoCurvatureError:
+                rom_deps.logger.info("Couldn't determine curvature; continuing.")
+                centred = False
             if centred:
                 break
 
