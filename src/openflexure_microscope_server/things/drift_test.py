@@ -268,7 +268,6 @@ class DriftThing(lt.Thing):
         capture_count = 1
 
         while time.time() < t_end:
-            number_of_cors = period / interval
             self.measure(
                 data=data,
                 interval=interval,
@@ -278,7 +277,7 @@ class DriftThing(lt.Thing):
             )
             if track_capture and capture_count % image_interval == 0:
                 cam.capture_and_save(
-                    jpeg_path=f"{image_path}cor{str(number_of_cors)}.jpeg"
+                    jpeg_path=f"{image_path}cor{str(capture_count)}.jpeg"
                 )
             capture_count += 1
             logger.info("Measurement complete.")
