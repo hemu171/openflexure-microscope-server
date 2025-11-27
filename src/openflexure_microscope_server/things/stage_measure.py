@@ -148,6 +148,8 @@ class RangeofMotionThing(lt.Thing):
         initial_value=None, model=Optional[list[list[float]]], readonly=True
     )
 
+    time = lt.ThingSetting(initial_value=None, model=float, readonly=True)
+
     def __init__(self) -> None:
         """Initialise and create the lock."""
         super().__init__()
