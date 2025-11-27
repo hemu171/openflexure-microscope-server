@@ -140,6 +140,14 @@ class RangeofMotionThing(lt.Thing):
         initial_value=None, model=Optional[list[int, int]], readonly=True
     )
 
+    stage_coords = lt.ThingSetting(initial_value=None, model=Any, readonly=True)
+
+    correlations = lt.ThingSetting(initial_value=None, model=Any, readonly=True)
+
+    csm_matrix = lt.ThingSetting(
+        initial_value=None, model=Optional[list[list[float]]], readonly=True
+    )
+
     def __init__(self) -> None:
         """Initialise and create the lock."""
         super().__init__()
@@ -189,6 +197,9 @@ class RangeofMotionThing(lt.Thing):
             axes: tuple[Literal["x"], Literal["y"]] = ("x", "y")
             directions: tuple[Literal[1], Literal[-1]] = (1, -1)
 
+            stage_dic = {}
+            cor_dic = {}
+
             for axis in axes:
                 # The final position of the axis under test in the given direction
                 axis_limits = []
@@ -200,12 +211,19 @@ class RangeofMotionThing(lt.Thing):
                     )
                     # Append final position from tracker
                     axis_limits.append(self._rom_data.final_position[axis])
+                    axis_string = "positive" if axis_dir == 1 else "negative"
+                    stage_dic[f"{axis}_{axis_string}"] = self._rom_data.stage_coords
+                    cor_dic[f"{axis}_{axis_string}"] = self._rom_data.offsets
                 # Calculate step range.
                 step_range.append(abs(axis_limits[0] - axis_limits[1]))
 
             total_time = time.time() - start_time
             logger.info(f"Range of motion is {step_range[0]} x {step_range[1]} steps")
             self.calibrated_range = step_range
+            self.stage_coords = stage_dic
+            self.correlations = cor_dic
+            self.csm_matrix = csm.image_to_stage_displacement_matrix
+            self.time = total_time
         finally:
             self._lock.release()
         return {
