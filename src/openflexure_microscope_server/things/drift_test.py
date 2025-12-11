@@ -296,47 +296,6 @@ class DriftThing(lt.Thing):
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
-    def manual_measure(
-        self,
-        interval: float,
-        starting_image: npt.ArrayLike,
-        path,
-        cam: CamDep,
-        temp: TemperatureDep,
-    ) -> None:
-        """Capture an image, save the image and wait a given interval.
-
-        :param interval: Time between images being captured.
-        :param data: A dataclass used to track the data.
-        :param cam: A raw_thing_client dependency for the camera.
-        :param temp: A raw_thing_client dependency for the temperature sensor.
-        :return: Dataclass with everything needed for analysis.
-        """
-        time.sleep(interval)
-        image2 = self._capture_image(cam=cam)
-
-        offset = fft_image_tracking.displacement_between_images(
-            image_0=starting_image,
-            image_1=image2,
-            sigma=10,
-            fractional_threshold=0.1,
-            pad=True,
-        )
-
-        timestamp = time.time()
-
-        correlation = [offset[0], offset[1]]
-        temperature = temp.read_sensors()
-
-        data = {
-            "timestamp": timestamp,
-            "correaltion": correlation,
-            "temperature": temperature,
-        }
-
-        with open(path, "a", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=4)
-
     @lt.thing_action
     def drift_manual(
         self,
@@ -351,15 +310,16 @@ class DriftThing(lt.Thing):
         image_interval: int = 5,
     ):
         """Drift test that can be manually stopped."""
-        initial_data = {
-            "initial move": initial_move,
-            "interval": interval,
-        }
+        data = DriftTracker(
+            initial_stage_pos=stage.position,
+            time_period="None",
+            interval=interval,
+        )
 
         logger.info(f"Making initial move: (x:{initial_move[0]}, y:{initial_move[1]})")
         stage.move_relative(x=initial_move[0], y=initial_move[1])
         autofocus.looping_autofocus(dz=800)
-        initial_data["new_stage_pos"] = stage.position
+        data.new_stage_pos = stage.position
 
         drift_path = "/var/openflexure/drift_test"
 
@@ -369,16 +329,15 @@ class DriftThing(lt.Thing):
 
         starting_image = self._capture_image(cam=cam, save=True, image_path=image_path)
 
-        with open(f"{image_path}data.json", "w", encoding="utf-8") as f:
-            json.dump(initial_data, f, ensure_ascii=False, indent=4)
-
         capture_count = 1
+
         try:
             while True:
-                self.manual_measure(
+                self.measure(
+                    data=data,
                     interval=interval,
                     starting_image=starting_image,
-                    path=f"{image_path}data.json",
+                    path=image_path,
                     cam=cam,
                     temp=temp,
                 )
@@ -388,13 +347,33 @@ class DriftThing(lt.Thing):
                     )
                 capture_count += 1
                 logger.info("Measurement complete.")
-
-        except lte.InvocationCancelledError:
-            logger.info("Finishing drift test.")
-
+        except lte.InvocationCancelledError as e:
+            logger.info("Stopping drift test.")
+            raise e
         finally:
             cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
 
+            dataset = save_data(data=data, path=f"{image_path}data.json")
+
             logger.info("Drift test complete!")
+
+            self.last_calibration = DenumpifyingDict(dataset).model_dump()
+
+    @lt.thing_action
+    def test_cancel(
+        self,
+        logger: lt.deps.InvocationLogger,
+    ):
+        """Test cancel hook."""
+        start_time = time.time()
+        try:
+            while time.time() < start_time + 120:
+                logger.info(time.time())
+                time.sleep(1)
+        except lte.InvocationCancelledError as e:
+            logger.info("Cancel successful")
+            raise e
+        finally:
+            logger.info("Cancel super successful")
 
     last_calibration = lt.ThingSetting(initial_value=None, model=dict, readonly=True)
