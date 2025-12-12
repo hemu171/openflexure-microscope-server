@@ -717,6 +717,9 @@ def test_recentre_axis(true_on, rom_thing, mock_rom_deps, mocker):
     ## Start such that movement starts negative
     mock_rom_deps.stage.position = {"x": 10000, "y": 10000, "z": 0}
     mock_moves = mocker.patch.object(rom_thing, "_moves_for_z_prediction")
+    # Also mock big z-corrected moves as there isn't enough data for the feed forward
+    # fit as we mock the moves for z-prediction.
+    mocker.patch.object(rom_thing, "_big_z_corrected_movement")
 
     # Mock _recentre_decision so it returns (False, 1) a number of times then finally
     # (True, 1).
