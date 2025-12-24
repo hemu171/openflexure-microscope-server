@@ -22,7 +22,7 @@ from openflexure_microscope_server.stitching import (
     StitcherValidationError,
 )
 
-from .utilities.lt_test_utils import LabThingsTestEnv
+from ..shared_utils.lt_test_utils import LabThingsTestEnv
 
 # A global logger pretending to the logger from a thing
 LOGGER = logging.getLogger("mock-thing_logger")
@@ -235,6 +235,7 @@ class StitchingTestThing(lt.Thing):
         """Run the final stitcher."""
         stitcher = FinalStitcher(FAKE_DIR, logger=self.logger)
         # Send in the argument HANG to mock-stitch and it just hang for 10s
+        stitcher._extra_args = ["HANG"]
         stitcher.run()
 
 
