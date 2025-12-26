@@ -13,7 +13,7 @@ import logging
 import time
 from threading import Thread
 from types import TracebackType
-from typing import Literal, Optional
+from typing import Literal, Optional, overload
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -42,6 +42,30 @@ BG_COLOR = [220, 215, 217]
 # Random Number Generator
 RNG = np.random.default_rng()
 
+DOWNSAMPLE = 2
+# Upsample for sprites and then downsample to create sharp edges for each sprite
+# as these are small and calculated once there is almos no performance penalty
+# for a nice gain in quality.
+SPRITE_UPSAMPLE = 4
+
+
+@overload
+def _downsample_shape(shape: tuple[int, int]) -> tuple[int, int]: ...
+
+
+@overload
+def _downsample_shape(shape: tuple[int, int, int]) -> tuple[int, int, int]: ...
+
+
+def _downsample_shape(
+    shape: tuple[int, int] | tuple[int, int, int],
+) -> tuple[int, int] | tuple[int, int, int]:
+    if len(shape) == 2:
+        return (shape[0] // DOWNSAMPLE, shape[1] // DOWNSAMPLE)
+    if len(shape) == 3:
+        return (shape[0] // DOWNSAMPLE, shape[1] // DOWNSAMPLE, shape[2])
+    raise ValueError("A shape should be a 2 or 3 element tuple.")
+
 
 class SimulatedCamera(BaseCamera):
     """A Thing that simulates a camera for testing."""
@@ -54,62 +78,57 @@ class SimulatedCamera(BaseCamera):
         self,
         thing_server_interface: lt.ThingServerInterface,
         shape: tuple[int, int, int] = (616, 820, 3),
-        glyph_shape: tuple[int, int, int] = (121, 121, 3),
-        canvas_shape: tuple[int, int, int] = (3000, 4000, 3),
-        sample_limits: Optional[tuple[int, int]] = (1000, 1500),
+        canvas_shape: tuple[int, int, int] = (1500, 2000, 3),
         frame_interval: float = 0.1,
     ) -> None:
         """Initialise the simulated with settings for how images are generated.
 
         :param shape: The shape (size) of the generated image.
-        :param glyph_shape: The size randomly positioned glyphs.
         :param canvas_shape: The shape (size) of the canvas generated on initialisation
             that images are cropped from. If this is too large the it uses resources,
             but its size limits the range of motion of the simulation.
-        :param sample_limits: The shape of the sample. Outside this range, the
-            camera won't generate any blobs, preventing scanning from running
-            indefinitely and better demonstrating background detect.
         :param frame_interval: Nominally the time between frames on the MJPEG stream,
             however the rate may be slower due to calculation time for focus.
         """
         super().__init__(thing_server_interface)
         self.shape = shape
-        self.glyph_shape = glyph_shape
-        self.canvas_shape = canvas_shape
-        self.sample_limits = (
-            canvas_shape[:2] if sample_limits is None else sample_limits
-        )
+        self.ds_shape = _downsample_shape(shape)
+        self.glyph_size = 101 // DOWNSAMPLE
+        self.canvas_shape = _downsample_shape(canvas_shape)
+
         self.frame_interval = frame_interval
         self._capture_thread: Optional[Thread] = None
         self._capture_enabled = False
-        self.validate_inputs()
         self.generate_sprites()
-        self.generate_blobs()
-        self.generate_canvas()
+
+    repeating: bool = lt.property(default=False)
+
+    _blob_density: int = 400
+
+    @lt.property
+    def blob_density(self) -> int:
+        """The number of blobs per million pixels."""
+        return self._blob_density
+
+    @blob_density.setter
+    def blob_density(self, value: int) -> None:
+        self._blob_density = value
+        if self._capture_enabled:
+            self.generate_canvas()
 
     @lt.property
     def calibration_required(self) -> bool:
         """Whether the camera needs calibrating."""
         return not self.background_detector_status.ready
 
-    def validate_inputs(self) -> None:
-        """Validate the inputs passed to the simulation, and raises an error if invalid.
-
-        Currently only tests that the sample size is not greater than the canvas size in any dimension.
-        """
-        # Iterate through elements in both tuples. As strict is False, will use the shorter of the two tuples
-        for a, b in zip(self.canvas_shape, self.sample_limits, strict=False):
-            if a < b:
-                raise ValueError(
-                    "Canvas size must be bigger than or equal to canvas size"
-                )
-
     def generate_sprites(self) -> None:
         """Generate sprites to populate the image."""
         sprite_sizes = [10, 21, 36, 40, 50]
+        sprite_sizes = [s * SPRITE_UPSAMPLE for s in sprite_sizes]
         self.sprites = []
 
-        channel_block = np.zeros(self.glyph_shape[0:2])
+        block_size = self.glyph_size * DOWNSAMPLE * SPRITE_UPSAMPLE
+        channel_block = np.zeros((block_size, block_size))
         x = np.arange(channel_block.shape[0])
         y = np.arange(channel_block.shape[1])
         # 2D grid of radii
@@ -134,8 +153,14 @@ class SimulatedCamera(BaseCamera):
             sprite_b[sprite_mask] = 70 * sprite_px
             # Stack into a negative image of the sprite
             sprite = np.stack([sprite_r, sprite_g, sprite_b], axis=2)
-            # Convert to uint8 and append to the list
-            self.sprites.append(sprite.astype(np.uint8))
+            # Convert to uint8
+            sprite = sprite.astype(np.uint8)
+            # Convert to PIL (and back) to resize then append to list of sprites
+            sprite_pil = Image.fromarray(sprite)
+            sprite_pil = sprite_pil.resize(
+                (self.glyph_size, self.glyph_size), Image.BILINEAR
+            )
+            self.sprites.append(np.array(sprite_pil))
 
     def generate_blobs(self, n_blobs: int = 1000) -> None:
         """Generate coordinates of blobs and their sizes, centered around (0,0).
@@ -147,10 +172,10 @@ class SimulatedCamera(BaseCamera):
         :param n_blobs: The number of blobs to generate.
         """
         self.blobs = np.zeros((n_blobs, 3))
-        w = np.max(self.glyph_shape)
+        w = self.glyph_size
 
-        self.blobs[:, 0] = RNG.uniform(w // 2, self.sample_limits[1] - w // 2, n_blobs)
-        self.blobs[:, 1] = RNG.uniform(w // 2, self.sample_limits[0] - w // 2, n_blobs)
+        self.blobs[:, 0] = RNG.uniform(w // 2, self.canvas_shape[1] - w // 2, n_blobs)
+        self.blobs[:, 1] = RNG.uniform(w // 2, self.canvas_shape[0] - w // 2, n_blobs)
         self.blobs[:, 2] = RNG.choice(len(self.sprites), n_blobs)
 
     def generate_canvas(self) -> None:
@@ -159,6 +184,8 @@ class SimulatedCamera(BaseCamera):
         Canvas is int16 so that random noise can be added to simulation image before
         changing to unit8 to stop wrapping.
         """
+        n_pixels = self.canvas_shape[0] * self.canvas_shape[1] * DOWNSAMPLE**2
+        self.generate_blobs(int(self.blob_density * 1e-6 * n_pixels))
         self.blank_canvas = np.ones(self.canvas_shape, dtype=np.int16)
         self.blank_canvas[:, :, 0] *= BG_COLOR[0]
         self.blank_canvas[:, :, 1] *= BG_COLOR[1]
@@ -201,33 +228,51 @@ class SimulatedCamera(BaseCamera):
         :param pos: a 3-item tuple containing the x,y,z coordinates of the 'stage'
         """
         canvas_width, canvas_height, _ = self.canvas_shape
-        image_width, image_height, _ = self.shape
-        pos = tuple(x * s for x, s in zip(pos, RATIO, strict=True))
-        top_left = (
-            int(pos[0]) - image_width // 2 + self.sample_limits[0] // 2,
-            int(pos[1]) - image_height // 2 + self.sample_limits[1] // 2,
+        image_width, image_height, _ = self.ds_shape
+        pos = (
+            pos[0] * RATIO[0] / DOWNSAMPLE,
+            pos[1] * RATIO[1] / DOWNSAMPLE,
+            pos[2] * RATIO[2],
         )
-        # Create index list with modulo rather than slicing to handle wrapping at the
-        # canvas edge.
-        x_indices = (np.arange(top_left[0], top_left[0] + image_width)) % canvas_width
-        y_indices = (np.arange(top_left[1], top_left[1] + image_height)) % canvas_height
-        z_indices = np.arange(self.shape[2])
+
+        top_left = (
+            int(pos[0]) - image_width // 2 + self.canvas_shape[0] // 2,
+            int(pos[1]) - image_height // 2 + self.canvas_shape[1] // 2,
+        )
+
+        x_indices = np.arange(top_left[0], top_left[0] + image_width)
+        y_indices = np.arange(top_left[1], top_left[1] + image_height)
+
+        if self.repeating:
+            # Create index list with modulo rather than slicing to handle wrapping at the
+            # canvas edge.
+            x_indices = x_indices % canvas_width
+            y_indices = y_indices % canvas_height
+        else:
+            # No sprites are placed right at the edge of the image so that the whole
+            # sprite is on the canvas. For a non-repeating image just clip to the
+            # first or last pixel.
+            x_indices = np.clip(x_indices, 0, canvas_width - 1)
+            y_indices = np.clip(y_indices, 0, canvas_height - 1)
+
+        z_indices = np.arange(self.ds_shape[2])
         canvas = self.canvas if self._show_sample else self.blank_canvas
         # Use npx to make each 1d index list 3D
         focused_image = canvas[np.ix_(x_indices, y_indices, z_indices)]
 
         image = fast_pil_blur(focused_image, sigma=np.abs(pos[2]) / 5)
 
-        if image.shape != self.shape:
+        if image.shape != self.ds_shape:
             raise ValueError(
-                f"Image shape {image.shape} does not match intended shape {self.shape}"
+                f"Image shape {image.shape} does not match intended shape {self.ds_shape}"
             )
 
         # Add noise and convert to uint8
-        image += RNG.normal(scale=self.noise_level, size=self.shape).astype("int16")
+        image += RNG.normal(scale=self.noise_level, size=self.ds_shape).astype("int16")
         image[image < 0] = 0
         image[image > 255] = 255
-        return Image.fromarray(image.astype("uint8"))
+        image = Image.fromarray(image.astype("uint8"))
+        return image.resize((self.shape[1], self.shape[0]), Image.BILINEAR)
 
     def generate_frame(self) -> Image:
         """Generate a frame with blobs based on the stage coordinates."""
@@ -240,6 +285,7 @@ class SimulatedCamera(BaseCamera):
 
     def __enter__(self) -> None:
         """Start the capture thread when the Thing context manager is opened."""
+        self.generate_canvas()
         self.start_streaming()
         return self
 
@@ -399,7 +445,11 @@ class SimulatedCamera(BaseCamera):
     @lt.property
     def manual_camera_settings(self) -> list[PropertyControl]:
         """The camera settings to expose as property controls in the settings panel."""
-        return [property_control_for(self, "noise_level", label="Noise Level")]
+        return [
+            property_control_for(self, "repeating", label="Infinite Sample"),
+            property_control_for(self, "blob_density", label="Sample Density"),
+            property_control_for(self, "noise_level", label="Noise Level"),
+        ]
 
 
 def _frame2bytes(frame: Image) -> bytes:
