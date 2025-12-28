@@ -123,7 +123,7 @@ class SimulatedCamera(BaseCamera):
         super().__init__(thing_server_interface)
         self.shape = shape
         self.ds_shape = _downsample_shape(shape)
-        self.glyph_size = 101 // DOWNSAMPLE
+        self.glyph_size = 105 // DOWNSAMPLE
         self.canvas_shape = _downsample_shape(canvas_shape)
 
         self.frame_interval = frame_interval
