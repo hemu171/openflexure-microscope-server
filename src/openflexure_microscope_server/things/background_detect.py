@@ -69,7 +69,7 @@ class BackgroundDetectAlgorithm(lt.Thing):
         Background data must be a Pydantic BaseModel.
         """
         raise NotImplementedError(
-            "Each background detect algorithm must implement an set_background method."
+            "Each background detect algorithm must implement a `set_background` method."
         )
 
     @lt.property
