@@ -252,7 +252,7 @@ class ScanPlanner:
 
         next_location = self._remaining_locations[0].xy_tuple
 
-        # If focussed locations exist return closest location, favouring most recent
+        # Each scanner defines its own method of choosing a representative nearby site
         closest_pos = self.select_nearby_focus_site(next_location)
         z = None if closest_pos is None else closest_pos[2]
 
@@ -260,53 +260,10 @@ class ScanPlanner:
 
     def select_nearby_focus_site(
         self,
-        xy_pos: XYPos,
-        distance_cutoff: Optional[float] = None,
-        tiebreak: Literal["latest", "lowest"] = "latest",
+        next_location: XYPos
     ) -> Optional[XYZPos]:
-        """Return the focused site near xy_pos according to the tiebreak.
-
-        :param xy_pos: The xy position to base the search on
-        :param tiebreak: How to break ties:
-            - 'latest' - most recent focused site
-            - 'lowest' - site with lowest z
-        Returns None if no focussed locations are present
-        """
-        focused_locations = self.focused_locations
-        if not focused_locations:
-            return None
-
-        # must be float64 (double precision) to deal with the huge numbers involved!
-        current_pos = np.array(xy_pos, dtype="float64")
-        path_pos = np.array(focused_locations, dtype="float64")[:, :2]
-
-        # Use linalg.norm to calculate the direct distance bweween the points
-        # Note linalg.norm always uses float64
-        dists = np.linalg.norm(path_pos - current_pos, axis=1)
-
-        if tiebreak == "latest":
-            # Most recent focused site in case of tie
-            indices = np.where(dists == np.min(dists))[0]
-            return focused_locations[indices[-1]]  # last index = most recent
-        if tiebreak == "lowest":
-            # Take all within the cutoff distance, pick lowest z
-            if distance_cutoff:
-                indices = np.where(dists <= distance_cutoff)[0]
-            else:
-                indices = np.where(dists == np.min(dists))[0]
-
-            # Handle the case that no focused positions are within this range, and
-            # instead use the nearest focused position. This will always return a
-            # height, due to the check that self._focused_locations exists.
-            if len(indices) == 0:
-                distance_cutoff = min(dists)
-                indices = np.where(dists <= distance_cutoff)[0]
-
-            focused_arr = np.array(focused_locations)
-            chosen = min(focused_arr[indices], key=lambda x: x[-1])
-            return tuple(chosen.tolist())
-        # Only reach this point if tiebreak option was neither "lowest", "latest"
-        raise ValueError(f"Invalid tiebreak option: {tiebreak}")
+        """Return the focused site near xy_pos according to the tiebreak."""
+        raise NotImplementedError("Did you call the ScanPlanner base class?")
 
     def mark_location_visited(
         self, xyz_pos: XYZPos, imaged: bool, focused: bool
@@ -548,27 +505,48 @@ class SmartSpiral(ScanPlanner):
 
         self._remaining_locations.sort(key=sort_key)
 
-    def get_next_location_and_z_estimate(self) -> tuple[XYPos, Optional[int]]:
-        """Return the next location to scan and its estimated z-position.
+    def select_nearby_focus_site(self, xy_pos: XYPos) -> Optional[XYZPos]:
+        """Return the xyz position of the nearby site with the lowest z position.
 
-        This overrides the default behaviour of ScanPlanner to take the lowest value of
-        nearest neighbours as this works best for smart stack.
+        Lowest position is best, as starting too high causes smart stacking to
+        autofocus and restart. Starting too low just requires extra movements in +z.
+        Nearby is defined as within 1.1 times the larger of the x and y scan offsets.
 
-        Note z-position may be None! This indicates that the current z position
-        should be used.
+        If no focused sites are within this range, use the height of the nearest
+        focused site.
+
+        Returns None if no focused locations are present
         """
-        if self.scan_complete:
-            raise RuntimeError("Can't get next position, scan is complete")
+        # save to variable rather than search for focussed sites each time.
+        focused_locations = self.focused_locations
+        if not focused_locations:
+            return None
 
-        next_location = self._remaining_locations[0].xy_tuple
+        # must be float64 (double precision) to deal with the huge numbers involved!
+        current_pos = np.array(xy_pos, dtype="float64")
+        path_pos = np.array(focused_locations, dtype="float64")[:, :2]
 
-        # If focused locations exist, return the neighbour with the lowest z position
-        closest_pos = self.select_nearby_focus_site(
-            next_location, distance_cutoff=self._distance_cutoff, tiebreak="lowest"
-        )
-        z = None if closest_pos is None else closest_pos[2]
+        # Use linalg.norm to calculate the direct distance between the points
+        # Note linalg.norm always uses float64
+        dists = np.linalg.norm((path_pos - current_pos), axis=1)
 
-        return next_location, z
+        neighbour_cutoff = np.max([self._dx, self._dy])
+
+        # Get indices of all focused sites within dx or dy
+        # Not using moves_between to include any secondary neighbours
+        # Note np.where always returns a tuple of arrays, hence the trailing [0]
+        indices = np.where(dists <= neighbour_cutoff)[0]
+
+        # Turning into an array allows slicing based on a list
+        focused_locations_array = np.array(focused_locations)
+
+        # Choose the lowest (smallest z) of the neighbouring sites. Smart stack works best
+        # if started too low, so the lowest z will perform best
+        chosen_focused_site = min(focused_locations_array[indices], key=lambda x: x[-1])
+
+        # Convert back into list so values are of type int instead of np.int32
+        return tuple(chosen_focused_site.tolist())
+
 
     def moves_between(
         self,
@@ -655,6 +633,15 @@ class SnakeScan(ScanPlanner):
         )
 
         return self._grid_to_future_locations(grid)
+
+    # The noqa statement is because next_position is unused but is needed for equivalence
+    # with other workflows that require the next pos to select a neighbour.
+    def select_nearby_focus_site(self, next_position: XYPos) -> Optional[XYZPos]:  # noqa: ARG002
+        """For a snake scan, use the most recent focused site to predict focus."""
+        focused_locations = self.focused_locations
+        if not focused_locations:
+            return None
+        return focused_locations[-1]
 
 
 def distance_between(
