@@ -195,7 +195,7 @@ def test_smart_spiral_first_few_pos():
     assert z_pos3 is z_focus
     # Check that the closest focus site to pos3 is pos 1 as
     # pos 2 is not focussed
-    assert planner.closest_focus_site(xy_pos3) == xyz_pos1
+    assert planner.select_nearby_focus_site(xy_pos3) == xyz_pos1
 
     new_z_focus = 20
     xyz_pos3 = (xy_pos3[0], xy_pos3[1], new_z_focus)
@@ -207,7 +207,7 @@ def test_smart_spiral_first_few_pos():
     assert xy_pos4 == (100, 0)
     # ... and it should get its focus from the lowest neighbouring point
     assert z_pos4 is z_focus
-    assert planner.closest_focus_site(xy_pos4) == xyz_pos3
+    assert planner.select_nearby_focus_site(xy_pos4) == xyz_pos3
 
 
 def test_smart_spiral_stops_on_max_dist():
@@ -265,20 +265,20 @@ def test_closest_focus_with_large_numbers():
         scan_planners.VisitedScanLocation((1000000, 0, 0), imaged=True, focused=True),
         scan_planners.VisitedScanLocation((0, 1000000, 0), imaged=True, focused=True),
     ]
-    assert planner.closest_focus_site((0, 0)) == (0, 1000000, 0)
+    assert planner.select_nearby_focus_site((0, 0)) == (0, 1000000, 0)
     # Try similar
     planner._path_history = [
         scan_planners.VisitedScanLocation((1234567, 0, 0), imaged=True, focused=True),
         scan_planners.VisitedScanLocation((-1234567, 0, 0), imaged=True, focused=True),
     ]
-    assert planner.closest_focus_site((0, 0)) == (-1234567, 0, 0)
+    assert planner.select_nearby_focus_site((0, 0)) == (-1234567, 0, 0)
 
     # Make the first point 1 step closer
     planner._path_history = [
         scan_planners.VisitedScanLocation((1234566, 0, 0), imaged=True, focused=True),
         scan_planners.VisitedScanLocation((-1234567, 0, 0), imaged=True, focused=True),
     ]
-    assert planner.closest_focus_site((0, 0)) == (1234566, 0, 0)
+    assert planner.select_nearby_focus_site((0, 0)) == (1234566, 0, 0)
 
 
 def test_example_smart_spiral():
