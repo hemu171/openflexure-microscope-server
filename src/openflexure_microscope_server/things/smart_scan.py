@@ -431,22 +431,26 @@ class SmartScanThing(lt.Thing):
             self._scan_dir_manager.check_free_disk_space()
             self._manage_stitching_threads()
 
-            next_pos_xy, z_est = route_planner.get_next_location_and_z_estimate()
+            next_pos_xy, z_est, capture_site = route_planner.get_next_location_and_z_estimate()
             new_pos_xyz = self._move_to_next_point(next_pos_xy, z_est)
             current_pos_xyz = (
                 new_pos_xyz[0],
                 new_pos_xyz[1],
                 self._stage.position["z"],
             )
-            imaged, focus_height = workflow.acquisition_routine(
-                workflow_settings, current_pos_xyz
-            )
+            if capture_site:
+                imaged, focus_height = workflow.acquisition_routine(
+                    workflow_settings, current_pos_xyz
+                )
 
-            if focus_height is None:
-                focused = False
+                if focus_height is None:
+                    focused = False
+                else:
+                    focused = True
+                    current_pos_xyz = (new_pos_xyz[0], new_pos_xyz[1], focus_height)
             else:
-                focused = True
-                current_pos_xyz = (new_pos_xyz[0], new_pos_xyz[1], focus_height)
+                imaged=False
+                focused=False
 
             route_planner.mark_location_visited(
                 current_pos_xyz, imaged=imaged, focused=focused

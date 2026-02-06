@@ -312,3 +312,71 @@ class FinalStitcher(BaseStitcher):
         # new lines
         while line := buffer.readline():
             self.logger.info(line.rstrip())
+
+class StageStitcher(BaseStitcher):
+    """A stitcher for stitching an ongoing scan in preview mode.
+
+    Use ``start()`` to start a scan, and ``running`` to check if it is complete, or
+    ``wait()`` to wait for it to complete.
+
+    The same stitcher object can be run multiple times to update the preview. However,
+    one preview must finish before another can be started.
+    """
+
+    def __init__(
+        self, images_dir: str, *, overlap: float, correlation_resize: float
+    ) -> None:
+        """Initialise a preview stitcher.
+
+        All args except images_dir are positional only.
+
+        :param images_dir: The images directory of the scan to stitch.
+        :param overlap: The scan overlap.
+        :param correlation_resize: The fraction to resize images by when correlating.
+        """
+        super().__init__(
+            images_dir, overlap=overlap, correlation_resize=correlation_resize
+        )
+        self._popen_lock = threading.Lock()
+        self._popen_obj: Optional[subprocess.Popen] = None
+
+        self._mode = "stage_stitch"
+
+    def start(self) -> None:
+        """Start stitching a preview of the scan in a background subprocess.
+
+        This uses popen and returns immediately.
+        """
+        if self.running:
+            raise RuntimeError("Cannot start stitch. It is already running.")
+        with self._popen_lock:
+            self._popen_obj = subprocess.Popen(self.command)
+
+    @property
+    def running(self) -> bool:
+        """Whether the preview stitch is running in a subprocess."""
+        with self._popen_lock:
+            if self._popen_obj is None:
+                return False
+            return self._popen_obj.poll() is None
+
+    def wait(self) -> None:
+        """Wait for this preview stitch to return.
+
+        :raises InvocationCancelledError: if the action is cancelled.
+        """
+        while self.running:
+            try:
+                # This should act exactly like sleep if not started in a LabThings
+                # action thread. In an action thread it will raise
+                # InvocationCancelledError if the action is cancelled.
+                lt.cancellable_sleep(0.2)
+            except lt.exceptions.InvocationCancelledError as e:
+                with self._popen_lock:
+                    if self._popen_obj is not None:
+                        if IS_WINDOWS:
+                            # Windows has no SIGKILL
+                            self._popen_obj.kill()
+                        else:
+                            self._popen_obj.send_signal(signal.SIGKILL)
+                raise (e)

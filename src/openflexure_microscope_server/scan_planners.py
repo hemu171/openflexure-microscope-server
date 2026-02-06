@@ -385,7 +385,7 @@ class SmartSpiral(ScanPlanner):
     def _initial_location_list(self) -> list[FutureScanLocation]:
         """Set the initial list of locations for this scan planner.
 
-        This is salled on initialisation.
+        This is called on initialisation.
 
         For smart spiral this is just the first point
         """
@@ -603,6 +603,195 @@ class SmartSpiral(ScanPlanner):
         displacement_in_moves = (ending_pos - starting_pos) / move_size
 
         return np.max(np.abs(displacement_in_moves))
+
+class RasterScan(ScanPlanner):
+    """A scan planner that performs a raster scan, right and down from a corner.
+
+    This planner starts at the corner of the region to scan, always moving right
+    and down (assuming positive dx and dy.)
+    """
+
+    _dx: int = 0
+    _dy: int = 0
+    _x_locs: int = 0
+    _y_locs: int = 0
+
+    def __init__(
+        self, initial_position: XYPos, planner_settings: Optional[dict] = None
+    ) -> None:
+        """Set up the lists inherited from ScanPlanner, plus a distance cutoff.
+
+        Use the supplied _dx and _dy to set a distance cutoff for an image to be
+        considered neighbouring another
+        """
+        super().__init__(initial_position, planner_settings)
+        self._distance_cutoff: float = max([self._dx, self._dy]) * 1.1
+
+    def _parse(self, planner_settings: Optional[dict] = None) -> None:
+        """Parse RasterScan Settings dictionary.
+
+        * ``dx`` - the movement size in x
+        * ``dy`` - the movement size in y
+        * ``x_locs`` - The number of columns in the scan.
+        * ``y_locs`` - The number of rows in the scan.
+        """
+        expected_keys = ["x_locs", "y_locs", "dx", "dy"]
+        invalid_msg = "RasterScan requires a planner_settings dictionary with keys: "
+        if not planner_settings:
+            raise ValueError(invalid_msg + ",".join(expected_keys))
+        if not all(keys in planner_settings for keys in expected_keys):
+            raise KeyError(invalid_msg + ",".join(expected_keys))
+
+        self._dx = int(planner_settings["dx"])
+        self._dy = int(planner_settings["dy"])
+        self._x_locs = int(planner_settings["x_locs"])
+        self._y_locs = int(planner_settings["y_locs"])
+
+    def _initial_location_list(self) -> list[FutureScanLocation]:
+        """Set the initial list of locations for this scan planner.
+
+        This is called on initialisation.
+
+        For raster scan, this is the full grid, and none will be added during scanning.
+        """
+        grid, capture = self.populate_scan_loc_list()
+        path = []
+        capture_list = []
+        for line in grid:
+            path += line
+        for capture_line in capture:
+            capture_list += capture_line
+        return [FutureScanLocation(location, capture = capture_list[i]) for i, location in enumerate(path)]
+
+    def _is_capture_location(
+        self, location: FutureScanLocation | VisitedScanLocation
+    ) -> bool:
+        """Return True if input is a capture location not a backlash correction location."""
+        return location.planner_data["capture"]
+
+    def populate_scan_loc_list(self) -> list:
+        """Generate the list of all sites to scan, in order."""
+        starting_pos = self._initial_position
+        x_count = self._x_locs
+        y_count = self._y_locs
+        bdx = 550
+        coords = []
+        capture = []
+
+        for y_index in range(y_count):  # rows
+            coords.append([])
+            capture.append([])
+            for x_index in range(x_count):  # cols
+                # Create a coordinate tuple
+                coord = (
+                    starting_pos[0] + [x_index, y_index][0] * self._dx,
+                    starting_pos[1] + [x_index, y_index][1] * self._dy
+                )
+                # Append coordinate array to position grid
+                coords[y_index].append(coord)
+                capture[y_index].append(True)
+
+        # For each line (row) in the coordinate array
+        for i, line in enumerate(coords):
+            # If it's an odd row
+            # if i % 2 != 0:
+            #     # Reverse the list of coordinates
+            #     line.reverse()
+            #     capture[i].reverse()
+            
+            last_x, last_y = line[0]
+
+            # delta = bdx if i % 2 == 0 else -bdx
+            delta = -bdx
+            line.insert(0, (last_x + delta, last_y))
+            capture[i].insert(0, False)
+        coords.insert(0, [[starting_pos[0]-bdx, starting_pos[1]-bdx]])
+        capture.insert(0, [False])
+        return coords, capture
+
+    def mark_location_visited(
+        self, xyz_pos: XYZPos, imaged: bool = True, focused: bool = True
+    ) -> None:
+        """Mark the location as visited.
+
+        :param xyz_pos: the x_y_z position
+        :param imaged: true if an image was taken, false if not (due to background detect)
+        :param focused: true if autofocus completed successfully
+        """
+        # First call the base class to update the positions
+        super().mark_location_visited(xyz_pos, imaged, focused)
+
+        xy_pos = enforce_xy_tuple(xyz_pos[:2])
+
+    def get_next_location_and_z_estimate(self) -> tuple[XYPos, Optional[int]]:
+        """Return the next location to scan and its estimated z-position.
+
+        This overrides the default behaviour of ScanPlanner to take the lowest value of
+        nearest neighbours as this works best for smart stack.
+
+        Note z-position may be None! This indicates that the current z position
+        should be used.
+        """
+        if self.scan_complete:
+            raise RuntimeError("Can't get next position, scan is complete")
+
+        next_site = self._remaining_locations[0]
+        capture_site = self._is_capture_location(next_site)
+        next_location= next_site.xy_tuple
+
+        # If focused locations exist, return the neighbour with the lowest z position
+        closest_pos = self.select_nearby_focus_site(next_location)
+        z = None if closest_pos is None else closest_pos[2]
+
+        LOGGER.warning(capture_site)
+
+        return next_location, z, capture_site
+
+    def select_nearby_focus_site(self, xy_pos: XYPos) -> Optional[XYZPos]:
+        """Return the xyz position of the nearby site with the lowest z position.
+
+        Lowest position is best, as starting too high causes smart stacking to
+        autofocus and restart. Starting too low just requires extra movements in +z.
+        Nearby is defined as within 1.1 times the larger of the x and y scan offsets.
+
+        If no focused sites are within this range, use the height of the nearest
+        focused site.
+
+        Returns None if no focused locations are present
+        """
+        # save to variable rather than search for focussed sites each time.
+        focused_locations = self.focused_locations
+        if not focused_locations:
+            return None
+
+        # must be float64 (double precision) to deal with the huge numbers involved!
+        current_pos = np.array(xy_pos, dtype="float64")
+        path_pos = np.array(focused_locations, dtype="float64")[:, :2]
+
+        # Use linalg.norm to calculate the direct distance between the points
+        # Note linalg.norm always uses float64
+        dists = np.linalg.norm((path_pos - current_pos), axis=1)
+
+        # Get indices of all focused sites within distance_cutoff.
+        # Note np.where always returns a tuple of arrays, hence the trailing [0]
+        indices = np.where(dists <= self._distance_cutoff)[0]
+
+        # Handle the case that no focused positions are within this range, and
+        # instead use the nearest focused position. This will always return a
+        # height, due to the check that self._focused_locations exists.
+        if len(indices) == 0:
+            distance_cutoff = min(dists)
+            indices = np.where(dists <= distance_cutoff)[0]
+
+        # Turning into an array allows slicing based on a list
+        focused_locations_array = np.array(focused_locations)
+
+        # Choose the lowest (smallest z) of the neighbouring sites. Smart stack works best
+        # if started too low, so the lowest z will perform best
+        chosen_focused_site = min(focused_locations_array[indices], key=lambda x: x[-1])
+
+        # Convert back into list so values are of type int instead of np.int32
+        return tuple(chosen_focused_site.tolist())
 
 
 def distance_between(
