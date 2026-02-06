@@ -258,10 +258,7 @@ class ScanPlanner:
 
         return next_location, z
 
-    def select_nearby_focus_site(
-        self,
-        next_location: XYPos
-    ) -> Optional[XYZPos]:
+    def select_nearby_focus_site(self, next_location: XYPos) -> Optional[XYZPos]:
         """Return the focused site near xy_pos according to the tiebreak."""
         raise NotImplementedError("Did you call the ScanPlanner base class?")
 
@@ -530,12 +527,16 @@ class SmartSpiral(ScanPlanner):
         # Note linalg.norm always uses float64
         dists = np.linalg.norm((path_pos - current_pos), axis=1)
 
-        neighbour_cutoff = np.max([self._dx, self._dy])
-
-        # Get indices of all focused sites within dx or dy
-        # Not using moves_between to include any secondary neighbours
+        # Get indices of all focused sites within distance_cutoff.
         # Note np.where always returns a tuple of arrays, hence the trailing [0]
-        indices = np.where(dists <= neighbour_cutoff)[0]
+        indices = np.where(dists <= self._distance_cutoff)[0]
+
+        # Handle the case that no focused positions are within this range, and
+        # instead use the nearest focused position. This will always return a
+        # height, due to the check that self._focused_locations exists.
+        if len(indices) == 0:
+            distance_cutoff = min(dists)
+            indices = np.where(dists <= distance_cutoff)[0]
 
         # Turning into an array allows slicing based on a list
         focused_locations_array = np.array(focused_locations)
@@ -546,7 +547,6 @@ class SmartSpiral(ScanPlanner):
 
         # Convert back into list so values are of type int instead of np.int32
         return tuple(chosen_focused_site.tolist())
-
 
     def moves_between(
         self,
