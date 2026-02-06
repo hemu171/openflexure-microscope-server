@@ -1,8 +1,9 @@
 """Unit testing for accuracy and repeatability test."""
 
-import openflexure_microscope_server.things.accrep_test as act
-from PIL import Image
 import numpy as np
+from PIL import Image
+
+import openflexure_microscope_server.things.accrep_test as act
 
 
 def test_compare_start_pos():

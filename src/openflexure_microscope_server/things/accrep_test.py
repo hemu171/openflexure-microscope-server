@@ -1,37 +1,39 @@
 """Module contains necessary functionality for measuring the accuracy and repeatability."""
 
-import labthings_fastapi as lt
-from PIL import Image
+import random
+from typing import Literal, Mapping
+
 import numpy as np
+import numpy.typing as npt
+from PIL import Image
+
+import labthings_fastapi as lt
 from camera_stage_mapping import fft_image_tracking
 from labthings_fastapi.types.numpy import DenumpifyingDict
-from typing import Literal
-import numpy.typing as npt
-from .drift_test import _generate_random_step_sizes as random_step
-import random
 
 # Things
 from .autofocus import AutofocusThing
+from .camera import BaseCamera
 from .camera_stage_mapping import CameraStageMapper
-from .camera import CameraDependency as CamDep
-from .stage import StageDependency as StageDep
-
-CSMDep = lt.deps.direct_thing_client_dependency(
-    CameraStageMapper, "/camera_stage_mapping/"
-)
-AutofocusDep = lt.deps.direct_thing_client_dependency(AutofocusThing, "/autofocus/")
+from .drift_test import _generate_random_step_sizes as random_step
+from .stage import BaseStage
 
 
 class AccRepTracker:
     """Class for tracking data collection."""
 
-    def __init__(self, stage_coords=None, pixels=None, start_difs=None):
+    def __init__(
+        self,
+        stage_coords: list[Mapping[str, int]] | None = None,
+        pixels: list[list[float]] | None = None,
+        start_difs: list[list[float]] | None = None,
+    ) -> None:
         """Initialise necessary variables for tracking."""
         self.stage_coords = stage_coords if stage_coords is not None else []
         self.pixels = pixels if pixels is not None else []
         self.start_difs = start_difs if start_difs is not None else []
 
-    def measure(self, current_pos, cor):
+    def measure(self, current_pos: Mapping[str, int], cor: Mapping[str, float]) -> None:
         """Collect the stage position and correlation value.
 
         :param current_pos: The current stage position.
@@ -40,7 +42,7 @@ class AccRepTracker:
         self.stage_coords.append(current_pos)
         self.pixels.append(cor)
 
-    def save_start_diffs(self, pixel_diff):
+    def save_start_diffs(self, pixel_diff: list[float]) -> None:
         """Save the correlation between two images.
 
         This is used to measure the pixel difference between
@@ -148,7 +150,7 @@ def _backlash_dir(x_move: int, y_move: int) -> dict[str, float]:
     return {"x": (x_move / abs(x_move)), "y": (y_move / abs(y_move))}
 
 
-def circle_move(radius):
+def circle_move(radius: int) -> list[int]:
     """Generate move to point around a circle."""
     rand_x = random.randrange(-radius, radius)
     return [rand_x, round(circle(radius=radius, x=rand_x) * random.choice([1, -1]))]
@@ -157,7 +159,16 @@ def circle_move(radius):
 class AccRepThing(lt.Thing):
     """A class for measureing the drift and repeatability."""
 
-    def prep_start(self, x_move: int, y_move: int, stage: StageDep) -> None:
+    _autofocus: AutofocusThing = lt.thing_slot()
+    _cam: BaseCamera = lt.thing_slot()
+    _csm: CameraStageMapper = lt.thing_slot()
+    _stage: BaseStage = lt.thing_slot()
+
+    def __init__(self, thing_server_interface: lt.ThingServerInterface) -> None:
+        """Initialise test functions."""
+        super().__init__(thing_server_interface)
+
+    def prep_start(self, x_move: int, y_move: int) -> None:
         """Prep the stage to move in the direction chosen.
 
         To avoid backlash caused by any previous movements, move the stage
@@ -166,7 +177,6 @@ class AccRepThing(lt.Thing):
 
         :param x_move: The number of steps the stage will move in x.
         :param y_move: The number of steps the stage will move in y.
-        :param stage: A direct_thing_client dependency for the microscope stage.
         """
         if x_move == 0 and y_move != 0:
             x_factor = 0
@@ -178,16 +188,15 @@ class AccRepThing(lt.Thing):
             x_factor = x_move / abs(x_move)
             y_factor = y_move / abs(y_move)
         for i in [200, -400, 200]:
-            stage.move_relative(x=i * x_factor, y=i * y_factor)
+            self._stage.move_relative(x=int(i * x_factor), y=int(i * y_factor))
 
-    def capture_image(self, cam: CamDep) -> npt.ArrayLike:
+    def capture_image(self) -> npt.ArrayLike:
         """Capture an image using the microscope.
 
-        :param cam: A raw_thing_client depeendency for the camera.
         :return: A numpy array of the captured image.
         """
-        test_jpeg = cam.grab_jpeg()
-        return np.array(Image.open(test_jpeg.open()))
+        test_jpeg = self._cam.grab_jpeg()
+        return np.array(Image.open(test_jpeg.open()))  # pyright: ignore[reportArgumentType]
 
     def move_and_measure(
         self,
@@ -196,9 +205,6 @@ class AccRepThing(lt.Thing):
         data: AccRepTracker,
         starter: Literal[1, 2],
         backlash: bool,
-        stage: StageDep,
-        cam: CamDep,
-        autofocus: AutofocusDep,
     ) -> npt.ArrayLike:
         """Capture an image and move a given step size and capture a second image. Displacement in pixels between the two images is calculated.
 
@@ -206,23 +212,20 @@ class AccRepThing(lt.Thing):
         :param y_move: The step size moved in y.
         :param data: A class object for tracking data.
         :param starter: Specifies whether the first or second image is the starting position.
-        :param autofocus: A direct_thing_client dependency for autofocus.
-        :param cam: A raw_thing_client depeendency for the camera.
-        :param stage: A direct_thing_client dependency for the microscope stage.
         :param backlash: If true, the move will account for backlash.
         :return: The image of the starting position. This is specified by starter param.
         """
-        image1 = self.capture_image(cam=cam)
+        image1 = self.capture_image()
         if backlash:
             backlash_x, backlash_y = backlash_coords(x=x_move, y=y_move)
             target_move = [backlash_x - x_move, backlash_y - y_move]
-            stage.move_relative(x=backlash_x, y=backlash_y)
-            stage.move_relative(x=-target_move[0], y=-target_move[1])
+            self._stage.move_relative(x=int(backlash_x), y=int(backlash_y))
+            self._stage.move_relative(x=int(-target_move[0]), y=int(-target_move[1]))
         else:
-            stage.move_relative(x=x_move, y=y_move)
+            self._stage.move_relative(x=x_move, y=y_move)
         if abs(x_move) > 1000 or abs(y_move) > 1000:
-            autofocus.looping_autofocus(dz=600)
-        image2 = self.capture_image(cam=cam)
+            self._autofocus.looping_autofocus(dz=600)
+        image2 = self.capture_image()
         offset = fft_image_tracking.displacement_between_images(
             image_0=image1,
             image_1=image2,
@@ -230,22 +233,15 @@ class AccRepThing(lt.Thing):
             fractional_threshold=0.1,
             pad=True,
         )
-        data.measure(stage.position, offset)
-        if starter == 1:
-            start_image = image1
-        else:
-            start_image = image2
+        data.measure(self._stage.position, offset)
 
-        return start_image
+        return image1 if starter == 1 else image2
 
-    @lt.thing_action
+    @lt.action
     def accrep_test_rand(
         self,
         repeats: int,
         step_size: Literal["small", "big"],
-        stage: StageDep,
-        autofocus: AutofocusDep,
-        cam: CamDep,
     ) -> None:
         """Move the stage between the starting position and a randomly selected position.
 
@@ -263,10 +259,9 @@ class AccRepThing(lt.Thing):
         else:
             number_steps = random_step([1500, 2500], [1500, 2500])
 
-        self.prep_start(x_move=number_steps["x"], y_move=number_steps["y"], stage=stage)
-        print(number_steps)
-        print(f"Starting position is {stage.position}")  # pyright: ignore[reportAttributeAccessIssue]
-        autofocus.looping_autofocus(dz=800)  # pyright: ignore[reportAttributeAccessIssue]
+        self.prep_start(x_move=number_steps["x"], y_move=number_steps["y"])
+        self.logger.info(f"Starting position is {self._stage.position}")
+        self._autofocus.looping_autofocus(dz=800)
         for _ in range(repeats):
             start_img1 = self.move_and_measure(
                 x_move=number_steps["x"],
@@ -274,9 +269,6 @@ class AccRepThing(lt.Thing):
                 data=data,
                 starter=1,
                 backlash=False,
-                stage=stage,
-                cam=cam,
-                autofocus=autofocus,
             )
             start_img2 = self.move_and_measure(
                 x_move=-number_steps["x"],
@@ -284,9 +276,6 @@ class AccRepThing(lt.Thing):
                 data=data,
                 starter=2,
                 backlash=False,
-                stage=stage,
-                cam=cam,
-                autofocus=autofocus,
             )
             _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
 
@@ -298,15 +287,12 @@ class AccRepThing(lt.Thing):
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
-    @lt.thing_action
+    @lt.action
     def accrep_test(
         self,
         repeats: int,
         x_size: int,
         y_size: int,
-        stage: StageDep,
-        autofocus: AutofocusDep,
-        cam: CamDep,
     ) -> None:
         """Move the stage between the starting position and a chosen distance.
 
@@ -321,9 +307,9 @@ class AccRepThing(lt.Thing):
         """
         data = AccRepTracker()
 
-        self.prep_start(x_move=x_size, y_move=y_size, stage=stage)
-        print(f"Starting position is {stage.position}")  # pyright: ignore[reportAttributeAccessIssue]
-        autofocus.looping_autofocus(dz=800)  # pyright: ignore[reportAttributeAccessIssue]
+        self.prep_start(x_move=x_size, y_move=y_size)
+        self.logger.info(f"Starting position is {self._stage.position}")
+        self._autofocus.looping_autofocus(dz=800)
         for _ in range(repeats):
             start_img1 = self.move_and_measure(
                 x_move=x_size,
@@ -331,9 +317,6 @@ class AccRepThing(lt.Thing):
                 data=data,
                 starter=1,
                 backlash=False,
-                stage=stage,
-                cam=cam,
-                autofocus=autofocus,
             )
             start_img2 = self.move_and_measure(
                 x_move=-x_size,
@@ -341,9 +324,6 @@ class AccRepThing(lt.Thing):
                 data=data,
                 starter=2,
                 backlash=False,
-                stage=stage,
-                cam=cam,
-                autofocus=autofocus,
             )
             _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
 
@@ -356,19 +336,16 @@ class AccRepThing(lt.Thing):
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
-    @lt.thing_action
+    @lt.action
     def acc_rep_test_rand_dir(
         self,
         repeats: int,
         radius: float,
-        stage: StageDep,
-        autofocus: AutofocusDep,
-        cam: CamDep,
-    ):
+    ) -> None:
         """Measure accuracy and repeatability with constant magnitude and random direction."""
         data = AccRepTracker()
-        print(f"Starting position is {stage.position}")  # pyright: ignore[reportAttributeAccessIssue]
-        autofocus.looping_autofocus(dz=800)
+        self.logger.info(f"Starting position is {self._stage.position}")
+        self._autofocus.looping_autofocus(dz=800)
         for _ in range(repeats):
             move = circle_move(radius)
             start_img1 = self.move_and_measure(
@@ -377,9 +354,6 @@ class AccRepThing(lt.Thing):
                 data=data,
                 starter=1,
                 backlash=True,
-                stage=stage,
-                cam=cam,
-                autofocus=autofocus,
             )
             start_img2 = self.move_and_measure(
                 x_move=-move[0],
@@ -387,9 +361,6 @@ class AccRepThing(lt.Thing):
                 data=data,
                 starter=2,
                 backlash=True,
-                stage=stage,
-                cam=cam,
-                autofocus=autofocus,
             )
             _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
 
@@ -401,5 +372,3 @@ class AccRepThing(lt.Thing):
         }
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
-
-    last_calibration = lt.ThingSetting(initial_value=None, model=dict, readonly=True)

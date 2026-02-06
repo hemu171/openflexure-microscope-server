@@ -1,28 +1,23 @@
 """Module contains the required functions and methods to carry out accuracy, repeatability and drift tests on the OFM stage."""
 
-import labthings_fastapi as lt
-from labthings_fastapi import exceptions as lte
-from PIL import Image
-import numpy as np
-import random
-from typing import Optional
-from camera_stage_mapping import fft_image_tracking
-from labthings_fastapi.types.numpy import DenumpifyingDict
-import numpy.typing as npt
-import time
 import json
 import os
+import random
+import time
+from typing import Mapping, Optional
 
-# Things
+import numpy as np
+import numpy.typing as npt
+from PIL import Image
+
+import labthings_fastapi as lt
+from camera_stage_mapping import fft_image_tracking
+from labthings_fastapi.types.numpy import DenumpifyingDict
+
 from .autofocus import AutofocusThing
-from .camera import CameraDependency as CamDep
-from .stage import StageDependency as StageDep
-from .temperature_sensor import TemperatureSensors
-
-AutofocusDep = lt.deps.direct_thing_client_dependency(AutofocusThing, "/autofocus/")
-TemperatureDep = lt.deps.direct_thing_client_dependency(
-    TemperatureSensors, "/temperature_sensor/"
-)
+from .camera import BaseCamera
+from .camera_stage_mapping import CameraStageMapper
+from .stage import BaseStage
 
 
 class DriftTracker:
@@ -30,13 +25,12 @@ class DriftTracker:
 
     def __init__(
         self,
-        initial_stage_pos,
-        time_period,
-        interval,
-        timestamps=None,
-        new_stage_pos=None,
-        correlations=None,
-        temperature=None,
+        initial_stage_pos: Mapping[str, int],
+        time_period: int | float,
+        interval: int | float,
+        timestamps: Optional[list[float]] = None,
+        new_stage_pos: Mapping[str, int] | None = None,
+        correlations: Optional[list[list[float]]] = None,
     ) -> None:
         """Initialise necessary variables for tracking."""
         self.initial_stage_pos = initial_stage_pos
@@ -44,7 +38,6 @@ class DriftTracker:
         self.time_period = time_period
         self.interval = interval
         self.timestamps = timestamps if timestamps is not None else []
-        self.temperature = temperature if temperature is not None else []
         self.correlations = correlations if correlations is not None else []
 
 
@@ -69,7 +62,6 @@ def save_data(data: DriftTracker, path: str) -> dict:
         "interval": data.interval,
         "timestamps": data.timestamps,
         "correlations": data.correlations,
-        "temperatures": data.temperature,
     }
 
     with open(path, "w", encoding="utf-8") as f:
@@ -106,8 +98,17 @@ def file_manager(path: str) -> int:
 class DriftThing(lt.Thing):
     """A class for measuring the drift of the OpenFlexure Microscope Stage."""
 
+    _autofocus: AutofocusThing = lt.thing_slot()
+    _cam: BaseCamera = lt.thing_slot()
+    _csm: CameraStageMapper = lt.thing_slot()
+    _stage: BaseStage = lt.thing_slot()
+
+    def __init__(self, thing_server_interface: lt.ThingServerInterface) -> None:
+        """Initialise drift thing."""
+        super().__init__(thing_server_interface)
+
     def _capture_image(
-        self, cam: CamDep, image_path: Optional[str] = None, save: bool = False
+        self, image_path: Optional[str] = None, save: bool = False
     ) -> npt.ArrayLike:
         """Capture an image using the microscope.
 
@@ -116,10 +117,10 @@ class DriftThing(lt.Thing):
         :param save: If true, image is saved to disk at image_path location.
         :return: A numpy array of the captured image.
         """
-        test_jpeg = cam.grab_jpeg()
+        test_jpeg = self._cam.grab_jpeg()
         if save:
             test_jpeg.save(f"{image_path}start.jpeg")
-        return np.array(Image.open(test_jpeg.open()))
+        return np.array(Image.open(test_jpeg.open()))  # pyright: ignore[reportArgumentType]
 
     def measure(
         self,
@@ -127,19 +128,15 @@ class DriftThing(lt.Thing):
         interval: float,
         starting_image: npt.ArrayLike,
         path: str,
-        cam: CamDep,
-        temp: TemperatureDep,
     ) -> DriftTracker:
         """Capture an image, save the image and wait a given interval.
 
         :param interval: Time between images being captured.
         :param data: A dataclass used to track the data.
-        :param cam: A raw_thing_client dependency for the camera.
-        :param temp: A raw_thing_client dependency for the temperature sensor.
         :return: Dataclass with everything needed for analysis.
         """
         time.sleep(interval)
-        image2 = self._capture_image(cam=cam)
+        image2 = self._capture_image()
 
         offset = fft_image_tracking.displacement_between_images(
             image_0=starting_image,
@@ -151,24 +148,18 @@ class DriftThing(lt.Thing):
 
         data.timestamps.append(time.time())
 
-        data.correlations.append([offset[0], offset[1]])
-        data.temperature.append(temp.read_sensors())
+        data.correlations.append([float(offset[0]), float(offset[1])])
 
         save_data(data=data, path=f"{path}data.json")
 
         return data
 
-    @lt.thing_action
+    @lt.action
     def drift_measurement(
         self,
         initial_move: bool,
         period: float,
         interval: float,
-        stage: StageDep,
-        autofocus: AutofocusDep,
-        cam: CamDep,
-        temp: TemperatureDep,
-        logger: lt.deps.InvocationLogger,
     ) -> None:
         """Measure drift of the stage over a given time period.
 
@@ -176,23 +167,19 @@ class DriftThing(lt.Thing):
         in a random direction and magnitude.
         :param period: Time(minutes) that the drift measurement runs for.
         :param interval: Time(seconds) between images being captured.
-        :param autofocus: A direct_thing_client dependency for autofocus.
-        :param cam: A raw_thing_client depeendency for the camera.
-        :param stage: A direct_thing_client dependency for the microscope stage.
-        :param logger: A direct_thing_client dependency for logging
         """
         data = DriftTracker(
-            initial_stage_pos=stage.position,
+            initial_stage_pos=self._stage.position,
             time_period=period,
             interval=interval,
         )
 
         if initial_move:
-            logger.info("Making initial move")
+            self.logger.info("Making initial move")
             step_size = _generate_random_step_sizes([1500, 2500], [1500, 2500])
-            stage.move_relative(x=step_size["x"], y=step_size["y"])
-            autofocus.looping_autofocus(dz=800)
-            data.new_stage_pos = stage.position
+            self._stage.move_relative(x=step_size["x"], y=step_size["y"])
+            self._autofocus.looping_autofocus(dz=800)
+            data.new_stage_pos = self._stage.position
 
         drift_path = "/var/openflexure/drift_test"
 
@@ -202,7 +189,7 @@ class DriftThing(lt.Thing):
 
         t_end = time.time() + (60 * period)
 
-        starting_image = self._capture_image(cam=cam, save=True, image_path=image_path)
+        starting_image = self._capture_image(save=True, image_path=image_path)
 
         while time.time() < t_end:
             self.measure(
@@ -210,31 +197,24 @@ class DriftThing(lt.Thing):
                 interval=interval,
                 starting_image=starting_image,
                 path=image_path,
-                cam=cam,
-                temp=temp,
             )
-            logger.info("Measurement complete.")
+            self.logger.info("Measurement complete.")
 
-        cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
+        self._cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
 
         dataset = save_data(data=data, path=f"{image_path}data.json")
 
-        logger.info("Drift test complete!")
+        self.logger.info("Drift test complete!")
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
-    @lt.thing_action
+    @lt.action
     def drift_dir(
         self,
         initial_move: list[int],
         period: float,
         interval: float,
         track_capture: bool,
-        stage: StageDep,
-        autofocus: AutofocusDep,
-        cam: CamDep,
-        temp: TemperatureDep,
-        logger: lt.deps.InvocationLogger,
         image_interval: int = 5,
     ) -> None:
         """Measure drift of the stage over a given time period with a chosen initial move.
@@ -244,21 +224,19 @@ class DriftThing(lt.Thing):
         :param interval: Time(seconds) between images being captured.
         :param track_capture: If true images are saved at given interval.
         :param image_interval: Frequency at which images are saved. Number of correlations between saved.
-        :param autofocus: A direct_thing_client dependency for autofocus.
-        :param cam: A raw_thing_client depeendency for the camera.
-        :param stage: A direct_thing_client dependency for the microscope stage.
-        :param logger: A direct_thing_client dependency for logging
         """
         data = DriftTracker(
-            initial_stage_pos=stage.position,
+            initial_stage_pos=self._stage.position,
             time_period=period,
             interval=interval,
         )
 
-        logger.info(f"Making initial move: (x:{initial_move[0]}, y:{initial_move[1]})")
-        stage.move_relative(x=initial_move[0], y=initial_move[1])
-        autofocus.looping_autofocus(dz=800)
-        data.new_stage_pos = stage.position
+        self.logger.info(
+            f"Making initial move: (x:{initial_move[0]}, y:{initial_move[1]})"
+        )
+        self._stage.move_relative(x=initial_move[0], y=initial_move[1])
+        self._autofocus.looping_autofocus(dz=800)
+        data.new_stage_pos = self._stage.position
 
         drift_path = "/var/openflexure/drift_test"
 
@@ -268,7 +246,7 @@ class DriftThing(lt.Thing):
 
         t_end = time.time() + (60 * period)
 
-        starting_image = self._capture_image(cam=cam, save=True, image_path=image_path)
+        starting_image = self._capture_image(save=True, image_path=image_path)
 
         capture_count = 1
 
@@ -278,102 +256,18 @@ class DriftThing(lt.Thing):
                 interval=interval,
                 starting_image=starting_image,
                 path=image_path,
-                cam=cam,
-                temp=temp,
             )
             if track_capture and capture_count % image_interval == 0:
-                cam.capture_and_save(
+                self._cam.capture_and_save(
                     jpeg_path=f"{image_path}cor{str(capture_count)}.jpeg"
                 )
             capture_count += 1
-            logger.info("Measurement complete.")
+            self.logger.info("Measurement complete.")
 
-        cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
+        self._cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
 
         dataset = save_data(data=data, path=f"{image_path}data.json")
 
-        logger.info("Drift test complete!")
+        self.logger.info("Drift test complete!")
 
         self.last_calibration = DenumpifyingDict(dataset).model_dump()
-
-    @lt.thing_action
-    def drift_manual(
-        self,
-        initial_move: list[int],
-        interval: float,
-        track_capture: bool,
-        stage: StageDep,
-        autofocus: AutofocusDep,
-        cam: CamDep,
-        temp: TemperatureDep,
-        logger: lt.deps.InvocationLogger,
-        image_interval: int = 5,
-    ):
-        """Drift test that can be manually stopped."""
-        data = DriftTracker(
-            initial_stage_pos=stage.position,
-            time_period="None",
-            interval=interval,
-        )
-
-        logger.info(f"Making initial move: (x:{initial_move[0]}, y:{initial_move[1]})")
-        stage.move_relative(x=initial_move[0], y=initial_move[1])
-        autofocus.looping_autofocus(dz=800)
-        data.new_stage_pos = stage.position
-
-        drift_path = "/var/openflexure/drift_test"
-
-        index = file_manager(path=drift_path)
-
-        image_path = f"{drift_path}/driftTest_{index}/drift_test{index}_"
-
-        starting_image = self._capture_image(cam=cam, save=True, image_path=image_path)
-
-        capture_count = 1
-
-        try:
-            while True:
-                self.measure(
-                    data=data,
-                    interval=interval,
-                    starting_image=starting_image,
-                    path=image_path,
-                    cam=cam,
-                    temp=temp,
-                )
-                if track_capture and capture_count % image_interval == 0:
-                    cam.capture_and_save(
-                        jpeg_path=f"{image_path}cor{str(capture_count)}.jpeg"
-                    )
-                capture_count += 1
-                logger.info("Measurement complete.")
-        except lte.InvocationCancelledError as e:
-            logger.info("Stopping drift test.")
-            raise e
-        finally:
-            cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
-
-            dataset = save_data(data=data, path=f"{image_path}data.json")
-
-            logger.info("Drift test complete!")
-
-            self.last_calibration = DenumpifyingDict(dataset).model_dump()
-
-    @lt.thing_action
-    def test_cancel(
-        self,
-        logger: lt.deps.InvocationLogger,
-    ):
-        """Test cancel hook."""
-        start_time = time.time()
-        try:
-            while time.time() < start_time + 120:
-                logger.info(time.time())
-                time.sleep(1)
-        except lte.InvocationCancelledError as e:
-            logger.info("Cancel successful")
-            raise e
-        finally:
-            logger.info("Cancel super successful")
-
-    last_calibration = lt.ThingSetting(initial_value=None, model=dict, readonly=True)
