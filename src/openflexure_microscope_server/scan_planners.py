@@ -543,7 +543,11 @@ class SmartSpiral(ScanPlanner):
 
         # Choose the lowest (smallest z) of the neighbouring sites. Smart stack works best
         # if started too low, so the lowest z will perform best
-        chosen_focused_site = min(focused_locations_array[indices], key=lambda x: x[-1])
+        candidates = focused_locations_array[indices]
+        min_z = np.min(candidates[:, -1])
+
+        # Find all with the minimum z, and select the latest
+        chosen_focused_site = candidates[candidates[:, -1] == min_z][-1]
 
         # Convert back into list so values are of type int instead of np.int32
         return tuple(chosen_focused_site.tolist())

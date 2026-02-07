@@ -143,6 +143,8 @@ def test_smart_spiral_first_few_pos():
     # if we mark this position as visited, imaged, and focused
     planner.mark_location_visited(xyz_pos1, imaged=True, focused=True)
 
+    # current visited path is [[100, 50, 10]]
+
     # scan is not complete
     assert not planner.scan_complete
 
@@ -171,6 +173,8 @@ def test_smart_spiral_first_few_pos():
     xyz_pos2 = (xy_pos2[0], xy_pos2[1], z_focus)
     # if we mark this position as visited, imaged, and NOT focused
     planner.mark_location_visited(xyz_pos2, imaged=True, focused=False)
+
+    # current visited path is [[100, 50, 10], [50, 50, 10]]
 
     # Check this position remove from planned
     assert xy_pos2 not in planner.remaining_locations
@@ -201,13 +205,16 @@ def test_smart_spiral_first_few_pos():
     xyz_pos3 = (xy_pos3[0], xy_pos3[1], new_z_focus)
     # Finally check that if this is focused...
     planner.mark_location_visited(xyz_pos3, imaged=True, focused=True)
+    # current visited path is [[100, 50, 10], [50, 50, 10], [50, 0, 20]]
+
     # ... then the new 4th point ...
     xy_pos4, z_pos4 = planner.get_next_location_and_z_estimate()
     # ...(100, 0)...
     assert xy_pos4 == (100, 0)
     # ... and it should get its focus from the lowest neighbouring point
+    # lowest neighbour to [100, 0] is [100, 50, 10]
     assert z_pos4 is z_focus
-    assert planner.select_nearby_focus_site(xy_pos4) == xyz_pos3
+    assert planner.select_nearby_focus_site(xy_pos4) == xyz_pos1
 
 
 def test_smart_spiral_stops_on_max_dist():
