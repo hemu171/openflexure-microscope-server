@@ -36,7 +36,7 @@ LOGGER = logging.getLogger(__name__)
 
 # The ratio between "motor" steps and pixels in (x, y, z)
 # higher related to a faster movement
-RATIO = (2, 2, 0.2)
+RATIO = (2.0, 2.0, 0.05)
 
 # Some colour variation, for bg detect.
 BG_COLOR = [220, 215, 217]
@@ -140,19 +140,61 @@ class SimulatedCamera(BaseCamera):
         self._capture_thread: Optional[Thread] = None
         self._capture_enabled = False
         self.generate_sprites()
+        self.motion_ratio = RATIO
 
     repeating: bool = lt.property(default=False)
 
-    _blob_density: int = 400
+    _base_blob_density: int = 400
+    _objective: int = 40  # default 40x, our standard build
+
+    @lt.property
+    def objective(self) -> int:
+        """Objective magnification (e.g. 4, 10, 20, 40, 60, 100)."""
+        return self._objective
+
+    @objective.setter
+    def _set_objective(self, value: int) -> None:
+        if value not in (4, 10, 20, 40, 60, 100):
+            raise ValueError("Objective must be one of 4, 10, 20, 40, 60, 100.")
+        self._objective = value
+
+        # Regenerate anything that depends on magnification
+        self._update_magnification()
+
+    @property
+    def magnification_scale(self) -> float:
+        """Magnification scale relative to 40x objective."""
+        return self._objective / 40.0
+
+    def _update_magnification(self) -> None:
+        """Update internal scale factors based on objective.
+
+        Assumes 40x is the reference magnification.
+        """
+        mag_scale = self.magnification_scale
+
+        # Glyphs get bigger with magnification
+        self.glyph_size = int((105 / DOWNSAMPLE) * mag_scale)
+        # Motion appears faster at higher magnification
+        self.motion_ratio = (
+            RATIO[0] * mag_scale,
+            RATIO[1] * mag_scale,
+            RATIO[2] * mag_scale,
+        )
+
+        # Sprites and canvas must be regenerated
+        self.generate_sprites()
+        if self._capture_enabled:
+            self.generate_canvas()
 
     @lt.property
     def blob_density(self) -> int:
-        """The number of blobs per million pixels."""
-        return self._blob_density
+        """Blob density per million pixels at 40x objective."""
+        return self._base_blob_density
 
     @blob_density.setter
     def _set_blob_density(self, value: int) -> None:
-        self._blob_density = value
+        self._base_blob_density = value
         if self._capture_enabled:
             self.generate_canvas()
 
@@ -187,8 +229,13 @@ class SimulatedCamera(BaseCamera):
 
     def generate_sprites(self) -> None:
         """Generate sprites to populate the image."""
-        sprite_sizes = [10, 21, 36, 40, 50]
-        sprite_sizes = [s * SPRITE_UPSAMPLE for s in sprite_sizes]
+        base_sprite_sizes = [10, 21, 36, 40, 50]
+
+        # Scale sprite size by objective relative to 40x
+        sprite_sizes = [
+            int(s * self.magnification_scale * SPRITE_UPSAMPLE)
+            for s in base_sprite_sizes
+        ]
         self.sprites = []
 
         block_size = self.glyph_size * DOWNSAMPLE * SPRITE_UPSAMPLE
@@ -250,7 +297,9 @@ class SimulatedCamera(BaseCamera):
         changing to unit8 to stop wrapping.
         """
         n_pixels = self.canvas_shape[0] * self.canvas_shape[1] * DOWNSAMPLE**2
-        self.generate_blobs(int(self.blob_density * 1e-6 * n_pixels))
+        effective_density = self._base_blob_density / (self.magnification_scale**2)
+
+        self.generate_blobs(int(effective_density * 1e-6 * n_pixels))
         self.blank_canvas = np.ones(self.canvas_shape, dtype=np.int16)
         self.blank_canvas[:, :, 0] *= BG_COLOR[0]
         self.blank_canvas[:, :, 1] *= BG_COLOR[1]
@@ -300,9 +349,9 @@ class SimulatedCamera(BaseCamera):
         canvas_width, canvas_height, _ = self.canvas_shape
         image_width, image_height, _ = self.ds_shape
         im_pos = (
-            pos[0] * RATIO[0] / DOWNSAMPLE,
-            pos[1] * RATIO[1] / DOWNSAMPLE,
-            pos[2] * RATIO[2],
+            pos[0] * self.motion_ratio[0] / DOWNSAMPLE,
+            pos[1] * self.motion_ratio[1] / DOWNSAMPLE,
+            pos[2] * self.motion_ratio[2],
         )
 
         top_left = (
@@ -511,6 +560,7 @@ class SimulatedCamera(BaseCamera):
             property_control_for(self, "blob_density", label="Sample Density"),
             property_control_for(self, "colour", label="Sample Colour"),
             property_control_for(self, "noise_level", label="Noise Level"),
+            property_control_for(self, "objective", label="Objective Magnification"),
         ]
 
 
