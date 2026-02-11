@@ -140,6 +140,7 @@ class SimulatedCamera(BaseCamera):
         self._capture_thread: Optional[Thread] = None
         self._capture_enabled = False
         self.generate_sprites()
+        self.mult = 1
 
     repeating: bool = lt.property(default=False)
 
@@ -339,10 +340,21 @@ class SimulatedCamera(BaseCamera):
         pl_img = Image.fromarray(np_img.astype("uint8"))
         return pl_img.resize((self.shape[1], self.shape[0]), Image.Resampling.BILINEAR)
 
+    def set_led(self, led_on: bool = True) -> None:
+        """Set the simulated LED to on or off."""
+        if led_on:
+            self.mult = 1
+        else:
+            self.mult = 0
+
     def generate_frame(self) -> Image.Image:
         """Generate a frame with blobs based on the stage coordinates."""
         pos = self._stage.instantaneous_position
-        return self.generate_image((pos["y"], pos["x"], pos["z"]))
+        frame = self.generate_image((pos["y"], pos["x"], pos["z"]))
+        # Simulate LED turning off by setting all channels to 0
+        if self.mult == 0:
+            return Image.new(frame.mode, frame.size, 0)
+        return frame
 
     def __enter__(self) -> Self:
         """Start the capture thread when the Thing context manager is opened."""
