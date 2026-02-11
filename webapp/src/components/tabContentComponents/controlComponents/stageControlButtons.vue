@@ -1,26 +1,52 @@
 <template>
   <div class="uk-flex uk-flex-center uk-flex-middle uk-margin">
     <div class="dpad-grid">
-      <button id="up-button" class="uk-button uk-button-primary dpad-btn" @mousedown="jog(0, 1, 0)" @mouseup="jogStop()" @mouseOut="jogStop()">
+      <button
+        id="up-button"
+        class="uk-button uk-button-primary dpad-btn"
+        @mousedown="jog(0, 1, 0)"
+        @mouseup="jogStop()"
+        @mouseOut="jogStop()"
+      >
         <span class="material-symbols-outlined sync-icon"> arrow_upward </span>
       </button>
 
-      <button id="left-button" class="uk-button uk-button-primary dpad-btn" @mousedown="jog(-1, 0, 0)" @mouseup="jogStop()" @mouseOut="jogStop()">
+      <button
+        id="left-button"
+        class="uk-button uk-button-primary dpad-btn"
+        @mousedown="jog(-1, 0, 0)"
+        @mouseup="jogStop()"
+        @mouseOut="jogStop()"
+      >
         <span class="material-symbols-outlined sync-icon"> arrow_back </span>
       </button>
 
-      <button id="right-button" class="uk-button uk-button-primary dpad-btn" @mousedown="jog(1, 0, 0)" @mouseup="jogStop()" @mouseOut="jogStop()">
+      <button
+        id="right-button"
+        class="uk-button uk-button-primary dpad-btn"
+        @mousedown="jog(1, 0, 0)"
+        @mouseup="jogStop()"
+        @mouseOut="jogStop()"
+      >
         <span class="material-symbols-outlined sync-icon"> arrow_forward </span>
       </button>
 
-      <button id="down-button" class="uk-button uk-button-primary dpad-btn" @mousedown="jog(0, -1, 0)" @mouseup="jogStop()" @mouseOut="jogStop()">
+      <button
+        id="down-button"
+        class="uk-button uk-button-primary dpad-btn"
+        @mousedown="jog(0, -1, 0)"
+        @mouseup="jogStop()"
+        @mouseOut="jogStop()"
+      >
         <span class="material-symbols-outlined sync-icon"> arrow_downward </span>
       </button>
 
       <button
         id="focus-out-button"
         class="uk-button uk-button-primary dpad-btn"
-        @mousedown="jog(0, 0, -1)" @mouseup="jogStop()" @mouseOut="jogStop()"
+        @mousedown="jog(0, 0, -1)"
+        @mouseup="jogStop()"
+        @mouseOut="jogStop()"
       >
         <span class="material-symbols-outlined sync-icon"> remove </span>
       </button>
@@ -28,7 +54,9 @@
       <button
         id="focus-in-button"
         class="uk-button uk-button-primary dpad-btn"
-        @mousedown="jog(0, 0, 1)" @mouseup="jogStop()" @mouseOut="jogStop()"
+        @mousedown="jog(0, 0, 1)"
+        @mouseup="jogStop()"
+        @mouseOut="jogStop()"
       >
         <span class="material-symbols-outlined sync-icon"> add </span>
       </button>
@@ -39,36 +67,31 @@
 <script>
 export default {
   name: "StageControlButtons",
-  data: () => (
-    {
-      "jogIntervalId": null,
-      "jogDistance": 600,
-      "jogTime": 300
-    }
-  ),
+  data: () => ({
+    jogIntervalId: null,
+    jogDistance: 600,
+    jogTime: 300,
+  }),
   methods: {
     jog(x, y, z) {
-      if(this.jogIntervalId){
+      if (this.jogIntervalId) {
         clearInterval(this.jogIntervalId);
       }
-      let invokeJog = () => this.invokeAction(
-        "stage",
-        "jog",
-        {
-          "x": x*this.jogDistance,
-          "y": y*this.jogDistance,
-          "z": z*this.jogDistance,
-        }
-      )
-      invokeJog()
-      this.jogIntervalId = setInterval(invokeJog, this.jogTime)
+      let invokeJog = () =>
+        this.invokeAction("stage", "jog", {
+          x: x * this.jogDistance,
+          y: y * this.jogDistance,
+          z: z * this.jogDistance,
+        });
+      invokeJog();
+      this.jogIntervalId = setInterval(invokeJog, this.jogTime);
     },
     jogStop() {
-      if(this.jogIntervalId){
+      if (this.jogIntervalId) {
         clearInterval(this.jogIntervalId);
       }
-      this.invokeAction("stage", "jog", {"stop": true});
-    }
+      this.invokeAction("stage", "jog", { stop: true });
+    },
   },
 };
 </script>

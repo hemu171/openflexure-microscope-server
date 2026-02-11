@@ -143,7 +143,7 @@ export default {
       ["up", "down", "left", "right"],
       (event) => {
         delete this.arrowKeysDown[event.keyCode]; //Remove key from array
-        this.invokeAction("stage", "jog", {"stop":true});
+        this.invokeAction("stage", "jog", { stop: true });
       },
       "keyup",
     );
@@ -162,7 +162,7 @@ export default {
     Mousetrap.bind(
       ["pageup", "pagedown"],
       () => {
-        this.invokeAction("stage", "jog", {"stop":true});
+        this.invokeAction("stage", "jog", { stop: true });
       },
       "keyup",
     );

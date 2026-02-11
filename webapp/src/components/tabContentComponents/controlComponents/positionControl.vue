@@ -100,7 +100,7 @@ export default {
       const x = x_steps * navigationStepSize.x * (navigationInvert.x ? -1 : 1);
       const y = y_steps * navigationStepSize.y * (navigationInvert.y ? -1 : 1);
       const z = z_steps * navigationStepSize.z * (navigationInvert.z ? -1 : 1);
-      this.invokeAction("stage", "jog", {"x":x, "y":y, "z":z});
+      this.invokeAction("stage", "jog", { x: x, y: y, z: z });
     });
     // Update the current position in text boxes
     await this.updatePosition();
