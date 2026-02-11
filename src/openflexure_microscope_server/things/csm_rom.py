@@ -127,11 +127,74 @@ class CsmFlatThing(lt.Thing):
         """Initialise flatness test."""
         super().__init__(thing_server_interface)
 
+    def generate_spiral(self, rom: int, xy_steps: int) -> tuple[list[int], list[int]]:
+        """Generate list of spiral positions.
+
+        :param xy_steps: Number of steps between points in the spiral path.
+        :param rom: Total distance in one axis and direction the spiral path extends to.
+        :return: Spiral path coordinates and starting position of the test.
+        """
+        start_pos = self._stage.get_xyz_position()
+        n_shells = int(rom / xy_steps)
+        spiral_path = construct_grid(
+            [start_pos[0], start_pos[1]],
+            step_sizes=[xy_steps, xy_steps],
+            n_steps=[n_shells, 0],
+            style="spiral",
+        )
+        flat_spiral = [item for sublist in spiral_path for item in sublist]
+        return flat_spiral, start_pos
+
+    def prep_position(self, position: list[int], path: str) -> None:
+        """Move, autofocus and capture an image at new spiral position.
+
+        :param position: Stage coordinate in pre-defined spiral path.
+        :param path: Filepath where images are being saved.
+        """
+        self.logger.info(f"Moving to position {position}")
+        self._stage.move_absolute(x=position[0], y=position[1])
+        self._autofocus.looping_autofocus()
+        self._cam.capture_and_save(
+            jpeg_path=f"{path}_{position[0]}_{position[1]}.jpeg"
+        )  # Image saved at each spiral position, named with spiral coords
+
+    def csm_check_and_save(
+        self, position: list[int], path: str, data: CSMFlatTracker
+    ) -> None:
+        """Measure camera to stage mapping and save data to array and JSON file.
+
+        :param position: Stage coordinate in pre-defined spiral path.
+        :param path: Filepath where the JSON file is being saved.
+        :param data: CSMFlatTracker object for tracking all useful data.
+        """
+        self.logger.info("Measuring CSM in new position.")
+        csm_data = self._csm.calibrate_xy()
+        with open(
+            f"{path}_csmData_{position[0]}_{position[1]}.json",
+            "w",
+            encoding="utf-8",
+        ) as f:
+            json.dump(csm_data, f, ensure_ascii=False, indent=4)
+        data.csm_x.append(
+            csm_data["camera_stage_mapping_calibration"]["image_to_stage_displacement"][
+                1
+            ][0]
+        )
+        data.csm_y.append(
+            csm_data["camera_stage_mapping_calibration"]["image_to_stage_displacement"][
+                0
+            ][1]
+        )
+        data.stage_pos.append([position[0], position[1]])
+
     @lt.action
     def csm_flatness_check(self, xy_steps: int, rom: int) -> None:
         """Measure CSM in multiple positions over the full range of motion.
 
         A spiral path is defined, an image is captured and saved, CSM is measured and then the stage moves to the next position.
+
+        :param xy_steps: Number of steps between points in the spiral path.
+        :param rom: Total distance in one axis and direction the spiral path extends to.
         """
         self.logger.info(f"Measuring the flatness of CSM over {rom}.")
         data = CSMFlatTracker()
@@ -142,41 +205,14 @@ class CsmFlatThing(lt.Thing):
 
         data_path = f"{csm_flat_path}/csmFlatTest_{index}/csmFlatTest{index}"
 
-        start_pos = self._stage.get_xyz_position()
-        n_shells = int(rom / xy_steps)
-        spiral_path = construct_grid(
-            [start_pos[0], start_pos[1]],
-            step_sizes=[xy_steps, xy_steps],
-            n_steps=[n_shells, 0],
-            style="spiral",
-        )
-        flat_spiral = [item for sublist in spiral_path for item in sublist]
+        flat_spiral, start_pos = self.generate_spiral(rom=rom, xy_steps=xy_steps)
+
         for coords in flat_spiral:
-            self.logger.info(f"Moving to position {coords}")
-            self._stage.move_absolute(x=coords[0], y=coords[1])
-            self._autofocus.looping_autofocus()
-            self._cam.capture_and_save(
-                jpeg_path=f"{data_path}_{coords[0]}_{coords[1]}.jpeg"
-            )  # Image saved at each spiral position, named with spiral coords
-            self.logger.info("Measuring CSM in new position.")
-            csm_data = self._csm.calibrate_xy()
-            with open(
-                f"{data_path}_csmData_{coords[0]}_{coords[1]}.json",
-                "w",
-                encoding="utf-8",
-            ) as f:
-                json.dump(csm_data, f, ensure_ascii=False, indent=4)
-            data.csm_x.append(
-                csm_data["camera_stage_mapping_calibration"][
-                    "image_to_stage_displacement"
-                ][1][0]
-            )
-            data.csm_y.append(
-                csm_data["camera_stage_mapping_calibration"][
-                    "image_to_stage_displacement"
-                ][0][1]
-            )
-            data.stage_pos.append([coords[0], coords[1]])
+            self.prep_position(position=coords, path=data_path)
+            self.csm_check_and_save(position=coords, path=data_path, data=data)
+
+        self.logger.info("Returning to starting position")
+        self._stage.move_absolute(x=start_pos[0], y=start_pos[1], z=start_pos[2])
 
         data_dict = {
             "stage_coords": data.stage_pos,
