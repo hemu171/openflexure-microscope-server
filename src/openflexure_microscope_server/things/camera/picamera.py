@@ -174,7 +174,7 @@ class StreamingPiCamera2(BaseCamera):
         # trigger a ServerNotRunningError
         self._colour_gains = tf_utils.get_colour_gains_from_lst(self.tuning)
 
-    stream_resolution: tuple[int, int] = lt.property(default=(820, 616))
+    stream_resolution: tuple[int, int] = lt.property(default=(760, 760))
     """Resolution to use for the MJPEG stream."""
 
     mjpeg_bitrate: Optional[int] = lt.property(default=100000000)
@@ -431,7 +431,7 @@ class StreamingPiCamera2(BaseCamera):
 
     @lt.action
     def start_streaming(
-        self, main_resolution: tuple[int, int] = (820, 616), buffer_count: int = 6
+        self, main_resolution: tuple[int, int] = (760, 760), buffer_count: int = 6
     ) -> None:
         """Start the MJPEG stream. This is where persistent controls are sent to camera.
 
@@ -447,7 +447,7 @@ class StreamingPiCamera2(BaseCamera):
             high resolution capture without streaming high resolution video.
 
         main_resolution: the resolution for the main configuration. Defaults to
-        (820, 616), 1/4 sensor size.
+        (760, 760), 1/4 sensor height applied to both axes.
         buffer_count: the number of frames to hold in the buffer. Higher uses more memory,
         lower may cause dropped frames. Value must be between 1 and 8, Defaults to 6.
         """
@@ -468,7 +468,7 @@ class StreamingPiCamera2(BaseCamera):
                     picam.stop_encoder()  # make sure there are no other encoders going
                 stream_config = picam.create_video_configuration(
                     main={"size": main_resolution},
-                    lores={"size": (320, 240), "format": "YUV420"},
+                    lores={"size": (380, 380), "format": "YUV420"},
                     sensor=self._sensor_mode,
                     controls=controls,
                 )

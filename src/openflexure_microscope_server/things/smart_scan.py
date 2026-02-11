@@ -360,7 +360,7 @@ class SmartScanThing(lt.Thing):
         starting x,y,z position.
         """
         try:
-            self._cam.start_streaming(main_resolution=(3280, 2464))
+            self._cam.start_streaming(main_resolution=(3040, 3040))
             self._scan_data = self._collect_scan_data(workflow)
 
             workflow.pre_scan_routine(self._scan_data.workflow_settings)

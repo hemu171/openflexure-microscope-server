@@ -62,7 +62,7 @@ class ScanWorkflow(Generic[SettingModelType], lt.Thing):
     _planner_cls: type[ScanPlanner]
 
     # All workflows set a save resolution
-    save_resolution: tuple[int, int] = lt.setting(default=(1640, 1232))
+    save_resolution: tuple[int, int] = lt.setting(default=(1520, 1520))
     """A tuple of the image resolution to capture."""
 
     # CSM may not be set, and isn't required for a workflow. Allow for it to exist or be None
