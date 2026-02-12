@@ -571,7 +571,14 @@ class RegularGridSettingsModel(BaseModel):
     save_resolution: tuple[int, int]
 
 
-class RegularGridWorkflow(RectGridWorkflow[RegularGridSettingsModel]):
+RegGridSettingModelType = TypeVar(
+    "RegGridSettingModelType", bound=RegularGridSettingsModel
+)
+
+
+class RegularGridWorkflow(
+    RectGridWorkflow[RegGridSettingModelType], Generic[RegGridSettingModelType]
+):
     """A base workflow for any workflow that uses a regular rectangular grid."""
 
     x_count: int = lt.setting(default=3, ge=1)
@@ -579,13 +586,13 @@ class RegularGridWorkflow(RectGridWorkflow[RegularGridSettingsModel]):
     y_count: int = lt.setting(default=2, ge=1)
     """The number of rows in the scan."""
 
-    _settings_model = RegularGridSettingsModel
+    _settings_model: type[RegGridSettingModelType]
     _planner_cls = RegularGridPlanner
     _grid_style: Literal["snake", "raster"]
 
     def all_settings(
         self, images_dir: str
-    ) -> tuple[RegularGridSettingsModel, Optional[StitchingSettings]]:
+    ) -> tuple[RegGridSettingModelType, Optional[StitchingSettings]]:
         """Return the workflow and stitching settings.
 
         :param images_dir: The directory that images are to be written to.
@@ -609,7 +616,7 @@ class RegularGridWorkflow(RectGridWorkflow[RegularGridSettingsModel]):
 
         return scan_settings, stitching_settings
 
-    def pre_scan_routine(self, settings: RegularGridSettingsModel) -> None:
+    def pre_scan_routine(self, settings: RegGridSettingModelType) -> None:
         """Perform these steps before starting the scan.
 
         In this case, only autofocus.
@@ -619,7 +626,7 @@ class RegularGridWorkflow(RectGridWorkflow[RegularGridSettingsModel]):
         self._autofocus.looping_autofocus(dz=settings.autofocus_dz, start="centre")
 
     def new_scan_planner(
-        self, settings: RegularGridSettingsModel, position: Mapping[str, int]
+        self, settings: RegGridSettingModelType, position: Mapping[str, int]
     ) -> ScanPlanner:
         """Return a new scan planner object.
 
@@ -639,11 +646,11 @@ class RegularGridWorkflow(RectGridWorkflow[RegularGridSettingsModel]):
         )
 
     def acquisition_routine(
-        self, settings: RegularGridSettingsModel, xyz_pos: tuple[int, int, int]
+        self, settings: RegGridSettingModelType, xyz_pos: tuple[int, int, int]
     ) -> tuple[bool, Optional[int]]:
         """Autofocus and capture.
 
-        :param settings: The settings for this scan as a RegularGridSettingsModel
+        :param settings: The settings for this scan as the setting model for the workflow
         :param xyz_pos: The current position as a tuple or 3 ints.
         :return: A tuple of whether an image was taken, and the z-position for focus.
             If failed to find focus, returns for the focus z-position.
@@ -666,13 +673,14 @@ class RegularGridWorkflow(RectGridWorkflow[RegularGridSettingsModel]):
         ]
 
 
-class SnakeWorkflow(RegularGridWorkflow):
+class SnakeWorkflow(RegularGridWorkflow[RegularGridSettingsModel]):
     """A workflow optimised for snaking around samples.
 
     This workflow generates a list of coordinates in a rectangle, and snakes
     around them from the top left (assuming positive dx and dy).
     """
 
+    _settings_model = RegularGridSettingsModel
     display_name: str = lt.property(default="Snake Scan", readonly=True)
     ui_blurb: str = lt.property(
         default=(
@@ -684,7 +692,7 @@ class SnakeWorkflow(RegularGridWorkflow):
     _grid_style = "snake"
 
 
-class RasterWorkflow(RegularGridWorkflow):
+class RasterWorkflow(RegularGridWorkflow[RegularGridSettingsModel]):
     """A workflow optimised for snaking around samples.
 
     This workflow generates a list of coordinates in a rectangle, and always
@@ -692,6 +700,7 @@ class RasterWorkflow(RegularGridWorkflow):
     column (assuming positive dx and dy).
     """
 
+    _settings_model = RegularGridSettingsModel
     display_name: str = lt.property(default="Raster Scan", readonly=True)
     ui_blurb: str = lt.property(
         default=(
@@ -704,27 +713,18 @@ class RasterWorkflow(RegularGridWorkflow):
     _grid_style = "raster"
 
 
-class CChipScanSettingsModel(BaseModel):
+class CChipScanSettingsModel(RegularGridSettingsModel):
     """The settings for a scan with the CChipWorkflow.
 
     This includes settings calculated when starting. This will be held by smart scan
     during a scan and serialised to disk.
     """
 
-    overlap: float
-    dx: int
-    dy: int
-    x_count: int
-    y_count: int
     stack_images_to_save: int
     stack_dz: int
-    autofocus_dz: int
-    style: Literal["snake", "raster"]
-    images_dir: str
-    save_resolution: tuple[int, int]
 
 
-class CChipWorkflow(RegularGridWorkflow):
+class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
     """A workflow optimised for scanning the well of a CChip.
 
     This workflow generates a list of coordinates in a rectangle, and snakes
