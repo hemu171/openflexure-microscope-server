@@ -7,13 +7,14 @@
           v-model="internalValue"
           class="uk-form-small numeric-setting-line-input"
           :class="{ edited: isEdited, flash: animateUpdate }"
+          :disabled="disabled"
           type="number"
           @focusin="focusIn"
           @focusout="focusOut"
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate" />
+        <sync-property-button v-if="!disabled" @click="requestUpdate" />
       </div>
     </label>
     <div v-if="dataType == 'boolean'" class="input-and-buttons-container">
@@ -21,13 +22,14 @@
         <input
           ref="checkbox"
           v-model="internalValue"
+          :disabled="disabled"
           class="uk-checkbox"
           type="checkbox"
           @change="sendValue"
         />
         {{ label }}
       </label>
-      <sync-property-button @click="requestUpdate" />
+      <sync-property-button v-if="!disabled" @click="requestUpdate" />
     </div>
     <label v-if="dataType == 'number_array'" class="uk-form-label"
       >{{ label }}
@@ -38,6 +40,7 @@
           v-model="internalValue[i - 1]"
           class="uk-form-small numeric-setting-line-input"
           :class="{ edited: isEdited, flash: animateUpdate }"
+          :disabled="disabled"
           type="number"
           @input="updateIsEdited"
           @focusin="focusIn"
@@ -45,7 +48,7 @@
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate" />
+        <sync-property-button v-if="!disabled" @click="requestUpdate" />
       </div>
     </label>
     <label v-if="dataType == 'number_object'" class="uk-form-label"
@@ -57,6 +60,7 @@
             v-model="internalValue[key]"
             class="uk-form-small numeric-setting-line-input"
             :class="{ edited: isEdited, flash: animateUpdate }"
+            :disabled="disabled"
             type="number"
             @input="updateIsEdited"
             @focusin="focusIn"
@@ -64,7 +68,7 @@
             @keydown="keyDown"
             @animationend="animationEnd"
           />
-          <sync-property-button @click="requestUpdate" />
+          <sync-property-button v-if="!disabled" @click="requestUpdate" />
         </div>
       </div>
     </label>
@@ -75,13 +79,14 @@
           v-model="internalValue"
           class="uk-form-small numeric-setting-line-input"
           :class="{ edited: isEdited, flash: animateUpdate }"
+          :disabled="disabled"
           type="text"
           @focusin="focusIn"
           @focusout="focusOut"
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate" />
+        <sync-property-button v-if="!disabled" @click="requestUpdate" />
       </div>
     </label>
     <label v-if="dataType == 'other'" class="uk-form-label"
@@ -122,6 +127,10 @@ export default {
       default: "",
     },
     animate: {
+      type: Boolean,
+      default: false,
+    },
+    disabled: {
       type: Boolean,
       default: false,
     },

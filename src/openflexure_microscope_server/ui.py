@@ -83,6 +83,9 @@ class PropertyControl(BaseModel):
     read_back_delay: int = 1000
     """The delay in ms before reading back the property."""
 
+    disabled: bool = False
+    """Whether or not the property should be greyed out and locked."""
+
 
 def property_control_for(
     thing: lt.Thing, property_name: str, **kwargs: Any
