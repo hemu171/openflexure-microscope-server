@@ -702,3 +702,157 @@ class RasterWorkflow(RegularGridWorkflow):
     )
 
     _grid_style = "raster"
+
+
+class CChipScanSettingsModel(BaseModel):
+    """The settings for a scan with the CChipWorkflow.
+
+    This includes settings calculated when starting. This will be held by smart scan
+    during a scan and serialised to disk.
+    """
+
+    overlap: float
+    dx: int
+    dy: int
+    x_count: int
+    y_count: int
+    stack_images_to_save: int
+    stack_dz: int
+    autofocus_dz: int
+    style: Literal["snake", "raster"]
+    images_dir: str
+    save_resolution: tuple[int, int]
+
+
+class CChipWorkflow(RegularGridWorkflow):
+    """A workflow optimised for scanning the well of a CChip.
+
+    This workflow generates a list of coordinates in a rectangle, and snakes
+    around them from the top left (assuming positive dx and dy), stacking the
+    grid and above.
+    """
+
+    display_name: str = lt.property(default="C-Chip Scan", readonly=True)
+    ui_blurb: str = lt.property(
+        default=(
+            "This scan workflow is optimised for scanning a C-Chip. It focuses on "
+            "a grid, then stacks images above the grid to complete a volumetric scan."
+        ),
+        readonly=True,
+    )
+    _grid_style = "snake"
+    _settings_model = CChipScanSettingsModel
+
+    overlap: float = lt.setting(default=0.1, ge=0.1, le=0.7)
+    """The fraction that adjacent images should overlap in x and y.
+
+    This must be between 0.1 and 0.7.
+    """
+    x_count: int = lt.setting(default=5, readonly=True)
+    """The number of columns in the scan."""
+    y_count: int = lt.setting(default=7, readonly=True)
+    """The number of rows in the scan."""
+
+    stack_images_to_save: int = lt.setting(default=9, readonly=True)
+    """The number of images to save in a stack.
+
+    Defaults to 1 unless you need to see either side of focus
+    """
+
+    stack_dz: int = lt.setting(default=500, readonly=True)
+    """Distance in steps between images in a z-stack."""
+
+    def all_settings(
+        self, images_dir: str
+    ) -> tuple[CChipScanSettingsModel, Optional[StitchingSettings]]:
+        """Return the workflow and stitching settings.
+
+        :param images_dir: The directory that images are to be written to.
+        :return: A tuple containing the settings model for this workflow and the
+            settings model for stitching.
+        """
+        stitching_settings = self._get_stitching_settings_model()
+        dx, dy = self._calc_displacement_from_overlap(self.overlap)
+
+        scan_settings = self._settings_model(
+            overlap=self.overlap,
+            dx=dx,
+            dy=dy,
+            x_count=self.x_count,
+            y_count=self.y_count,
+            style=self._grid_style,
+            images_dir=images_dir,
+            autofocus_dz=self.autofocus_dz,
+            save_resolution=self.save_resolution,
+            stack_images_to_save=self.stack_images_to_save,
+            stack_dz=self.stack_dz,
+        )
+
+        return scan_settings, stitching_settings
+
+    def pre_scan_routine(self, settings: CChipScanSettingsModel) -> None:
+        """No autofocus, a looping autofocus on a CChip could corrupt the entire scan."""
+        pass
+
+    def acquisition_routine(
+        self,
+        settings: CChipScanSettingsModel,
+        xyz_pos: tuple[int, int, int],
+    ) -> tuple[bool, Optional[int]]:
+        """Autofocus and capture a z-stack starting at the focused position.
+
+        The routine performs a fast autofocus using the provided ``dz``.
+        The focused z-height becomes the starting position for the stack
+        and is also the height of the first captured image.
+
+        A stack of ``self.stack_images_to_save`` images is then acquired.
+        Each subsequent image is captured after moving the stage upward
+        by ``self.stack_dz`` steps in z.
+
+        :param xyz_pos: The (x, y, z) position associated with this acquisition.
+        :param dz: The dz parameter used for autofocus.
+        :param images_dir: Directory where images will be saved.
+        :param save_resolution: Resolution at which images should be saved.
+
+        :return: (True, focus_height) where focus_height is the autofocus
+            z-position and the height of the first image in the stack.
+        """
+        # Perform autofocus
+        self._autofocus.fast_autofocus(dz=settings.autofocus_dz)
+        focus_height = self._stage.get_xyz_position()[2]
+
+        x, y, _ = xyz_pos
+
+        # Capture stack starting at focused position
+        for i in range(self.stack_images_to_save):
+            current_z = focus_height + i * settings.stack_dz
+
+            # Move stage if not first image
+            if i > 0:
+                self._stage.move_relative(z=settings.stack_dz)
+                self.logger.warning(self._stage.position)
+
+            filename = f"img_{x}_{y}_{current_z}.jpeg"
+
+            self._cam.capture_and_save(
+                jpeg_path=os.path.join(settings.images_dir, filename),
+                save_resolution=settings.save_resolution,
+            )
+
+        return True, focus_height
+
+    @lt.property
+    def settings_ui(self) -> list[PropertyControl]:
+        """A list of PropertyControl objects to create the settings in the scan tab."""
+        return [
+            property_control_for(self, "overlap", label="Image Overlap (0.1-0.7)"),
+            property_control_for(self, "x_count", label="Number of columns"),
+            property_control_for(self, "y_count", label="Number of rows"),
+            property_control_for(self, "autofocus_dz", label="Autofocus Range (steps)"),
+            property_control_for(
+                self, "stack_dz", label="Distance in z between images in stack (steps)"
+            ),
+            property_control_for(
+                self, "stack_images_to_save", label="Images to save per xy site"
+            ),
+        ]
