@@ -44,11 +44,6 @@ export default {
       default: 1000,
       required: false,
     },
-    disabled: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
   },
 
   data() {
