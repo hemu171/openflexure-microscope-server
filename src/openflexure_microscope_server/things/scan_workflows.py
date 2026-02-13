@@ -630,7 +630,7 @@ class RegularGridWorkflow(
     ) -> ScanPlanner:
         """Return a new scan planner object.
 
-        :param settings: The settings for this scan as a SnakeSettingsModel
+        :param settings: The settings for this scan as the relevant SettingsModel type.
         :param position: The starting position as a mapping of axes names to int.
         """
         planner_settings = {
@@ -650,7 +650,7 @@ class RegularGridWorkflow(
     ) -> tuple[bool, Optional[int]]:
         """Autofocus and capture.
 
-        :param settings: The settings for this scan as the setting model for the workflow
+        :param settings: The settings for this scan as the relevant SettingsModel type.
         :param xyz_pos: The current position as a tuple or 3 ints.
         :return: A tuple of whether an image was taken, and the z-position for focus.
             If failed to find focus, returns for the focus z-position.
@@ -809,10 +809,8 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
         Each subsequent image is captured after moving the stage upward
         by ``self.stack_dz`` steps in z.
 
+        :param settings: The settings for this scan as a CChipSettingsModel
         :param xyz_pos: The (x, y, z) position associated with this acquisition.
-        :param dz: The dz parameter used for autofocus.
-        :param images_dir: Directory where images will be saved.
-        :param save_resolution: Resolution at which images should be saved.
 
         :return: (True, focus_height) where focus_height is the autofocus
             z-position and the height of the first image in the stack.
