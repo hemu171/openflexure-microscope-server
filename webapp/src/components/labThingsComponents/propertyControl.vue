@@ -4,7 +4,6 @@
     :data-schema="propertyDescription"
     :label="label"
     :animate="animate"
-    :disabled="disabled"
     @requestUpdate="readProperty"
     @sendValue="writeProperty"
     @animationShown="resetAnimate"
@@ -44,11 +43,6 @@ export default {
       type: Number,
       default: 1000,
       required: false,
-    },
-    disabled: {
-      type: Boolean,
-      required: false,
-      default: false,
     },
   },
 
