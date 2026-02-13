@@ -4,6 +4,7 @@
     :data-schema="propertyDescription"
     :label="label"
     :animate="animate"
+    :options="options"
     @requestUpdate="readProperty"
     @sendValue="writeProperty"
     @animationShown="resetAnimate"
@@ -42,6 +43,11 @@ export default {
     readBackDelay: {
       type: Number,
       default: 1000,
+      required: false,
+    },
+    options: {
+      type: Array,
+      default: undefined,
       required: false,
     },
   },
