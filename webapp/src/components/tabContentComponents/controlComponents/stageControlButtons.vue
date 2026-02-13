@@ -77,10 +77,11 @@ export default {
       if (this.jogIntervalId) {
         clearInterval(this.jogIntervalId);
       }
+      const navigationInvert = this.$store.state.navigationInvert;
       let invokeJog = () =>
         this.invokeAction("stage", "jog", {
-          x: x * this.jogDistance,
-          y: y * this.jogDistance,
+          x: x * this.jogDistance * (navigationInvert.x ? -1 : 1),
+          y: y * this.jogDistance * (navigationInvert.y ? -1 : 1),
           z: z * this.jogDistance,
         });
       invokeJog();
@@ -91,6 +92,7 @@ export default {
         clearInterval(this.jogIntervalId);
       }
       this.invokeAction("stage", "jog", { stop: true });
+      setTimeout(() => {this.$root.$emit("globalUpdatePositionEvent");}, 100);
     },
   },
 };
