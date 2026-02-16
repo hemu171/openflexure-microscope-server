@@ -172,15 +172,20 @@ class CsmFlatThing(lt.Thing):
         try:
             csm_data = self._csm.calibrate_xy()
         except exceptions.MappingError:
-            self.logger.info(
-                "Calibration failed. Saving data and moving to next position."
-            )
-            csm_data = {
-                "failed": "Failed",
-                "camera_stage_mapping_calibration": {
-                    "image_to_stage_displacement": [[0, 0], [0, 0]]
-                },
-            }
+            self.logger.info("Calibration failed. Attempting CSM calibration again.")
+            try:
+                csm_data = self._csm.calibrate_xy()
+            except exceptions.MappingError:
+                self.logger.info(
+                    "Calibration failed. Saving null results and moving on."
+                )
+                csm_data = {
+                    "status": "failed",
+                    "failures": 2,
+                    "camera_stage_mapping_calibration": {
+                        "image_to_stage_displacement": [[0, 0], [0, 0]]
+                    },
+                }
         finally:
             with open(
                 f"{path}_csmData_{position[0]}_{position[1]}.json",
