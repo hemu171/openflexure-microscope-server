@@ -770,7 +770,6 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
         """Set up the parameters used for all stacks in a scan.
 
         :param images_dir: the folder to save all images
-        :param autofocus_dz: the range to autofocus over if a stack fails
         :param save_resolution: The resolution to save the captures to disk with
 
         :returns: A StackSmartParams object with the required parameters.
