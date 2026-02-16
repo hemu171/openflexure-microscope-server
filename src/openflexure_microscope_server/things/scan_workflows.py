@@ -33,6 +33,7 @@ from openflexure_microscope_server.things.autofocus import (
     MIN_TEST_IMAGE_COUNT,
     AutofocusThing,
     SmartStackParams,
+    StackParams,
 )
 from openflexure_microscope_server.things.background_detect import (
     ChannelDeviationLUV,
@@ -720,8 +721,7 @@ class CChipScanSettingsModel(RegularGridSettingsModel):
     during a scan and serialised to disk.
     """
 
-    stack_images_to_save: int
-    stack_dz: int
+    stack_params: StackParams
 
 
 class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
@@ -748,19 +748,39 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
 
     This must be between 0.1 and 0.7.
     """
-    x_count: int = lt.setting(default=5, readonly=True)
+    x_count: int = lt.setting(default=5, readonly=False)
     """The number of columns in the scan."""
-    y_count: int = lt.setting(default=7, readonly=True)
+    y_count: int = lt.setting(default=7, readonly=False)
     """The number of rows in the scan."""
 
-    stack_images_to_save: int = lt.setting(default=9, readonly=True)
+    stack_images_to_save: int = lt.setting(default=9, readonly=False)
     """The number of images to save in a stack.
 
     Defaults to 1 unless you need to see either side of focus
     """
 
-    stack_dz: int = lt.setting(default=500, readonly=True)
+    stack_dz: int = lt.setting(default=500, readonly=False)
     """Distance in steps between images in a z-stack."""
+
+    def create_stack_params(
+        self,
+        images_dir: str,
+        save_resolution: tuple[int, int],
+    ) -> StackParams:
+        """Set up the parameters used for all stacks in a scan.
+
+        :param images_dir: the folder to save all images
+        :param autofocus_dz: the range to autofocus over if a stack fails
+        :param save_resolution: The resolution to save the captures to disk with
+
+        :returns: A StackSmartParams object with the required parameters.
+        """
+        return StackParams(
+            stack_dz=self.stack_dz,
+            images_to_save=self.stack_images_to_save,
+            images_dir=images_dir,
+            save_resolution=save_resolution,
+        )
 
     def all_settings(
         self, images_dir: str
@@ -774,6 +794,11 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
         stitching_settings = self._get_stitching_settings_model()
         dx, dy = self._calc_displacement_from_overlap(self.overlap)
 
+        self.stack_params = self.create_stack_params(
+            images_dir=images_dir,
+            save_resolution=self.save_resolution,
+        )
+
         scan_settings = self._settings_model(
             overlap=self.overlap,
             dx=dx,
@@ -784,8 +809,7 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
             images_dir=images_dir,
             autofocus_dz=self.autofocus_dz,
             save_resolution=self.save_resolution,
-            stack_images_to_save=self.stack_images_to_save,
-            stack_dz=self.stack_dz,
+            stack_params=self.stack_params,
         )
 
         return scan_settings, stitching_settings
@@ -797,7 +821,7 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
     def acquisition_routine(
         self,
         settings: CChipScanSettingsModel,
-        xyz_pos: tuple[int, int, int],
+        xyz_pos: tuple[int, int, int],  # noqa: ARG002
     ) -> tuple[bool, Optional[int]]:
         """Autofocus and capture a z-stack starting at the focused position.
 
@@ -819,24 +843,7 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
         self._autofocus.fast_autofocus(dz=settings.autofocus_dz)
         focus_height = self._stage.get_xyz_position()[2]
 
-        x, y, _ = xyz_pos
-
-        # Capture stack starting at focused position
-        for i in range(self.stack_images_to_save):
-            current_z = focus_height + i * settings.stack_dz
-
-            # Move stage if not first image
-            if i > 0:
-                self._stage.move_relative(z=settings.stack_dz)
-                self.logger.warning(self._stage.position)
-
-            filename = f"img_{x}_{y}_{current_z}.jpeg"
-
-            self._cam.capture_and_save(
-                jpeg_path=os.path.join(settings.images_dir, filename),
-                save_resolution=settings.save_resolution,
-            )
-
+        self._autofocus.run_basic_stack(settings.stack_params)
         return True, focus_height
 
     @lt.property
