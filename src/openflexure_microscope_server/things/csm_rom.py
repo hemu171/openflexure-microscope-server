@@ -6,6 +6,7 @@ import os
 from typing_extensions import Literal
 
 import labthings_fastapi as lt
+from camera_stage_mapping import exceptions
 
 from .autofocus import AutofocusThing
 from .camera import BaseCamera
@@ -168,24 +169,36 @@ class CsmFlatThing(lt.Thing):
         :param data: CSMFlatTracker object for tracking all useful data.
         """
         self.logger.info("Measuring CSM in new position.")
-        csm_data = self._csm.calibrate_xy()
-        with open(
-            f"{path}_csmData_{position[0]}_{position[1]}.json",
-            "w",
-            encoding="utf-8",
-        ) as f:
-            json.dump(csm_data, f, ensure_ascii=False, indent=4)
-        data.csm_x.append(
-            csm_data["camera_stage_mapping_calibration"]["image_to_stage_displacement"][
-                1
-            ][0]
-        )
-        data.csm_y.append(
-            csm_data["camera_stage_mapping_calibration"]["image_to_stage_displacement"][
-                0
-            ][1]
-        )
-        data.stage_pos.append([position[0], position[1]])
+        try:
+            csm_data = self._csm.calibrate_xy()
+        except exceptions.MappingError:
+            self.logger.info(
+                "Calibration failed. Saving data and moving to next position."
+            )
+            csm_data = {
+                "failed": "Failed",
+                "camera_stage_mapping_calibration": {
+                    "image_to_stage_displacement": [[0, 0], [0, 0]]
+                },
+            }
+        finally:
+            with open(
+                f"{path}_csmData_{position[0]}_{position[1]}.json",
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(csm_data, f, ensure_ascii=False, indent=4)
+            data.csm_x.append(
+                csm_data["camera_stage_mapping_calibration"][
+                    "image_to_stage_displacement"
+                ][1][0]
+            )
+            data.csm_y.append(
+                csm_data["camera_stage_mapping_calibration"][
+                    "image_to_stage_displacement"
+                ][0][1]
+            )
+            data.stage_pos.append([position[0], position[1]])
 
     @lt.action
     def csm_flatness_check(self, xy_steps: int, rom: int) -> None:
