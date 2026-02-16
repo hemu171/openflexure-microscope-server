@@ -72,20 +72,23 @@ class StageCreepThing(lt.Thing):
 
     def creep_test_axis(
         self, step_size: dict[str, int], interval: int, axis_time: int, path: str
-    ) -> list[float]:
+    ) -> tuple[list[float], list[float]]:
         """Measure the stage creep in a single axis.
 
         :param step_size: Number of steps taken before measuring stage creep.
         :param interval: Interval between images are captured (seconds).
         :param axis_time: Total time of measurement (minutes).
         :param path: Filepath where images are saved.
-        :return: List of correlations
+        :return: List of correlations and timestamps
         """
         t_end = time.time() + (60 * axis_time)
         self._stage.move_relative(x=step_size["x"], y=step_size["y"])
         self._autofocus.looping_autofocus()
-        starting_image = self._capture_image(image_path=f"{path}_start", save=True)
+        starting_image = self._capture_image(
+            image_path=f"{path}_start_{time.time()}", save=True
+        )
         correlations = []
+        timestamps = []
         while time.time() < t_end:
             time.sleep(interval)
             image2 = self._capture_image()
@@ -97,8 +100,9 @@ class StageCreepThing(lt.Thing):
                 pad=True,
             )
             correlations.append(list(offset))
-        self._capture_image(image_path=f"{path}_end", save=True)
-        return correlations
+            timestamps.append(time.time())
+        self._capture_image(image_path=f"{path}_end_{time.time()}", save=True)
+        return correlations, timestamps
 
     @lt.action
     def perform_creep_test(
@@ -128,21 +132,22 @@ class StageCreepThing(lt.Thing):
         for axis in ["x", "y"]:
             for direction in [1, -1]:
                 movement = {"x": 0, "y": 0}
-
+                dir_string = "positive" if direction == 1 else "negative"
+                key = f"{axis}_{dir_string}"
+                data_dict[key] = {}
                 movement[axis] = step_size * direction
                 self.logger.info(
                     f"Moving {movement[axis]} steps and waiting {axis_time} minutes."
                 )
-                cors = self.creep_test_axis(
+                cors, timestamps = self.creep_test_axis(
                     step_size=movement,
                     interval=interval,
                     axis_time=axis_time,
                     path=data_path,
                 )
 
-                dir_string = "positive" if direction == 1 else "negative"
-
-                data_dict[f"{axis}_{dir_string}"] = cors
+                data_dict[key]["correlations"] = cors
+                data_dict[key]["timestamps"] = timestamps
                 self.logger.info("Returning to starting position.")
                 self._stage.move_absolute(
                     x=start_pos[0], y=start_pos[1], z=start_pos[2]
