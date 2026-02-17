@@ -8,13 +8,18 @@
           v-model="internalValue"
           class="uk-form-small numeric-setting-line-input"
           :class="{ edited: isEdited, flash: animateUpdate }"
+          :disabled="isDisabled"
           type="number"
           @input="grabFocus"
           @focusout="focusOut"
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
       </div>
     </label>
     <div v-if="dataType == 'boolean'" class="input-and-buttons-container">
@@ -22,13 +27,18 @@
         <input
           ref="checkbox"
           v-model="internalValue"
+          :disabled="isDisabled"
           class="uk-checkbox"
           type="checkbox"
           @change="sendValue"
         />
         {{ label }}
       </label>
-      <sync-property-button @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
     </div>
     <label v-if="dataType == 'number_array'" class="uk-form-label"
       >{{ label }}
@@ -39,13 +49,18 @@
           v-model="internalValue[i - 1]"
           class="uk-form-small numeric-setting-line-input"
           :class="{ edited: isEdited, flash: animateUpdate }"
+          :disabled="isDisabled"
           type="number"
           @input="grabFocus"
           @focusout="focusOut"
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
       </div>
     </label>
     <label v-if="dataType == 'number_object'" class="uk-form-label"
@@ -57,13 +72,18 @@
             v-model="internalValue[key]"
             class="uk-form-small numeric-setting-line-input"
             :class="{ edited: isEdited, flash: animateUpdate }"
+            :disabled="isDisabled"
             type="number"
             @input="grabFocus"
             @focusout="focusOut"
             @keydown="keyDown"
             @animationend="animationEnd"
           />
-          <sync-property-button @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
         </div>
       </div>
     </label>
@@ -74,12 +94,17 @@
           v-model="internalValue"
           class="uk-form-small numeric-setting-line-input"
           :class="{ edited: isEdited, flash: animateUpdate }"
+          :disabled="isDisabled"
           type="text"
           @focusout="focusOut"
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
       </div>
     </label>
     <label v-if="dataType == 'other'" class="uk-form-label"
@@ -165,6 +190,11 @@ export default {
       } else {
         return 1;
       }
+    },
+    isDisabled() {
+      return !this.dataSchema?.forms?.some(form =>
+        form.op?.includes('writeproperty')
+      );
     },
     dataType: function () {
       let prop = this.dataSchema;
@@ -333,5 +363,8 @@ export default {
   animation: green-flash 0.7s ease;
   /*Without this background-colour chrome will ignore the animation colour.*/
   background-color: white;
+}
+.invisible {
+  visibility: hidden;
 }
 </style>
