@@ -172,7 +172,9 @@ export default {
       }
     },
     isDisabled() {
-      return this.dataSchema?.readOnly === true;
+      return !this.dataSchema?.forms?.some(form =>
+        form.op?.includes('writeproperty')
+      );
     },
     dataType: function () {
       let prop = this.dataSchema;
