@@ -6,7 +6,7 @@ import os
 from typing_extensions import Literal
 
 import labthings_fastapi as lt
-from camera_stage_mapping import exceptions
+from camera_stage_mapping.exceptions import MappingError
 
 from .autofocus import AutofocusThing
 from .camera import BaseCamera
@@ -171,11 +171,11 @@ class CsmFlatThing(lt.Thing):
         self.logger.info("Measuring CSM in new position.")
         try:
             csm_data = self._csm.calibrate_xy()
-        except exceptions.MappingError:
+        except (MappingError, ValueError):
             self.logger.info("Calibration failed. Attempting CSM calibration again.")
             try:
                 csm_data = self._csm.calibrate_xy()
-            except exceptions.MappingError:
+            except (MappingError, ValueError):
                 self.logger.info(
                     "Calibration failed. Saving null results and moving on."
                 )
