@@ -15,7 +15,7 @@
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate"/>
+        <sync-property-button @click="requestUpdate" />
       </div>
     </label>
     <div v-if="dataType == 'boolean'" class="input-and-buttons-container">
@@ -30,7 +30,7 @@
         />
         {{ label }}
       </label>
-        <sync-property-button @click="requestUpdate"/>
+      <sync-property-button @click="requestUpdate" />
     </div>
     <label v-if="dataType == 'number_array'" class="uk-form-label"
       >{{ label }}
@@ -48,7 +48,7 @@
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate"/>
+        <sync-property-button @click="requestUpdate" />
       </div>
     </label>
     <label v-if="dataType == 'number_object'" class="uk-form-label"
@@ -67,7 +67,7 @@
             @keydown="keyDown"
             @animationend="animationEnd"
           />
-          <sync-property-button @click="requestUpdate"/>
+          <sync-property-button @click="requestUpdate" />
         </div>
       </div>
     </label>
@@ -84,7 +84,7 @@
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button @click="requestUpdate"/>
+        <sync-property-button @click="requestUpdate" />
       </div>
     </label>
     <label v-if="dataType == 'other'" class="uk-form-label"
