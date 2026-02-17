@@ -31,7 +31,9 @@ from openflexure_microscope_server.stitching import (
 from openflexure_microscope_server.things.autofocus import (
     MAX_TEST_IMAGE_COUNT,
     MIN_TEST_IMAGE_COUNT,
+    AutofocusParams,
     AutofocusThing,
+    CaptureParams,
     SmartStackParams,
     StackParams,
 )
@@ -102,7 +104,7 @@ class ScanWorkflow(Generic[SettingModelType], lt.Thing):
             is returned if it is not possible to stitch the scan.
         """
         raise NotImplementedError(
-            "Each specific ScanWorkflow must implement a `all_settings`. method."
+            "Each specific ScanWorkflow must implement a `all_settings` method."
         )
 
     def pre_scan_routine(self, settings: SettingModelType) -> None:
@@ -136,28 +138,23 @@ class ScanWorkflow(Generic[SettingModelType], lt.Thing):
     def _autofocus_and_capture(
         self,
         xyz_pos: tuple[int, int, int],
-        dz: int,
-        images_dir: str,
-        save_resolution: tuple[int, int],
+        capture_params: CaptureParams,
+        autofocus_params: AutofocusParams,
     ) -> tuple[bool, Optional[int]]:
-        """Autofocus and then capture, this can be used as an acquisition routine.
+        """Autofocus and capture an image using param objects.
 
-        :param dz: The dz for autofocus.
-        :param images_dir: The path to the directory for saving images..
-        :param save_resolution: The resolution to save images at.
-
+        :param capture_params: The Capture Parameters to get resolution and filepath
+        :param autofocus_params: The Autofocus Parameters to get the focus range
         :return: A tuple ready to pass out of acquisition routine. In this method,
             image is always taken, so first return is True.
-
         """
-        self._autofocus.fast_autofocus(dz=dz)
+        self._autofocus.fast_autofocus(dz=autofocus_params.dz)
         focus_height = self._stage.get_xyz_position()[2]
         filename = f"img_{xyz_pos[0]}_{xyz_pos[1]}_{focus_height}.jpeg"
         self._cam.capture_and_save(
-            jpeg_path=os.path.join(images_dir, filename),
-            save_resolution=save_resolution,
+            jpeg_path=os.path.join(capture_params.images_dir, filename),
+            save_resolution=capture_params.save_resolution,
         )
-
         return True, focus_height
 
     @lt.property
@@ -230,6 +227,40 @@ class RectGridWorkflow(ScanWorkflow[SettingModelType], Generic[SettingModelType]
         )
         return y_move_stage["x"], x_move_stage["y"]
 
+    def all_settings(
+        self, images_dir: str
+    ) -> tuple[SettingModelType, Optional[StitchingSettings]]:
+        """Return the scan settings and the stitching settings.
+
+        - `images_dir` is used to create the CaptureParams stored in the settings model.
+        - The returned SettingModelType now contains param objects:
+            * capture_params: CaptureParams
+            * autofocus_params: AutofocusParams
+            * stack_params: StackParams (if relevant)
+        """
+        stitching_settings = self._get_stitching_settings_model()
+        dx, dy = self._calc_displacement_from_overlap(self.overlap)
+
+        capture_params = CaptureParams(
+            images_dir=images_dir,
+            save_resolution=self.save_resolution
+        )
+
+        autofocus_params = AutofocusParams(
+            dz=self.autofocus_dz
+        )
+
+        scan_settings = self._settings_model(
+            overlap=self.overlap,
+            dx=dx,
+            dy=dy,
+            capture_params=capture_params,
+            autofocus_params=autofocus_params
+        )
+
+        return scan_settings, stitching_settings
+
+
     def _get_stitching_settings_model(self) -> StitchingSettings:
         """Return a stitching settings model based on current settings."""
         return StitchingSettings(
@@ -256,6 +287,8 @@ class HistoScanSettingsModel(BaseModel):
     max_dist: int
     skip_background: bool
     smart_stack_params: SmartStackParams
+    capture_params: CaptureParams
+    autofocus_params: AutofocusParams
 
 
 class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
@@ -359,20 +392,23 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
     def all_settings(
         self, images_dir: str
     ) -> tuple[HistoScanSettingsModel, StitchingSettings]:
-        """Return the workflow and stitching settings.
+        """Return the scan settings and the stitching settings.
 
-        :param images_dir: The directory that images are to be written to.
-        :return: A tuple containing the settings model for this workflow and the
-            settings model for stitching.
+        - `images_dir` is used to create the CaptureParams stored in the settings model.
+        - The returned SettingModelType contains param objects:
+            * capture_params: CaptureParams
+            * autofocus_params: AutofocusParams
+            * stack_params: SmartStackParams
         """
         stitching_settings = self._get_stitching_settings_model()
         dx, dy = self._calc_displacement_from_overlap(self.overlap)
 
-        smart_stack_params = self.create_smart_stack_params(
+        capture_params = CaptureParams(
             images_dir=images_dir,
-            autofocus_dz=self.autofocus_dz,
             save_resolution=self.save_resolution,
         )
+        autofocus_params = AutofocusParams(dz=self.autofocus_dz)
+        smart_stack_params = self.create_smart_stack_params()
 
         scan_settings = HistoScanSettingsModel(
             overlap=self.overlap,
@@ -380,6 +416,8 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
             dx=dx,
             dy=dy,
             skip_background=self.skip_background,
+            capture_params=capture_params,
+            autofocus_params=autofocus_params,
             smart_stack_params=smart_stack_params,
         )
 
@@ -387,9 +425,6 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
 
     def create_smart_stack_params(
         self,
-        images_dir: str,
-        autofocus_dz: int,
-        save_resolution: tuple[int, int],
     ) -> SmartStackParams:
         """Set up the parameters used for all stacks in a scan.
 
@@ -450,9 +485,6 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
             stack_dz=self.stack_dz,
             images_to_save=self.stack_images_to_save,
             min_images_to_test=self.stack_min_images_to_test,
-            autofocus_dz=autofocus_dz,
-            images_dir=images_dir,
-            save_resolution=save_resolution,
         )
 
     def pre_scan_routine(self, settings: HistoScanSettingsModel) -> None:
@@ -461,7 +493,7 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
         :param settings: The settings for this scan as a HistoScanSettingsModel
         """
         self._autofocus.looping_autofocus(
-            dz=settings.smart_stack_params.autofocus_dz, start="centre"
+            dz=settings.autofocus_params.dz, start="centre"
         )
 
     def new_scan_planner(
@@ -516,6 +548,8 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
         focus_height: Optional[int]
         focused, focus_height = self._autofocus.run_smart_stack(
             stack_parameters=settings.smart_stack_params,
+            capture_parameters=settings.capture_params,
+            autofocus_parameters=settings.autofocus_params,
             save_on_failure=save_on_failure,
         )
         # An image was captured if we are focussed or we are not skipping background.
@@ -567,9 +601,8 @@ class RegularGridSettingsModel(BaseModel):
     x_count: int
     y_count: int
     style: Literal["snake", "raster"]
-    images_dir: str
-    autofocus_dz: int
-    save_resolution: tuple[int, int]
+    capture_params: CaptureParams
+    autofocus_params: AutofocusParams
 
 
 RegGridSettingModelType = TypeVar(
@@ -603,6 +636,15 @@ class RegularGridWorkflow(
         stitching_settings = self._get_stitching_settings_model()
         dx, dy = self._calc_displacement_from_overlap(self.overlap)
 
+        capture_params = CaptureParams(
+            images_dir=images_dir,
+            save_resolution=self.save_resolution,
+        )
+
+        autofocus_params = AutofocusParams(
+            dz=self.autofocus_dz
+        )
+
         scan_settings = self._settings_model(
             overlap=self.overlap,
             dx=dx,
@@ -610,9 +652,8 @@ class RegularGridWorkflow(
             x_count=self.x_count,
             y_count=self.y_count,
             style=self._grid_style,
-            images_dir=images_dir,
-            autofocus_dz=self.autofocus_dz,
-            save_resolution=self.save_resolution,
+            capture_params=capture_params,
+            autofocus_params=autofocus_params,
         )
 
         return scan_settings, stitching_settings
@@ -624,7 +665,7 @@ class RegularGridWorkflow(
 
         :param settings: The settings for this scan as as the relevant SettingsModel type.
         """
-        self._autofocus.looping_autofocus(dz=settings.autofocus_dz, start="centre")
+        self._autofocus.looping_autofocus(dz=settings.autofocus_params.dz, start="centre")
 
     def new_scan_planner(
         self, settings: RegGridSettingModelType, position: Mapping[str, int]
@@ -658,9 +699,8 @@ class RegularGridWorkflow(
         """
         return self._autofocus_and_capture(
             xyz_pos=xyz_pos,
-            dz=settings.autofocus_dz,
-            images_dir=settings.images_dir,
-            save_resolution=settings.save_resolution,
+            autofocus_params=settings.autofocus_params,
+            capture_params=settings.capture_params
         )
 
     @lt.property
@@ -764,8 +804,6 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
 
     def create_stack_params(
         self,
-        images_dir: str,
-        save_resolution: tuple[int, int],
     ) -> StackParams:
         """Set up the parameters used for all stacks in a scan.
 
@@ -777,8 +815,6 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
         return StackParams(
             stack_dz=self.stack_dz,
             images_to_save=self.stack_images_to_save,
-            images_dir=images_dir,
-            save_resolution=save_resolution,
         )
 
     def all_settings(
@@ -793,9 +829,15 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
         stitching_settings = self._get_stitching_settings_model()
         dx, dy = self._calc_displacement_from_overlap(self.overlap)
 
-        self.stack_params = self.create_stack_params(
+        capture_params = CaptureParams(
             images_dir=images_dir,
             save_resolution=self.save_resolution,
+        )
+
+        stack_params = self.create_stack_params()
+
+        autofocus_params = AutofocusParams(
+            dz=self.autofocus_dz
         )
 
         scan_settings = self._settings_model(
@@ -805,10 +847,9 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
             x_count=self.x_count,
             y_count=self.y_count,
             style=self._grid_style,
-            images_dir=images_dir,
-            autofocus_dz=self.autofocus_dz,
-            save_resolution=self.save_resolution,
-            stack_params=self.stack_params,
+            stack_params=stack_params,
+            capture_params=capture_params,
+            autofocus_params=autofocus_params,
         )
 
         return scan_settings, stitching_settings
@@ -839,10 +880,10 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
             z-position and the height of the first image in the stack.
         """
         # Perform autofocus
-        self._autofocus.fast_autofocus(dz=settings.autofocus_dz)
+        self._autofocus.fast_autofocus(dz=settings.autofocus_params.dz)
         focus_height = self._stage.get_xyz_position()[2]
 
-        self._autofocus.run_basic_stack(settings.stack_params)
+        self._autofocus.run_basic_stack(settings.stack_params, settings.capture_params)
         return True, focus_height
 
     @lt.property
