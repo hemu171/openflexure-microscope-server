@@ -15,7 +15,11 @@
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button v-if="!isDisabled" @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
       </div>
     </label>
     <div v-if="dataType == 'boolean'" class="input-and-buttons-container">
@@ -30,7 +34,11 @@
         />
         {{ label }}
       </label>
-      <sync-property-button v-if="!isDisabled" @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
     </div>
     <label v-if="dataType == 'number_array'" class="uk-form-label"
       >{{ label }}
@@ -48,7 +56,11 @@
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button v-if="!isDisabled" @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
       </div>
     </label>
     <label v-if="dataType == 'number_object'" class="uk-form-label"
@@ -67,7 +79,11 @@
             @keydown="keyDown"
             @animationend="animationEnd"
           />
-          <sync-property-button v-if="!isDisabled" @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
         </div>
       </div>
     </label>
@@ -84,7 +100,11 @@
           @keydown="keyDown"
           @animationend="animationEnd"
         />
-        <sync-property-button v-if="!isDisabled" @click="requestUpdate" />
+        <sync-property-button
+          :class="{ invisible: isDisabled }"
+          :disabled="isDisabled"
+          @click="requestUpdate"
+        />
       </div>
     </label>
     <label v-if="dataType == 'other'" class="uk-form-label"
@@ -343,5 +363,8 @@ export default {
   animation: green-flash 0.7s ease;
   /*Without this background-colour chrome will ignore the animation colour.*/
   background-color: white;
+}
+.invisible {
+  visibility: hidden;
 }
 </style>
