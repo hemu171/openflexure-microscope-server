@@ -67,6 +67,12 @@ class StackParams(BaseModel):
     settling_time: float = Field(default=0.3, ge=0)
     """Time (in seconds) between moving and capturing an image"""
 
+
+class SmartStackParams(StackParams):
+    """A class for holding smart stack parameters, and returning computed ones."""
+
+    min_images_to_test: int
+
     backlash_correction: int = 250
     """
     Distance (in steps) to overshoot a move and then undo, to account for backlash
