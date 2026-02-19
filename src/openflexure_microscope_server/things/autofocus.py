@@ -12,6 +12,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass
+from enum import Enum
 from types import TracebackType
 from typing import Literal, Mapping, Optional, Self, Sequence
 
@@ -67,15 +68,28 @@ class StackParams(BaseModel):
     settling_time: float = Field(default=0.3, ge=0)
     """Time (in seconds) between moving and capturing an image"""
 
+    backlash_correction: int = 250
+    """
+    Distance (in steps) to overshoot a move and then undo, to account for backlash
+    """
+
+    origin: StackOrigin = StackOrigin.START
+    """Where the stack is positioned relative to the current z position."""
+
 
 class SmartStackParams(StackParams):
     """A class for holding smart stack parameters, and returning computed ones."""
 
     min_images_to_test: int
 
-    backlash_correction: int = 250
+    save_on_failure: bool = False
+    """Whether to save an image even if no focus was found."""
+
+    check_turning_points: bool = True
     """
-    Distance (in steps) to overshoot a move and then undo, to account for backlash
+    Whether to check the number of turning points in
+    the sharpnesses of the images in the stack is exactly 1.
+    (May fail with thick samples)
     """
 
     origin: StackOrigin = StackOrigin.START
