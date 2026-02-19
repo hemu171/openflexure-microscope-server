@@ -17,6 +17,7 @@ import cameraMainCalibrationStep from "./cameraCalibrationSteps/cameraMainCalibr
 import camFirstCalibrationExplanation from "./cameraCalibrationSteps/camFirstCalibrationExplanation.vue";
 import cameraCoarseCalibrationStep from "./cameraCalibrationSteps/cameraCoarseCalibrationStep.vue";
 import camIlluminationCalibrationExplanation from "./cameraCalibrationSteps/camIlluminationCalibrationExplanation.vue";
+import camFocusStep from "./cameraCalibrationSteps/camFocusStep.vue";
 import { markRaw } from "vue";
 
 export default {
@@ -43,6 +44,7 @@ export default {
         { component: markRaw(camFirstCalibrationExplanation) },
         { component: markRaw(cameraCoarseCalibrationStep) },
         { component: markRaw(camIlluminationCalibrationExplanation) },
+        { component: markRaw(camFocusStep )},
         { component: markRaw(camCalibrationExplanation) },
         { component: markRaw(cameraMainCalibrationStep) },
       ],
