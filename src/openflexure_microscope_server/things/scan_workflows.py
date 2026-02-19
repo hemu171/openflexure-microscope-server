@@ -33,7 +33,6 @@ from openflexure_microscope_server.things.autofocus import (
     MIN_TEST_IMAGE_COUNT,
     AutofocusParams,
     AutofocusThing,
-    CaptureParams,
     SmartStackParams,
 )
 from openflexure_microscope_server.things.background_detect import (
