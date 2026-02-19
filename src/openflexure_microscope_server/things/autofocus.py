@@ -12,7 +12,6 @@ import logging
 import os
 import time
 from dataclasses import dataclass
-from enum import Enum
 from types import TracebackType
 from typing import Literal, Mapping, Optional, Self, Sequence
 
