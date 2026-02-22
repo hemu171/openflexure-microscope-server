@@ -53,7 +53,11 @@ def _clear_scan_dir() -> None:
 @pytest.fixture
 def smart_scan_thing(mocker):
     """Return a smart scan thing as a fixture."""
-    thing = create_thing_without_server(
+    mocker.patch(
+        "openflexure_microscope_server.things.get_data_directory_from_server",
+        return_value=SCAN_DIR,
+    )
+    return create_thing_without_server(
         SmartScanThing,
         default_workflow="mock-_all_workflows",
         mock_all_slots=True,
@@ -81,6 +85,10 @@ def custom_smart_scan_thing(default_workflow, all_workflows, mocker):
     This allows setting a default workflow and to adjust all workflows from simple
     single item mock from `mock_all_slots`.
     """
+    mocker.patch(
+        "openflexure_microscope_server.things.get_data_directory_from_server",
+        return_value=SCAN_DIR,
+    )
     smart_scan_thing = create_thing_without_server(
         SmartScanThing,
         default_workflow=default_workflow,
