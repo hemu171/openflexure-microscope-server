@@ -671,7 +671,6 @@ def fake_capture(autofocus_thing):
             position={"x": 0, "y": 0, "z": z},
             sharpness=1,
         )
-
     return _fake_capture
 
 
@@ -815,7 +814,6 @@ def test_run_basic_stack_backlash_applied(
         backlash_correction=50,
         origin=StackOrigin.START,
     )
-
     capture_params = mocker.Mock()
     capture_params.images_dir = "dummy"
     capture_params.save_resolution = (100, 100)
@@ -906,7 +904,6 @@ def test_run_basic_stack_end_origin(
         backlash_correction=0,
         origin=StackOrigin.END,
     )
-
     capture_params = mocker.Mock()
     capture_params.images_dir = "dummy"
     capture_params.save_resolution = (100, 100)
