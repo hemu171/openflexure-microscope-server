@@ -8,6 +8,9 @@
       <li>Move your slide to view an empty area, ideally looking through the coverslip.</li>
       <li>If your slide has no empty areas, remove it and instead calibrate on no sample.</li>
     </ul>
+    <p>
+      <b> Once your stream shows an empty area, click Full Auto-Calibrate</b>
+    </p>
     <template #below-stream>
       <div class="action-button-container">
         <cameraCalibrationSettings
