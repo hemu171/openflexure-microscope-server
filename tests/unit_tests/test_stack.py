@@ -671,6 +671,7 @@ def fake_capture(autofocus_thing):
             position={"x": 0, "y": 0, "z": z},
             sharpness=1,
         )
+
     return _fake_capture
 
 
