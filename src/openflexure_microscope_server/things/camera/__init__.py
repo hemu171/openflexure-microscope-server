@@ -20,6 +20,7 @@ from typing import Any, Literal, Mapping, Optional, Self, Tuple
 import numpy as np
 import piexif
 from PIL import Image
+from pydantic import BaseModel
 
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
@@ -45,6 +46,44 @@ class PNGBlob(lt.blob.Blob):
 
 class CaptureError(RuntimeError):
     """An error trying to capture from a CameraThing."""
+
+
+class CaptureParams(BaseModel):
+    """A class for capturing at least a single image."""
+
+    images_dir: str
+    save_resolution: tuple[int, int]
+
+
+def validate_capture_params(capture_parameters: CaptureParams) -> None:
+    """Validate capture parameters for a capture.
+
+    Ensures that the save resolution is a tuple of two positive integers
+    and that the images directory is a non-empty string.
+
+    :param capture_parameters: CaptureParams object containing acquisition settings.
+
+    :raises ValueError: If `save_resolution` is not a tuple of two positive integers,
+        or if `images_dir` is not a non-empty string.
+    """
+    if (
+        not isinstance(capture_parameters.save_resolution, tuple)
+        or len(capture_parameters.save_resolution) != 2
+        or not all(
+            isinstance(x, int) and x > 0 for x in capture_parameters.save_resolution
+        )
+    ):
+        raise ValueError(
+            f"Invalid save_resolution: {capture_parameters.save_resolution}. Must be a tuple of two positive integers."
+        )
+
+    if (
+        not isinstance(capture_parameters.images_dir, str)
+        or not capture_parameters.images_dir
+    ):
+        raise ValueError(
+            f"Invalid images_dir: {capture_parameters.images_dir}. Must be a non-empty string."
+        )
 
 
 class NoImageInMemoryError(RuntimeError):
