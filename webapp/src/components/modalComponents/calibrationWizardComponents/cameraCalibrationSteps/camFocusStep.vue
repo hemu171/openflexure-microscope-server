@@ -1,8 +1,14 @@
 <template>
   <stepTemplateWithStream>
-    <p>Put a slide on your stage, sample facing downwards.</p>
-    <p>Use the buttons below to bring the sample roughly into focus.</p>
-    <p>You may also adjust the z position with <b>page up</b> and <b>page down</b>.</p>
+    <p>
+      <b> To align your illumination: </b>
+    </p>
+    <ul class="uk-list uk-list-bullet">
+      <li>Put a slide on your stage, sample facing downwards.</li>
+      <li>Use the buttons below to bring the sample roughly into focus.</li>
+      <li>You may also adjust the z position with <b>page up</b> and <b>page down</b>.</li>
+    </ul>
+    <p>Once your sample is roughly focused, click <b>Next</b></p>
     <template #below-stream>
       <div class="action-button-container">
         <action-button

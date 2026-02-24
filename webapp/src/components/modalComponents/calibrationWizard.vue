@@ -1,13 +1,7 @@
 <template>
   <div id="modal-example" ref="calibrationModalEl" uk-modal="bg-close: false;">
     <div class="uk-modal-dialog uk-modal-body">
-      
-      <button
-        class="uk-modal-close-default"
-        type="button"
-        uk-close
-        @click="hide"
-      ></button>
+      <button class="uk-modal-close-default" type="button" uk-close @click="hide"></button>
 
       <h2 class="uk-modal-title">Microscope Calibration</h2>
 

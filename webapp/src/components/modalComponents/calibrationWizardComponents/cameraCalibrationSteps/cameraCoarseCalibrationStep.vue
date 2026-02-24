@@ -1,19 +1,24 @@
 <template>
   <stepTemplateWithStream>
     <p>
-      <b>Once your field of view appears empty and well illuminated, click Full Auto-Calibrate.</b>
+      <b> To perform coarse camera calibration: </b>
     </p>
+    <ul class="uk-list uk-list-bullet">
+      <li>Ensure there's no sample under the microscope.</li>
+      <li>Ensure your illumination is on, well focused, and centred.</li>
+      <li>Click Reset Brightness.</li>
+    </ul>
 
     <template #below-stream>
       <div class="action-button-container">
         <action-button
-            class="uk-width-1-1"
-            thing="camera"
-            action="auto_expose_from_minimum",
-            can_terminate=False,
-            button_primary=False,
-            submit-label="Reset Brightness"
-          />
+          class="uk-width-1-1"
+          thing="camera"
+          action="auto_expose_from_minimum"
+          :can_terminate="false"
+          :button_primary="false"
+          submit-label="Reset Brightness"
+        />
       </div>
     </template>
   </stepTemplateWithStream>
@@ -21,34 +26,17 @@
 
 <script>
 import stepTemplateWithStream from "../stepTemplateWithStream.vue";
-import ServerSpecifiedActionButton from "../../../labThingsComponents/serverSpecifiedActionButton.vue";
+import ActionButton from "../../../labThingsComponents/actionButton.vue";
 
 export default {
-  name: "CameraMainCalibrationStep",
+  name: "CameraCoarseCalibrationStep",
 
   components: {
     stepTemplateWithStream,
-    ServerSpecifiedActionButton,
+    ActionButton,
   },
 
   emits: ["awaiting-user"],
-
-  computed: {
-    cameraUri: function () {
-      return `${this.$store.getters.baseUri}/camera/`;
-    },
-  },
-
-  mounted() {
-    this.checkCalibrationState();
-  },
-
-  methods: {
-    async checkCalibrationState() {
-      const needsCal = await this.readThingProperty("camera", "calibration_required");
-      this.$emit("awaiting-user", needsCal);
-    },
-  },
 };
 </script>
 

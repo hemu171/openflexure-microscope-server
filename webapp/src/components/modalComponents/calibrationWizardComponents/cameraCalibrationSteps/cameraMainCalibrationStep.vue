@@ -1,9 +1,13 @@
 <template>
   <stepTemplateWithStream>
     <p>
-      <b>Once your field of view appears empty and well illuminated, click Full Auto-Calibrate.</b>
+      <b> To complete camera calibration: </b>
     </p>
-
+    <ul class="uk-list uk-list-bullet">
+      <li>Insert a slide.</li>
+      <li>Move your slide to view an empty area, ideally looking through the coverslip.</li>
+      <li>If your slide has no empty areas, remove it and instead calibrate on no sample.</li>
+    </ul>
     <template #below-stream>
       <div class="action-button-container">
         <cameraCalibrationSettings

@@ -46,6 +46,6 @@ export default {
 .action-button-container {
   padding: 4px;
   display: flex;
-  justify-content: center;  
+  justify-content: center;
 }
 </style>
