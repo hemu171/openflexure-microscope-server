@@ -75,22 +75,6 @@ class StackParams(BaseModel):
     origin: StackOrigin = StackOrigin.START
     """Where the stack is positioned relative to the current z position."""
 
-    @field_validator("images_to_save")
-    @classmethod
-    def validate_images_to_save(cls, value: int) -> int:
-        """Validate that the number of images to save is greater than zero."""
-        if value <= 0:
-            raise ValueError(f"Invalid number of images to save: {value}. Must be > 0.")
-        return value
-
-    @field_validator("settling_time")
-    @classmethod
-    def validate_settling_time(cls, value: float) -> float:
-        """Validate that settling time is zero or positive."""
-        if value < 0:
-            raise ValueError(f"Invalid settling time: {value}. Must be positive or 0.")
-        return value
-
 
 class SmartStackParams(StackParams):
     """A class for holding smart stack parameters, and returning computed ones."""

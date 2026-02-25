@@ -58,29 +58,6 @@ class CaptureParams(BaseModel):
     images_dir: NonEmptyString
     save_resolution: tuple[PositiveInt, PositiveInt]
 
-    @field_validator("save_resolution")
-    @classmethod
-    def validate_save_resolution(cls, value: Tuple[int, int]) -> Tuple[int, int]:
-        """Validate that save_resolution is a tuple with exactly two positive integers."""
-        if not isinstance(value, tuple):
-            raise TypeError("Save resolution should be a tuple")
-        if len(value) != 2 or any(not isinstance(x, int) or x <= 0 for x in value):
-            raise ValueError(
-                f"Invalid save_resolution: {value}. "
-                "Must be a tuple of two positive integers."
-            )
-        return value
-
-    @field_validator("images_dir")
-    @classmethod
-    def validate_images_dir(cls, value: str) -> str:
-        """Validate that images_dir is a non-empty string."""
-        if not isinstance(value, str) or not value:
-            raise ValueError(
-                f"Invalid images_dir: {value}. Must be a non-empty string."
-            )
-        return value
-
 
 class NoImageInMemoryError(RuntimeError):
     """An error called if no image is in memory when accessed."""
