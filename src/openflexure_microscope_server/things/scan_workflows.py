@@ -306,8 +306,6 @@ class HistoScanSettingsModel(RectGridSettingsModel):
 
     max_dist: int
     skip_background: bool
-    capture_params: CaptureParams
-    autofocus_params: AutofocusParams
     smart_stack_params: SmartStackParams
 
 
