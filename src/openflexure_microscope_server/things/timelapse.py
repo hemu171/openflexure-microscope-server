@@ -6,23 +6,34 @@ at fixed time intervals for a specified total duration.
 
 from __future__ import annotations
 
+import os
 import threading
 import time
-from typing import List
-
-from pydantic import BaseModel
+from datetime import datetime
+from typing import List, Optional
 
 import labthings_fastapi as lt
 
-from openflexure_microscope_server import scan_directories
 from openflexure_microscope_server.things import OFMThing
 from openflexure_microscope_server.things.autofocus import AutofocusThing
 from openflexure_microscope_server.things.camera import BaseCamera
 from openflexure_microscope_server.things.stage import BaseStage
 from openflexure_microscope_server.ui import PropertyControl, property_control_for
 
+from ..data_handling import (
+    AcquisitionDirectory,
+    AcquisitionDirectoryManager,
+    BaseAcquisitionData,
+)
 
-class TimeLapseSettingsModel(BaseModel):
+
+class ZipBlob(lt.blob.Blob):
+    """A class representing a Zip file as a LabThings FastAPI Blob."""
+
+    media_type: str = "application/zip"
+
+
+class TimeLapseSettingsModel(BaseAcquisitionData):
     """Settings used for a single time-lapse acquisition.
 
     These settings are serialisable and stored alongside captured images.
@@ -49,17 +60,15 @@ class TimeLapseThing(OFMThing):
         """
         super().__init__(thing_server_interface)
         self._run_lock = threading.Lock()
-        self.ongoing_timelapse: scan_directories.ScanDirectory | None = None
+        self.ongoing_timelapse: AcquisitionDirectory | None = None
 
     def __enter__(self) -> TimeLapseThing:
         """Set up the TimeLapseThing when entering a context manager.
 
-        Creates a ScanDirectoryManager in the same style as SmartScan.
-
         :returns: Self reference for the context manager.
         """
         super().__enter__()
-        self._dir_manager = scan_directories.ScanDirectoryManager(self.data_dir)
+        self._dir_manager = AcquisitionDirectoryManager(self.data_dir)
         return self
 
     # Properties
@@ -87,7 +96,7 @@ class TimeLapseThing(OFMThing):
     total_duration: float = lt.setting(default=600.0, ge=1.0)
     """Total duration of the time-lapse in seconds."""
 
-    autofocus_dz: int = lt.setting(default=1000, le=3000)
+    autofocus_dz: int = lt.setting(default=1000, ge=0, le=3000)
     """Z range in steps over which autofocus is performed."""
 
     save_resolution: tuple[int, int] = lt.setting(default=(1640, 1232))
@@ -101,51 +110,65 @@ class TimeLapseThing(OFMThing):
         """
         return self._cam is not None and self._autofocus is not None
 
-    def build_settings(self, images_dir: str) -> TimeLapseSettingsModel:
+    def build_settings(
+        self, images_dir: str, timelapse_dir: AcquisitionDirectory
+    ) -> TimeLapseSettingsModel:
         """Build a serialisable settings object for this run.
 
         :param images_dir: Path to the directory where images will be saved.
         :returns: Model containing all current run parameters.
         """
+        if self.autofocus_dz < 400:
+            self.logger.warning(
+                "Autofocus range below 400 will disable autofocus; consider increasing it for reliable focus."
+            )
+            self.autofocus_dz = 0
         return TimeLapseSettingsModel(
             dt=self.dt,
             total_duration=self.total_duration,
             autofocus_dz=self.autofocus_dz,
             save_resolution=self.save_resolution,
             images_dir=images_dir,
+            name=timelapse_dir.name,
+            start_time=datetime.now(),
         )
 
     @lt.action
     def run_timelapse(self, experiment_name: str) -> None:
         """Start a time-lapse acquisition.
 
-        Acquires a run lock, creates a scan directory, stores it in
+        Acquires a run lock, creates a timelapse directory, stores it in
         `self.ongoing_timelapse`, executes the acquisition loop, handles
         cancellations, and ensures cleanup.
 
-        :param experiment_name: Name of the experiment (used for scan directory).
+        :param experiment_name: Name of the experiment (used for data directory).
         :raises lt.exceptions.InvocationCancelledError: If the run is cancelled by the user.
         """
         with self._run_lock:
-            timelapse_dir = self._dir_manager.new_scan_dir(experiment_name)
+            timelapse_dir = self._dir_manager.new_acquisition_dir(experiment_name)
             self.ongoing_timelapse = timelapse_dir
             self.logger.info("Timelapse started")
 
             try:
+                self._latest_name = self.ongoing_timelapse.name
                 self._execute_timelapse(timelapse_dir)
             except lt.exceptions.InvocationCancelledError:
                 self.logger.info("Stopping timelapse because it was cancelled.")
             finally:
                 self.ongoing_timelapse = None
 
-    def _execute_timelapse(self, timelapse_dir: scan_directories.ScanDirectory) -> None:
+    def _execute_timelapse(self, timelapse_dir: AcquisitionDirectory) -> None:
         """Run the internal loop for capturing images.
 
-        :param timelapse_dir: ScanDirectory object where images and settings are stored.
+        :param timelapse_dir: AcquisitionDirectory object where images and settings are stored.
         """
-        images_dir = timelapse_dir.images_dir
-        settings = self.build_settings(images_dir)
-        timelapse_dir.save_scan_data(settings)
+        # Make sure the subdirectory exists
+        images_dir = os.path.join(timelapse_dir.dir_path, "images")
+        os.makedirs(images_dir, exist_ok=True)
+
+        # Save the settings using the metadata file
+        settings = self.build_settings(images_dir, timelapse_dir)
+        timelapse_dir.save_metadata(settings)
 
         start_time = time.time()
         end_time = start_time + self.total_duration
@@ -154,7 +177,7 @@ class TimeLapseThing(OFMThing):
 
         while time.time() < end_time:
             # Perform autofocus if requested
-            if self.autofocus_dz > 200:
+            if self.autofocus_dz > 400:
                 self._autofocus.fast_autofocus(dz=self.autofocus_dz, start="centre")
 
             # Capture image
@@ -171,12 +194,32 @@ class TimeLapseThing(OFMThing):
             next_capture += self.dt
             sleep_time = next_capture - time.time()
             if sleep_time > 0:
-                time.sleep(sleep_time)
+                lt.cancellable_sleep(sleep_time)
             else:
                 self.logger.warning(
                     "Insufficient time between images to autofocus and capture. "
                     "Consider disabling autofocus or increasing delay between images"
                 )
+        timelapse_dir.save_log(self)
+
+    _latest_name: Optional[str] = None
+
+    @lt.action
+    def download_zip(
+        self,
+        timelapse_name: str,
+    ) -> ZipBlob:
+        """Return zip after including any files left until the end.
+
+        The zipfile is returned as a Blob.
+        """
+        zip_fname = self._dir_manager.zip_files(timelapse_name, final_version=True)
+        return ZipBlob.from_file(zip_fname)
+
+    @lt.property
+    def latest_name(self) -> Optional[str]:
+        """The name of the last timelapse to be started."""
+        return self._latest_name
 
     @lt.property
     def settings_ui(self) -> List[PropertyControl]:
