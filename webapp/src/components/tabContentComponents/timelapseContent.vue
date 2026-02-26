@@ -59,18 +59,31 @@
         >
           Cancel
         </button>
-
+        <div v-if="!cancellable" class="uk-margin uk-grid-small uk-child-width-expand" uk-grid>
         <button
-          v-else
-          type="button"
-          class="uk-button uk-width-1-1"
-          @click="running = false"
-        >
-          Close
-        </button>
+            type="button"
+            class="uk-button"
+            @click="
+              running = false;
+              lasttimelapseName = null;
+            "
+          >
+            Close
+          </button>
+        <action-button
+            thing="timelapse"
+            action="download_zip"
+            submit-label="Download ZIP"
+            :can-terminate="false"
+            :submit-data="{ timelapse_name: lasttimelapseName }"
+            :button-primary="true"
+            @response="downloadZipFile"
+            @error="modalError"
+          />
+          </div>
       </div>
 
-      <h3 v-if="running">Experiment ID: {{ experimentName }}</h3>
+      <h3 v-if="running">Experiment ID: {{ lasttimelapseName }}</h3>
     </div>
 
     <!-- RIGHT SIDE LIVE VIEW -->
@@ -101,6 +114,7 @@ export default {
 
   data() {
     return {
+      lasttimelapseName: null,
       running: false,
       taskStatus: "pending",
       progress: null,
@@ -152,6 +166,23 @@ export default {
 
     startRunning() {
       this.running = true;
+      setTimeout(this.polltimelapse, 1000);
+    },
+    async polltimelapse() {
+      if (this.cancellable) {
+        this.lasttimelapseName = await this.readThingProperty("timelapse", "latest_name", true);
+        setTimeout(this.polltimelapse, 1000); // keep rescheduling until it's stopped
+      }
+    },
+    async downloadZipFile(response) {
+      const timelapse_name = response.input.timelapse_name;
+      const filename = `${timelapse_name}_images.zip`;
+      const url = response.output.href;
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", filename);
+      document.body.appendChild(link);
+      link.click();
     },
   },
 };
