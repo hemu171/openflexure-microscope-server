@@ -21,9 +21,10 @@ from openflexure_microscope_server.things.stage import BaseStage
 from openflexure_microscope_server.ui import PropertyControl, property_control_for
 
 from ..data_handling import (
-    AcquisitionDirectory,
-    AcquisitionDirectoryManager,
+    TimelapseDirectory,
+    TimelapseDirectoryManager,
     BaseAcquisitionData,
+    TimelapseInfo,
 )
 
 
@@ -60,7 +61,7 @@ class TimeLapseThing(OFMThing):
         """
         super().__init__(thing_server_interface)
         self._run_lock = threading.Lock()
-        self.ongoing_timelapse: AcquisitionDirectory | None = None
+        self.ongoing_timelapse: TimelapseDirectory | None = None
 
     def __enter__(self) -> TimeLapseThing:
         """Set up the TimeLapseThing when entering a context manager.
@@ -68,7 +69,7 @@ class TimeLapseThing(OFMThing):
         :returns: Self reference for the context manager.
         """
         super().__enter__()
-        self._dir_manager = AcquisitionDirectoryManager(self.data_dir)
+        self._dir_manager = TimelapseDirectoryManager(self.data_dir)
         return self
 
     # Properties
@@ -93,14 +94,24 @@ class TimeLapseThing(OFMThing):
     dt: float = lt.setting(default=10.0, ge=0.1)
     """Time interval between captures in seconds."""
 
-    total_duration: float = lt.setting(default=600.0, ge=1.0)
-    """Total duration of the time-lapse in seconds."""
+    @property
+    def total_duration(self) -> float:
+        """Duration of the timelapse in seconds."""
+        return (
+            self.duration_hours * 3600
+            + self.duration_minutes * 60
+            + self.duration_seconds
+        )
 
     autofocus_dz: int = lt.setting(default=1000, ge=0, le=3000)
     """Z range in steps over which autofocus is performed."""
 
     save_resolution: tuple[int, int] = lt.setting(default=(1640, 1232))
     """Image resolution for saved captures (width, height)."""
+
+    duration_hours: int = lt.setting(default=0, ge=0)
+    duration_minutes: int = lt.setting(default=0, ge=0, le=59)
+    duration_seconds: int = lt.setting(default=10, ge=0, le=59)
 
     @lt.property
     def ready(self) -> bool:
@@ -111,18 +122,26 @@ class TimeLapseThing(OFMThing):
         return self._cam is not None and self._autofocus is not None
 
     def build_settings(
-        self, images_dir: str, timelapse_dir: AcquisitionDirectory
+        self, images_dir: str, timelapse_dir: TimelapseDirectory
     ) -> TimeLapseSettingsModel:
         """Build a serialisable settings object for this run.
 
         :param images_dir: Path to the directory where images will be saved.
         :returns: Model containing all current run parameters.
         """
+        if self.total_duration <= 0:
+            raise ValueError("Total duration must be greater than 0 seconds.")
         if self.autofocus_dz < 400:
             self.logger.warning(
                 "Autofocus range below 400 will disable autofocus; consider increasing it for reliable focus."
             )
             self.autofocus_dz = 0
+        autofocus_max_duration = self.autofocus_dz * 4 / 1000
+        if autofocus_max_duration >= self.dt:
+            self.logger.warning(
+                f"Autofocusing over {self.autofocus_dz} may take longer than {self.dt} seconds. "
+                f"Timelapse will run, but some delays may exceed {self.dt} seconds."
+            )
         return TimeLapseSettingsModel(
             dt=self.dt,
             total_duration=self.total_duration,
@@ -133,8 +152,13 @@ class TimeLapseThing(OFMThing):
             start_time=datetime.now(),
         )
 
+    @lt.property
+    def timelapses(self) -> list[TimelapseInfo]:
+        """Return a list of all timelapses on the microscope."""
+        return self._dir_manager.all_acquisitions_info()
+
     @lt.action
-    def run_timelapse(self, experiment_name: str) -> None:
+    def run_timelapse(self, experiment_name: Optional[str]) -> None:
         """Start a time-lapse acquisition.
 
         Acquires a run lock, creates a timelapse directory, stores it in
@@ -157,10 +181,10 @@ class TimeLapseThing(OFMThing):
             finally:
                 self.ongoing_timelapse = None
 
-    def _execute_timelapse(self, timelapse_dir: AcquisitionDirectory) -> None:
+    def _execute_timelapse(self, timelapse_dir: TimelapseDirectory) -> None:
         """Run the internal loop for capturing images.
 
-        :param timelapse_dir: AcquisitionDirectory object where images and settings are stored.
+        :param timelapse_dir: TimelapseDirectory object where images and settings are stored.
         """
         # Make sure the subdirectory exists
         images_dir = os.path.join(timelapse_dir.dir_path, "images")
@@ -228,9 +252,15 @@ class TimeLapseThing(OFMThing):
         :returns: Controls for dt, total_duration, and autofocus_dz.
         """
         return [
-            property_control_for(self, "dt", label="Time Between Captures (seconds)"),
             property_control_for(
-                self, "total_duration", label="Total Duration (seconds)"
+                self, "duration_hours", label="Timelapse Duration (hours)"
             ),
+            property_control_for(
+                self, "duration_minutes", label="Timelapse Duration (minutes)"
+            ),
+            property_control_for(
+                self, "duration_seconds", label="Timelapse Duration (seconds)"
+            ),
+            property_control_for(self, "dt", label="Time Between Captures (seconds)"),
             property_control_for(self, "autofocus_dz", label="Autofocus Range (steps)"),
         ]

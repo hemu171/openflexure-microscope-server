@@ -2,6 +2,19 @@
   <div ref="galleryDisplay" class="galleryDisplay uk-padding uk-padding-remove-top">
     <!-- Gallery nav bar -->
     <nav class="gallery-navbar uk-navbar-container uk-navbar-transparent" uk-navbar="mode: click">
+      <div class="uk-navbar-left">
+      <!-- Gallery Filter Dropdown -->
+        <div>
+          <select
+            class="uk-select uk-width-1-1 scan-list-button"
+            v-model="galleryMode"
+          >
+            <option value="all">All</option>
+            <option value="scans">Scans</option>
+            <option value="timelapses">Timelapses</option>
+          </select>
+        </div>
+      </div>
       <!-- Right side buttons -->
       <div class="uk-navbar-right">
         <div class="uk-grid">
@@ -32,15 +45,16 @@
             <button
               class="uk-button uk-button-default uk-width-1-1 scan-list-button"
               type="button"
-              @click="updateScans()"
+              @click="updateGallery"
             >
-              Refresh Scans
+              Refresh
             </button>
           </div>
         </div>
       </div>
     </nav>
 
+    <!-- Viewer Modal -->
     <ScanViewerModal
       ref="scanViewer"
       :selected-scan="selectedScan"
@@ -55,17 +69,28 @@
     >
       <!-- Gallery capture cards -->
       <div class="gallery-grid uk-grid-match" uk-grid>
-        <div v-if="scansEmpty">
-          <h2>No scans available</h2>
-          <p>There are no scans available to show.</p>
+        <div v-if="galleryEmpty">
+          <h2>No items available</h2>
+          <p>There are no {{ galleryMode === 'all' ? 'items' : galleryMode }} available to show.</p>
         </div>
-        <div v-for="scanData in paginatedScans" :key="scanData.id">
+
+        <!-- Gallery Items -->
+        <div v-for="item in paginatedGalleryItems" :key="item.id">
           <scan-card
-            :scan-data="scanData"
+            v-if="galleryMode === 'scans'"
+            :scan-data="item"
             :scans-uri="scansUri"
-            :ongoing="isOngoing(scanData.name)"
-            @viewer-requested="showScan"
-            @update-requested="updateScans"
+            :ongoing="isOngoing(item.name)"
+            @viewer-requested="showItem"
+            @update-requested="updateGallery"
+          />
+          <scan-card
+            v-else
+            :scan-data="item"
+            :scans-uri="timelapsesUri"
+            :ongoing="false"
+            @viewer-requested="showItem"
+            @update-requested="updateGallery"
           />
         </div>
       </div>
@@ -89,7 +114,7 @@ import { useIntersectionObserver } from "@vueuse/core";
 
 // Export main app
 export default {
-  name: "ScanListContent",
+  name: "GalleryContent",
   components: {
     actionButton,
     scanCard,
@@ -99,12 +124,13 @@ export default {
 
   emits: ["scrollTop"],
 
-  data: function () {
+  data() {
     return {
       scans: [],
+      timelapses: [],
       ongoing: null,
       selectedScan: null,
-      osdViewer: null,
+      galleryMode: "all",
       currentPage: 1,
       itemsPerPage: 18,
     };
@@ -114,8 +140,23 @@ export default {
     scansUri() {
       return this.thingPropertyUrl("smart_scan", "scans");
     },
-    scansEmpty() {
-      return this.scans.length == 0;
+    timelapsesUri() {
+      return this.thingPropertyUrl("timelapse", "timelapses");
+    },
+    galleryItems() {
+      if (this.galleryMode === "scans") {
+        return this.scans;
+      }
+      if (this.galleryMode === "timelapses") {
+        return this.timelapses;
+      }
+      // "all"
+      return [...this.scans, ...this.timelapses].sort(
+        (a, b) => b.modified - a.modified
+      );
+    },
+    galleryEmpty() {
+      return this.galleryItems.length === 0;
     },
     selectedScanDZI() {
       if (this.selectedScan && this.selectedScan.dzi != "") {
@@ -125,11 +166,11 @@ export default {
       }
     },
     totalPages() {
-      return Math.ceil(this.scans.length / this.itemsPerPage);
+      return Math.ceil(this.galleryItems.length / this.itemsPerPage);
     },
-    paginatedScans() {
+    paginatedGalleryItems() {
       const start = (this.currentPage - 1) * this.itemsPerPage;
-      return this.scans.slice(start, start + this.itemsPerPage);
+      return this.galleryItems.slice(start, start + this.itemsPerPage);
     },
   },
 
@@ -144,14 +185,14 @@ export default {
       },
     );
     // Update on mount (does nothing if not connected)
-    await this.updateScans();
+    await this.updateGallery();
     // A global signal listener to perform a gallery refresh
     eventBus.on("globalUpdateScans", () => {
-      this.updateScans();
+      this.updateGallery();
     });
     eventBus.on("modalClosed", () => {
       // Handle the modal closed event here
-      this.updateScans();
+      this.updateGallery();
     });
   },
 
@@ -164,7 +205,7 @@ export default {
       (ready) => {
         if (ready) {
           // If the connection is now ready, update capture list
-          this.updateScans();
+          this.updateGallery();
         } else {
           // If the connection is now disconnected, empty capture list
           this.captures = {};
@@ -175,40 +216,50 @@ export default {
 
   beforeUnmount() {
     // Remove global signal listener to perform a gallery refresh
-    eventBus.off("globalUpdateScans", this.updateScans);
+    eventBus.off("globalUpdateScans", this.updateGallery);
     // Then we call that function here to unwatch
     if (this.unwatchStoreFunction) {
       this.unwatchStoreFunction();
       this.unwatchStoreFunction = null;
     }
-    eventBus.off("modalClosed", this.updateScans); // Clean up event listener
+    eventBus.off("modalClosed", this.updateGallery); // Clean up event listener
   },
 
   methods: {
     visibilityChanged(isVisible) {
-      if (isVisible) {
-        this.updateScans();
-      }
+      if (isVisible) this.updateGallery();
     },
-    async updateScans() {
+
+    async updateGallery() {
       try {
-        let scans_information = await this.readThingProperty("smart_scan", "scans");
-        let scans = scans_information.scans;
-        this.ongoing = scans_information.ongoing;
-        if (!scans | (scans.length == 0)) {
-          this.scans = scans;
-        }
-        scans.forEach((scan) => {
+        // Fetch scans
+        const scansInfo = await this.readThingProperty("smart_scan", "scans");
+        const scans = scansInfo.scans || [];
+        this.ongoing = scansInfo.ongoing;
+        scans.forEach(scan => {
           scan.can_stitch = !scan.stitch_available && scan.number_of_images > 3;
         });
-        scans.sort((a, b) => {
-          return b.modified - a.modified;
-        });
+        scans.sort((a, b) => b.modified - a.modified);
         this.scans = scans;
+
+        // Fetch timelapses
+        const timelapses = await this.readThingProperty("timelapse", "timelapses");
+
+        timelapses.forEach((tl, index) => {
+          // Generate unique id for Vue key
+          tl.id = tl.name || `timelapse_${index}`;
+          tl.dzi = null; // required by scan-card
+          tl.number_of_images = tl.duration || 1; // approximate to keep scan-card happy
+          tl.stitch_available = false;
+          tl.can_stitch = false;
+        });
+
+        timelapses.sort((a, b) => b.modified - a.modified);
+        this.timelapses = timelapses;
       } catch (err) {
-        console.error("Failed to refresh scans");
-        console.error(err);
+        console.error("Failed to update gallery", err);
         this.scans = [];
+        this.timelapses = [];
       }
     },
     isOngoing(name) {
@@ -220,24 +271,20 @@ export default {
           "Are you sure you want to delete all scans from the microscope? " +
             "This is <b>irreversible</b>!",
         );
-        await axios.delete(`${this.scansUri}`);
-        await this.updateScans();
+        await axios.delete(this.scansUri);
+        await this.updateGallery();
         this.modalNotify("Deleted all scans.");
       } catch (e) {
         // if the confirmation was cancelled, it's rejected with null error
         if (e) this.modalError(e);
       }
     },
-    showScan(scan) {
-      if (scan.dzi) {
-        this.selectedScan = scan;
-        this.$refs.scanViewer.show();
-      } else {
-        this.modalError("Scan not stitched for viewing in webapp, please download or stitch");
-      }
+    showItem(item) {
+      this.selectedScan = item;
+      this.$refs.scanViewer.show();
     },
     changePage(page) {
-      if (page >= 1 && page <= this.totalPages && this.currentPage != page) {
+      if (page >= 1 && page <= this.totalPages && page !== this.currentPage) {
         this.$emit("scrollTop");
         this.currentPage = page;
       }
