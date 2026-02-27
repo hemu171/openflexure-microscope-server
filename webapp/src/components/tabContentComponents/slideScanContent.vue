@@ -1,128 +1,126 @@
 <template>
-  <div uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
-    <div class="control-component uk-padding-small">
-      <div v-show="!scanning" ref="slideScanView" class="uk-padding-small">
-        <!-- Workflow Selection Dropdown -->
-        <div class="uk-margin">
-          <label class="uk-form-label">Workflow</label>
+  <actionTab :task-started="scanning">
+    <!-- MainView -->
+    <img
+      v-if="displayImageOnRight"
+      id="last-stitched-image"
+      class="image-fit"
+      :src="lastStitchedImage"
+    />
+    <streamDisplay v-else />
+    <template #controls>
+      <!-- Workflow Selection Dropdown -->
+      <div class="uk-margin">
+        <label class="uk-form-label">Workflow</label>
 
-          <select
-            class="uk-select uk-form-small"
-            :value="workflowName"
-            @change="setWorkflow($event.target.value)"
-          >
-            <option v-for="(label, name) in workflowOptions" :key="name" :value="name">
-              {{ label }}
-            </option>
-          </select>
-        </div>
-        <h4 v-if="workflowDisplayName" class="workflow-name">
-          {{ workflowDisplayName }}
-        </h4>
-        <p class="workflow-blurb">{{ workflowBlurb }}</p>
-        <ul uk-accordion="multiple: true">
-          <li>
-            <a class="uk-accordion-title" href="#">Scan Settings</a>
-            <div class="uk-accordion-content">
-              <div
-                v-for="(setting, index) in workflowSettings"
-                :key="'detector_setting' + index"
-                class="uk-margin"
-              >
-                <server-specified-property-control :property-data="setting" />
-              </div>
-            </div>
-          </li>
-          <li class="uk-open">
-            <a class="uk-accordion-title" href="#">Stitching Settings</a>
-            <div class="uk-accordion-content">
-              <div class="uk-margin">
-                <propertyControl
-                  thing-name="smart_scan"
-                  property-name="stitch_automatically"
-                  label="Automatically Stitch Images Together"
-                />
-              </div>
-              <div class="uk-margin">
-                <propertyControl
-                  thing-name="smart_scan"
-                  property-name="stitch_tiff"
-                  label="When Stitching, Produce a Pyramidal TIFF"
-                />
-              </div>
-            </div>
-          </li>
-        </ul>
-        <label class="uk-form-label" for="form-stacked-text">Sample ID</label>
-        <div class="uk-form-controls">
-          <input v-model="scan_name" class="uk-input uk-form-small" type="text" name="Scan Name" />
-        </div>
-        <div class="uk-margin">
-          <action-button
-            ref="smartScanButton"
-            thing="smart_scan"
-            action="sample_scan"
-            :submit-data="{ scan_name: scan_name }"
-            submit-label="Start Smart Scan"
-            :can-terminate="true"
-            @task-started="startScanning"
-            @update:task-status="taskStatus = $event"
-            @update:progress="progress = $event"
-            @update:log="log = $event"
-          />
-        </div>
-      </div>
-      <div v-show="scanning">
-        <h2 v-if="displayImageOnRight" style="text-align: center">Live stitching preview</h2>
-        <mini-stream-display v-if="displayImageOnRight" />
-        <action-log-display id="log-display" :log="log" :task-status="taskStatus" />
-        <action-progress-bar :progress="progress" :task-status="taskStatus" />
-        <button
-          v-if="cancellable"
-          type="button"
-          class="uk-button uk-button-danger uk-width-1-1"
-          @click="$refs.smartScanButton.terminateTask()"
+        <select
+          class="uk-select uk-form-small"
+          :value="workflowName"
+          @change="setWorkflow($event.target.value)"
         >
-          Cancel
+          <option v-for="(label, name) in workflowOptions" :key="name" :value="name">
+            {{ label }}
+          </option>
+        </select>
+      </div>
+      <h4 v-if="workflowDisplayName" class="workflow-name">
+        {{ workflowDisplayName }}
+      </h4>
+      <p class="workflow-blurb">{{ workflowBlurb }}</p>
+      <ul uk-accordion="multiple: true">
+        <li>
+          <a class="uk-accordion-title" href="#">Scan Settings</a>
+          <div class="uk-accordion-content">
+            <div
+              v-for="(setting, index) in workflowSettings"
+              :key="'detector_setting' + index"
+              class="uk-margin"
+            >
+              <server-specified-property-control :property-data="setting" />
+            </div>
+          </div>
+        </li>
+        <li class="uk-open">
+          <a class="uk-accordion-title" href="#">Stitching Settings</a>
+          <div class="uk-accordion-content">
+            <div class="uk-margin">
+              <propertyControl
+                thing-name="smart_scan"
+                property-name="stitch_automatically"
+                label="Automatically Stitch Images Together"
+              />
+            </div>
+            <div class="uk-margin">
+              <propertyControl
+                thing-name="smart_scan"
+                property-name="stitch_tiff"
+                label="When Stitching, Produce a Pyramidal TIFF"
+              />
+            </div>
+          </div>
+        </li>
+      </ul>
+      <label class="uk-form-label" for="form-stacked-text">Sample ID</label>
+      <div class="uk-form-controls">
+        <input v-model="scan_name" class="uk-input uk-form-small" type="text" name="Scan Name" />
+      </div>
+      <div class="uk-margin">
+        <action-button
+          ref="smartScanButton"
+          thing="smart_scan"
+          action="sample_scan"
+          :submit-data="{ scan_name: scan_name }"
+          submit-label="Start Smart Scan"
+          :can-terminate="true"
+          @task-started="startScanning"
+          @update:task-status="taskStatus = $event"
+          @update:progress="progress = $event"
+          @update:log="log = $event"
+        />
+      </div>
+    </template>
+    <template #task-info>
+      <h2 v-if="displayImageOnRight" style="text-align: center">Live stitching preview</h2>
+      <mini-stream-display v-if="displayImageOnRight" />
+      <action-log-display id="log-display" :log="log" :task-status="taskStatus" />
+      <action-progress-bar :progress="progress" :task-status="taskStatus" />
+      <button
+        v-if="cancellable"
+        type="button"
+        class="uk-button uk-button-danger uk-width-1-1"
+        @click="$refs.smartScanButton.terminateTask()"
+      >
+        Cancel
+      </button>
+      <div v-if="!cancellable" class="uk-margin uk-grid-small uk-child-width-expand" uk-grid>
+        <button
+          type="button"
+          class="uk-button"
+          @click="
+            scanning = false;
+            lastStitchedImage = null;
+          "
+        >
+          Close
         </button>
-        <div v-if="!cancellable" class="uk-margin uk-grid-small uk-child-width-expand" uk-grid>
-          <button
-            type="button"
-            class="uk-button"
-            @click="
-              scanning = false;
-              lastStitchedImage = null;
-            "
-          >
-            Close
-          </button>
-          <action-button
-            thing="smart_scan"
-            action="download_zip"
-            submit-label="Download ZIP"
-            :can-terminate="false"
-            :submit-data="{ scan_name: lastScanName }"
-            :button-primary="true"
-            @response="downloadZipFile"
-            @error="modalError"
-          />
-        </div>
+        <action-button
+          thing="smart_scan"
+          action="download_zip"
+          submit-label="Download ZIP"
+          :can-terminate="false"
+          :submit-data="{ scan_name: lastScanName }"
+          :button-primary="true"
+          @response="downloadZipFile"
+          @error="modalError"
+        />
       </div>
       <h3 v-if="scanning">Scan ID: {{ lastScanName }}</h3>
-    </div>
-    <div class="view-image uk-width-expand uk-height-1-1">
-      <img
-        v-if="displayImageOnRight"
-        id="last-stitched-image"
-        class="image-fit"
-        :src="lastStitchedImage"
-      />
-      <streamDisplay v-else />
-    </div>
-  </div>
+    </template>
+  </actionTab>
 </template>
 
 <script>
+import actionTab from "./actionTab.vue";
 import streamDisplay from "./streamContent.vue";
 import propertyControl from "../labThingsComponents/propertyControl.vue";
 import ServerSpecifiedPropertyControl from "../labThingsComponents/serverSpecifiedPropertyControl.vue";
@@ -136,6 +134,7 @@ export default {
   name: "SlideScanContent",
 
   components: {
+    actionTab,
     streamDisplay,
     propertyControl,
     actionLogDisplay,
@@ -150,8 +149,6 @@ export default {
       lastScanName: null,
       scanning: false,
       taskStatus: "pending",
-      correlateStatus: "",
-      stitchFromStageStatus: "",
       progress: null,
       log: [],
       lastStitchedImage: null,
