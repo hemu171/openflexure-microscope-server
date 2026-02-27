@@ -1,6 +1,6 @@
 <template>
   <div uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
-    <div class="side-bar uk-padding-small">
+    <div class="control-component uk-padding-small">
       <div v-if="!taskStarted" class="uk-padding-small">
         <slot name="controls"></slot>
       </div>
@@ -94,7 +94,7 @@ export default {
 </script>
 
 <style scoped>
-.side-bar {
+.control-component {
   width: 33%;
 }
 #log-display {
