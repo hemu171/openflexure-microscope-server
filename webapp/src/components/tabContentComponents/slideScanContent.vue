@@ -1,5 +1,13 @@
 <template>
-  <actionTab :task-started="scanning">
+  <actionTab
+    thing="smart_scan"
+    action="sample_scan"
+    :task-started="scanning"
+    :task-info-title="infoPaneTitle"
+    :task-info-stream="displayImageOnRight"
+    @completed="onScanCompleted"
+    @close-task="closeTask"
+  >
     <!-- MainView -->
     <img
       v-if="displayImageOnRight"
@@ -10,7 +18,7 @@
     <streamDisplay v-else />
     <template #controls>
       <!-- Workflow Selection Dropdown -->
-      <div class="uk-margin">
+      <div ref="slideScanControls" class="uk-margin">
         <label class="uk-form-label">Workflow</label>
 
         <select
@@ -71,49 +79,22 @@
           action="sample_scan"
           :submit-data="{ scan_name: scan_name }"
           submit-label="Start Smart Scan"
-          :can-terminate="true"
           @task-started="startScanning"
-          @update:task-status="taskStatus = $event"
-          @update:progress="progress = $event"
-          @update:log="log = $event"
         />
       </div>
     </template>
     <template #task-info>
-      <h2 v-if="displayImageOnRight" style="text-align: center">Live stitching preview</h2>
-      <mini-stream-display v-if="displayImageOnRight" />
-      <action-log-display id="log-display" :log="log" :task-status="taskStatus" />
-      <action-progress-bar :progress="progress" :task-status="taskStatus" />
-      <button
-        v-if="cancellable"
-        type="button"
-        class="uk-button uk-button-danger uk-width-1-1"
-        @click="$refs.smartScanButton.terminateTask()"
-      >
-        Cancel
-      </button>
-      <div v-if="!cancellable" class="uk-margin uk-grid-small uk-child-width-expand" uk-grid>
-        <button
-          type="button"
-          class="uk-button"
-          @click="
-            scanning = false;
-            lastStitchedImage = null;
-          "
-        >
-          Close
-        </button>
-        <action-button
-          thing="smart_scan"
-          action="download_zip"
-          submit-label="Download ZIP"
-          :can-terminate="false"
-          :submit-data="{ scan_name: lastScanName }"
-          :button-primary="true"
-          @response="downloadZipFile"
-          @error="modalError"
-        />
-      </div>
+      <action-button
+        v-if="scanComplete"
+        thing="smart_scan"
+        action="download_zip"
+        submit-label="Download ZIP"
+        :can-terminate="false"
+        :submit-data="{ scan_name: lastScanName }"
+        :button-primary="true"
+        @response="downloadZipFile"
+        @error="modalError"
+      />
       <h3 v-if="scanning">Scan ID: {{ lastScanName }}</h3>
     </template>
   </actionTab>
@@ -124,9 +105,6 @@ import actionTab from "./actionTab.vue";
 import streamDisplay from "./streamContent.vue";
 import propertyControl from "../labThingsComponents/propertyControl.vue";
 import ServerSpecifiedPropertyControl from "../labThingsComponents/serverSpecifiedPropertyControl.vue";
-import actionLogDisplay from "../labThingsComponents/actionLogDisplay.vue";
-import actionProgressBar from "../labThingsComponents/actionProgressBar.vue";
-import MiniStreamDisplay from "../genericComponents/miniStreamDisplay.vue";
 import ActionButton from "../labThingsComponents/actionButton.vue";
 import { useIntersectionObserver } from "@vueuse/core";
 
@@ -137,9 +115,6 @@ export default {
     actionTab,
     streamDisplay,
     propertyControl,
-    actionLogDisplay,
-    actionProgressBar,
-    MiniStreamDisplay,
     ActionButton,
     ServerSpecifiedPropertyControl,
   },
@@ -148,10 +123,8 @@ export default {
     return {
       lastScanName: null,
       scanning: false,
-      taskStatus: "pending",
-      progress: null,
-      log: [],
       lastStitchedImage: null,
+      scanComplete: false,
       scan_name: "",
       workflowName: undefined,
       workflowSettings: [],
@@ -162,11 +135,12 @@ export default {
   },
 
   computed: {
-    cancellable() {
-      return (this.taskStatus == "running") | (this.taskStatus == "pending");
-    },
     displayImageOnRight() {
       return this.scanning & (this.lastStitchedImage !== null);
+    },
+    infoPaneTitle() {
+      if (!this.displayImageOnRight) return null;
+      return "Live stitching preview";
     },
   },
 
@@ -181,7 +155,7 @@ export default {
 
   mounted() {
     useIntersectionObserver(
-      this.$refs.slideScanView,
+      this.$refs.slideScanControls,
       ([{ isIntersecting }]) => {
         this.visibilityChanged(isIntersecting);
       },
@@ -243,10 +217,19 @@ export default {
     startScanning() {
       this.lastStitchedImage = null;
       this.scanning = true;
+      this.scanComplete = false;
       setTimeout(this.pollScan, 1000);
     },
+    onScanCompleted() {
+      this.scanComplete = true;
+    },
+    closeTask() {
+      this.scanning = false;
+      this.lastStitchedImage = null;
+      this.scanComplete = false;
+    },
     async pollScan() {
-      if (this.cancellable) {
+      if (!this.scanComplete) {
         // while the scan is running
         let mtime = await this.readThingProperty("smart_scan", "latest_preview_stitch_time", true);
         if (mtime !== null) {
