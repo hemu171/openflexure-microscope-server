@@ -175,7 +175,7 @@ class AcquisitionDirectoryManager:
         return [f.name for f in os.scandir(self._base_dir) if f.is_dir()]
 
     @requires_lock
-    def _unique_name(self, base_name: str) -> str:
+    def _unique_name(self, base_name: Optional[str]) -> str:
         """Generate a unique acquisition directory name.
 
         :param base_name: Desired base name.
@@ -199,7 +199,7 @@ class AcquisitionDirectoryManager:
         return f"{base_name}_{number:0{ZERO_PAD_DIGITS}d}"
 
     @requires_lock
-    def new_acquisition_dir(self, name: str) -> "AcquisitionDirectory":
+    def new_acquisition_dir(self, name: Optional[str]) -> "AcquisitionDirectory":
         """Create a new acquisition directory.
 
         :param name: Desired base name.
@@ -230,6 +230,17 @@ class AcquisitionDirectoryManager:
                 f"Not enough disk space. Required: {min_space >> 20}MB. "
                 f"Free: {usage.free >> 20}MB."
             )
+
+    @requires_lock
+    def all_acquisitions_info(self) -> list[AcquisitionInfo]:
+        """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
+        acquisitions: list[AcquisitionInfo] = []
+        for name in self.all_acquisitions:
+            acquisition_dir = AcquisitionDirectory(name, self.base_dir)
+            info = acquisition_dir.acquisition_info()
+            if info is not None:
+                acquisitions.append(info)
+        return acquisitions
 
     @requires_lock
     def zip_files(self, scan_name: str, final_version: bool = False) -> str:
@@ -370,6 +381,15 @@ class AcquisitionDirectory:
                 scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
         return zip_fname
 
+    def acquisition_info(self) -> Optional[AcquisitionInfo]:
+        """Return information about the acquisition if present."""
+        return AcquisitionInfo(
+            name=self.name,
+            created=self.created_time,
+            modified=self.modified_time(),
+            duration=None,
+        )
+
 
 def get_files_in_zip(zip_path: str) -> list[str]:
     """Return list of files inside a zip archive.
@@ -379,3 +399,27 @@ def get_files_in_zip(zip_path: str) -> list[str]:
     """
     scan_zip = zipfile.ZipFile(zip_path)
     return [os.path.normpath(i) for i in scan_zip.namelist()]
+
+
+class TimelapseInfo(AcquisitionInfo):
+    pass
+
+
+class TimelapseDirectoryManager(AcquisitionDirectoryManager):
+    DEFAULT_FOLDER_NAME = "timelapse"
+
+
+class TimelapseDirectory(AcquisitionDirectory):
+    def acquisition_info(self) -> Optional[TimelapseInfo]:
+        metadata = self.load_metadata()
+
+        return TimelapseInfo(
+            name=self.name,
+            created=self.created_time,
+            modified=self.modified_time(),
+            duration=(
+                metadata.duration.total_seconds()
+                if metadata and metadata.duration
+                else None
+            ),
+        )

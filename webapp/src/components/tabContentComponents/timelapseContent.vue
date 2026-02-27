@@ -23,11 +23,7 @@
 
         <label class="uk-form-label">Experiment ID</label>
         <div class="uk-form-controls">
-          <input
-            v-model="experimentName"
-            class="uk-input uk-form-small"
-            type="text"
-          />
+          <input v-model="experimentName" class="uk-input uk-form-small" type="text" />
         </div>
 
         <div class="uk-margin">
@@ -60,7 +56,7 @@
           Cancel
         </button>
         <div v-if="!cancellable" class="uk-margin uk-grid-small uk-child-width-expand" uk-grid>
-        <button
+          <button
             type="button"
             class="uk-button"
             @click="
@@ -70,7 +66,7 @@
           >
             Close
           </button>
-        <action-button
+          <action-button
             thing="timelapse"
             action="download_zip"
             submit-label="Download ZIP"
@@ -80,7 +76,7 @@
             @response="downloadZipFile"
             @error="modalError"
           />
-          </div>
+        </div>
       </div>
 
       <h3 v-if="running">Experiment ID: {{ lasttimelapseName }}</h3>
@@ -148,20 +144,11 @@ export default {
 
   methods: {
     async readSettings() {
-      this.settingsUI =
-        (await this.readThingProperty("timelapse", "settings_ui", true)) || [];
+      this.settingsUI = (await this.readThingProperty("timelapse", "settings_ui", true)) || [];
 
-      this.displayName = await this.readThingProperty(
-        "timelapse",
-        "display_name",
-        true,
-      );
+      this.displayName = await this.readThingProperty("timelapse", "display_name", true);
 
-      this.blurb = await this.readThingProperty(
-        "timelapse",
-        "ui_blurb",
-        true,
-      );
+      this.blurb = await this.readThingProperty("timelapse", "ui_blurb", true);
     },
 
     startRunning() {
