@@ -31,7 +31,7 @@ from pydantic import BaseModel, PlainSerializer
 
 import labthings_fastapi as lt
 
-from openflexure_microscope_server import scan_directories, stitching
+from openflexure_microscope_server import data_handling, scan_directories, stitching
 from openflexure_microscope_server.things import OFMThing
 from openflexure_microscope_server.utilities import coerce_thing_selector
 
@@ -269,7 +269,7 @@ class SmartScanThing(OFMThing):
             # If _scan_data is set then scan started
             if self._scan_data is not None:
                 self._return_to_starting_position()
-                if not isinstance(e, scan_directories.NotEnoughFreeSpaceError):
+                if not isinstance(e, data_handling.NotEnoughFreeSpaceError):
                     # Don't stitch if drive is full (already logged)
                     self.logger.info(
                         "Attempting to stitch and archive the images acquired so far."
@@ -472,7 +472,7 @@ class SmartScanThing(OFMThing):
                 # increment capture counter as thread has completed
                 self.scan_data.image_count += 1
                 # Add it to the incremental zip
-                self.ongoing_scan.zip_files(skip_ext='dzi')
+                self.ongoing_scan.zip_files(skip_ext=("dzi",))
             self.ongoing_scan.save_scan_log(self)
 
     @_scan_running
@@ -501,7 +501,7 @@ class SmartScanThing(OFMThing):
             self.logger.info("Not performing a stitch as 3 or fewer images taken")
             return
 
-        self.ongoing_scan.zip_files(skip_ext='dzi')
+        self.ongoing_scan.zip_files(skip_ext=("dzi,"))
 
         self.logger.info("Waiting for background processes to finish...")
 
