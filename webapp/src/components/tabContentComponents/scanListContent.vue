@@ -77,10 +77,18 @@
         <!-- Gallery Items -->
         <div v-for="item in paginatedGalleryItems" :key="item.id">
           <scan-card
+            v-if="item.type === 'scan'"
             :scan-data="item"
-            :scans-uri="item.type === 'scan' ? scansUri : timelapsesUri"
-            :ongoing="item.type === 'scan' && isOngoing(item.name)"
+            :scans-uri="scansUri"
+            :ongoing="isOngoing(item.name)"
             @viewer-requested="showItem"
+            @update-requested="updateGallery"
+          />
+
+          <timelapse-card
+            v-else
+            :timelapse-data="item"
+            :timelapses-uri="timelapsesUri"
             @update-requested="updateGallery"
           />
         </div>
@@ -100,6 +108,7 @@ import PaginateLinks from "@/components/genericComponents/paginateLinks.vue";
 import actionButton from "../labThingsComponents/actionButton.vue";
 import scanCard from "./scanListComponents/scanCard.vue";
 import ScanViewerModal from "./scanListComponents/scanViewer.vue";
+import timelapseCard from "./scanListComponents/timelapseCard.vue";
 import { eventBus } from "../../eventBus.js";
 import { useIntersectionObserver } from "@vueuse/core";
 
@@ -111,6 +120,7 @@ export default {
     scanCard,
     ScanViewerModal,
     PaginateLinks,
+    timelapseCard,
   },
 
   emits: ["scrollTop"],
@@ -241,10 +251,6 @@ export default {
           // Generate unique id for Vue key
           tl.type = "timelapse";
           tl.id = tl.name || `timelapse_${index}`;
-          tl.dzi = null; // required by scan-card
-          tl.number_of_images = tl.duration || 1; // approximate to keep scan-card happy
-          tl.stitch_available = false;
-          tl.can_stitch = false;
         });
 
         timelapses.sort((a, b) => b.modified - a.modified);
