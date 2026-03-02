@@ -85,7 +85,7 @@ class StageCreepThing(lt.Thing):
         self._stage.move_relative(x=step_size["x"], y=step_size["y"])
         self._autofocus.looping_autofocus()
         starting_image = self._capture_image(
-            image_path=f"{path}_start_{time.time()}", save=True
+            image_path=f"{path}_{time.time()}_start", save=True
         )
         correlations = []
         timestamps = []
@@ -101,7 +101,7 @@ class StageCreepThing(lt.Thing):
             )
             correlations.append(list(offset))
             timestamps.append(time.time())
-        self._capture_image(image_path=f"{path}_end_{time.time()}", save=True)
+        self._capture_image(image_path=f"{path}_{time.time()}_end", save=True)
         return correlations, timestamps
 
     @lt.action
