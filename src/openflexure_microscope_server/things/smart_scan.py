@@ -501,7 +501,7 @@ class SmartScanThing(OFMThing):
             self.logger.info("Not performing a stitch as 3 or fewer images taken")
             return
 
-        self.ongoing_scan.zip_files(skip_ext=("dzi,"))
+        self.ongoing_scan.zip_files(skip_ext=("dzi",))
 
         self.logger.info("Waiting for background processes to finish...")
 
