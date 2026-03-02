@@ -269,11 +269,9 @@ class ScanDirectoryManager(AcquisitionDirectoryManager):
         return ScanDirectory(full_name, self.base_dir)
 
     @requires_lock
-    def all_acquisitions_info(
-        self, ongoing: Optional[str] = None
-    ) -> list[AcquisitionInfo]:
-        """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
-        acquisitions: list[AcquisitionInfo] = []
+    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[ScanInfo]:
+        """Return a list of ScanInfo objects for all of the given acquisitions."""
+        acquisitions: list[ScanInfo] = []
         for acqusition_name in self.all_acquisitions:
             # If the acqusition is ongoing send flag to skip reading the json data
             skip_json = acqusition_name == ongoing
