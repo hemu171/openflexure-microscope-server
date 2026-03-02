@@ -260,7 +260,7 @@ class SmartScanThing(OFMThing):
             workflow = self._workflow
 
             workflow.check_before_start(scan_name)
-            self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
+            self._ongoing_scan = self._scan_dir_manager.new_acquisition_dir(scan_name)
             self._latest_scan_name = self.ongoing_scan.name
             self._run_scan(workflow)
             # Save any final messages.
@@ -336,7 +336,7 @@ class SmartScanThing(OFMThing):
 
         # Fix scan parameters in case UI is updated during scan.
         return ActiveScanData(
-            scan_name=self.ongoing_scan.name,
+            name=self.ongoing_scan.name,
             starting_position=starting_position,
             start_time=datetime.now(),
             stitch_automatically=auto_stitch,
@@ -472,7 +472,7 @@ class SmartScanThing(OFMThing):
                 # increment capture counter as thread has completed
                 self.scan_data.image_count += 1
                 # Add it to the incremental zip
-                self.ongoing_scan.zip_files()
+                self.ongoing_scan.zip_files(skip_ext='dzi')
             self.ongoing_scan.save_scan_log(self)
 
     @_scan_running
@@ -501,7 +501,7 @@ class SmartScanThing(OFMThing):
             self.logger.info("Not performing a stitch as 3 or fewer images taken")
             return
 
-        self.ongoing_scan.zip_files()
+        self.ongoing_scan.zip_files(skip_ext='dzi')
 
         self.logger.info("Waiting for background processes to finish...")
 
@@ -548,11 +548,11 @@ class SmartScanThing(OFMThing):
         """Return all the information from the scan directories.
 
         It is preferable to use the method rather than calling
-        _scan_dir_manager.all_scans_info() directly as it will handle stopping the json
+        _scan_dir_manager.all_acquisitions_info() directly as it will handle stopping the json
         in any ongoing scans being read.
         """
         ongoing_name = None if self._ongoing_scan is None else self.ongoing_scan.name
-        return self._scan_dir_manager.all_scans_info(ongoing=ongoing_name)
+        return self._scan_dir_manager.all_acquisitions_info(ongoing=ongoing_name)
 
     @lt.property
     def scans(self) -> ScanListInfo:
@@ -626,7 +626,7 @@ class SmartScanThing(OFMThing):
         microscope!**
         Use with extreme caution.
         """
-        for scan_name in self._scan_dir_manager.all_scans:
+        for scan_name in self._scan_dir_manager.all_acquisitions:
             self._delete_scan(scan_name)
 
     @lt.action
@@ -647,7 +647,7 @@ class SmartScanThing(OFMThing):
             self.logger.error("Attempted to delete ongoing scan.")
             return False
         try:
-            self._scan_dir_manager.delete_scan(scan_name)
+            self._scan_dir_manager.delete(scan_name)
             return True
         except Exception as e:
             self.logger.warning(
@@ -737,7 +737,7 @@ class SmartScanThing(OFMThing):
 
         The zipfile is returned as a Blob.
         """
-        zip_fname = self._scan_dir_manager.zip_scan(scan_name, final_version=True)
+        zip_fname = self._scan_dir_manager.zip_files(scan_name, final_version=True)
         return ZipBlob.from_file(zip_fname)
 
     @lt.action

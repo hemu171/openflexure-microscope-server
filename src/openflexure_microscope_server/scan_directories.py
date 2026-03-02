@@ -11,7 +11,6 @@ from datetime import datetime, timedelta
 from typing import Any, Mapping, Optional, Self
 
 from pydantic import (
-    BaseModel,
     ConfigDict,
     ValidationError,
     field_serializer,
@@ -22,6 +21,12 @@ from pydantic import (
 import labthings_fastapi as lt
 from labthings_fastapi.exceptions import InvocationError
 
+from openflexure_microscope_server.data_handling import (
+    AcquisitionDirectory,
+    AcquisitionDirectoryManager,
+    AcquisitionInfo,
+    BaseAcquisitionData,
+)
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.utilities import (
     make_name_safe,
@@ -41,23 +46,15 @@ SCAN_DATA_FILENAME = "scan_data.json"
 SCAN_DATA_SCHEMA_VERSION = 2
 
 
-class NotEnoughFreeSpaceError(InvocationError):
-    """An exception raised if there is not enough free space on disk to scan."""
-
-
-class ScanInfo(BaseModel):
+class ScanInfo(AcquisitionInfo):
     """Summary information for the UI about a scan folder."""
 
-    name: str
-    created: float
-    modified: float
-    duration: Optional[float]
     number_of_images: int
     stitch_available: bool
     dzi: Optional[str]
 
 
-class BaseScanData(BaseModel):
+class BaseScanData(BaseAcquisitionData):
     """Data about a scan not including workflow specific data.
 
     For including workflow specific data see also:
@@ -84,14 +81,8 @@ class BaseScanData(BaseModel):
 
     schema_version: int = SCAN_DATA_SCHEMA_VERSION
 
-    scan_name: str
-    """The name of the scan i.e. scan_0001"""
-
     starting_position: Mapping[str, int]
     """The starting position in dictionary format."""
-
-    start_time: datetime
-    """The time the scan started."""
 
     stitch_automatically: bool
     """Whether the scan is set to automatically stitch when complete."""
@@ -101,12 +92,6 @@ class BaseScanData(BaseModel):
 
     image_count: int = 0
     """The number of images taken."""
-
-    duration: Optional[timedelta] = None
-    """The duration of the scan.
-
-    This is automatically set when ``set_final_data()`` is run.
-    """
 
     scan_result: Optional[str] = None
     """The result of the scan.
@@ -132,43 +117,6 @@ class BaseScanData(BaseModel):
                 f"expected {SCAN_DATA_SCHEMA_VERSION}"
             )
         return self
-
-    @field_validator("start_time", mode="before")
-    @classmethod
-    def parse_timestamp(cls, value: str | datetime) -> datetime:
-        """Validate a timestamp that may be a string in Year-Month-Day_Hrs:Min:Sec format."""
-        if isinstance(value, str):
-            return datetime.strptime(value, "%Y-%m-%d_%H:%M:%S")
-        return value
-
-    @field_serializer("start_time")
-    def serialize_timestamp(self, value: datetime) -> str:
-        """Serialise timestamp to Year-Month-Day_Hrs:Min:Sec format."""
-        return value.strftime("%Y-%m-%d_%H:%M:%S")
-
-    @field_validator("duration", mode="before")
-    @classmethod
-    def parse_timedelta(cls, value: Optional[str | timedelta]) -> Optional[timedelta]:
-        """Validate a timedelta that may be a string in Hrs:Min:Sec format or "Unknown"."""
-        if isinstance(value, str):
-            if value == "Unknown":
-                return None
-            hrs, mins, secs = map(int, value.split(":"))
-            return timedelta(hours=hrs, minutes=mins, seconds=secs)
-        return value
-
-    @field_serializer("duration")
-    def serialize_timedelta(self, value: Optional[timedelta]) -> str:
-        """Serialise timedelta to Hrs:Min:Sec (or "Unknown" if None)."""
-        if value is None:
-            return "Unknown"
-        # Calculate the string manually rather than use str(), as this may convert to
-        # days for a very very long scan, and then it is much harder to parse.
-        total_secs = value.total_seconds()
-        hrs = int(total_secs // 3600)
-        mins = int((total_secs % 3600) // 60)
-        secs = int((total_secs % 60))
-        return f"{hrs}:{mins:02}:{secs:02}"
 
     @field_validator("scan_result", mode="before")
     @classmethod
@@ -235,43 +183,27 @@ class HistoricScanData(BaseScanData):
         return data
 
 
-class ScanDirectoryManager:
+class ScanDirectoryManager(AcquisitionDirectoryManager):
     """A class for managing interactions with scan directories."""
 
-    _base_scan_dir: str
+    DEFAULT_FOLDER_NAME = "scan"
 
-    def __init__(self, base_scan_dir: str) -> None:
+    def __init__(self, base_dir: str) -> None:
         """Initialise the scan directory manager.
 
-        :param base_scan_dir: Path of the directory that holds all scans.
+        :param base_dir: Path of the directory that holds all scans.
         """
-        self._base_scan_dir = base_scan_dir
-        if not os.path.exists(self._base_scan_dir):
-            os.makedirs(self._base_scan_dir)
+        self._base_dir = base_dir
+        if not os.path.exists(self._base_dir):
+            os.makedirs(self._base_dir)
         self._lock = threading.RLock()
-
-    @property
-    def base_dir(self) -> str:
-        """The base directory scans are saved to."""
-        return self._base_scan_dir
-
-    def exists(self, scan_name: str) -> bool:
-        """Return True if scan of this name exists on disk."""
-        return os.path.isdir(self.path_for(scan_name))
-
-    def path_for(self, scan_name: str) -> str:
-        """Return the path for a given scan name.
-
-        Returns the path even if it doesn't exist
-        """
-        return os.path.join(self._base_scan_dir, scan_name)
 
     def img_dir_for(self, scan_name: str) -> str:
         """Return the path for the image dir for a given scan name.
 
         Returns the path even if it doesn't exist
         """
-        return os.path.join(self._base_scan_dir, scan_name, IMG_DIR_NAME)
+        return os.path.join(self._base_dir, scan_name, IMG_DIR_NAME)
 
     @requires_lock
     def get_file_path_from(
@@ -328,132 +260,46 @@ class ScanDirectoryManager:
         """Return the scan data read from a JSON file as a dict."""
         return ScanDirectory(scan_name, self.base_dir).get_scan_data()
 
-    @property
     @requires_lock
-    def all_scans(self) -> list[str]:
-        """Return a list of the scan names in the base directory."""
-        return [f.name for f in os.scandir(self._base_scan_dir) if f.is_dir()]
+    def new_acquisition_dir(self, name: Optional[str]) -> "ScanDirectory":
+        """Create a new acquisition directory.
 
-    @requires_lock
-    def all_scans_info(self, ongoing: Optional[str] = None) -> list[ScanInfo]:
-        """Return a lists of ScanInfo objects for each scan."""
-        all_info: list[ScanInfo] = []
-        for scan_name in self.all_scans:
-            # If the scan is ongoing send flag to skip reading the json data
-            skip_json = scan_name == ongoing
-            scan_dir = ScanDirectory(scan_name, self.base_dir)
-            info = scan_dir.scan_info(skip_json=skip_json)
-            all_info.append(info)
-        return all_info
-
-    @requires_lock
-    def _unique_scan_name(self, scan_name: str) -> str:
-        """Get the next unique scan name starting with the given name.
-
-        For more explanation on the scan naming see `new_scan_dir`
+        :param name: Desired base name.
+        :return: ScanDirectory instance.
         """
-        scan_name = make_name_safe(scan_name)
-        # A regex with the scan name and a group for the numbers
-        scan_regex = re.compile(
-            "^" + scan_name + "_([0-9]{" + str(SCAN_ZERO_PAD_DIGITS) + "})$"
-        )
-
-        matching_scans = [scan for scan in self.all_scans if scan_regex.match(scan)]
-        if not matching_scans:
-            scan_num = 1
-        else:
-            last_matching_scan = sorted(matching_scans)[-1]
-            # Get the first group from the regex, turn to int, and add 1
-            scan_match = scan_regex.match(last_matching_scan)
-
-            if scan_match is None:  # pragma: no cover
-                # Type narrow, we know it is a match but mypy doesn't. This code is
-                # Not reachable hence the no cover.
-                raise RuntimeError("Internal error: regex No longer matches")
-
-            scan_num = int(scan_match[1]) + 1
-
-        # Set a sensible limit for the number of scans of one name
-        # based on our zero padding.
-        max_scan_no = 10**SCAN_ZERO_PAD_DIGITS - 1
-
-        if scan_num > max_scan_no:
-            raise FileExistsError(
-                "Could not create a new scan folder: all names in use!"
-            )
-
-        return f"{scan_name}_{scan_num:0{SCAN_ZERO_PAD_DIGITS}d}"
+        full_name = self._unique_name(name)
+        os.makedirs(self.path_for(full_name))
+        os.makedirs(os.path.join(self.path_for(full_name), IMG_DIR_NAME))
+        return ScanDirectory(full_name, self.base_dir)
 
     @requires_lock
-    def new_scan_dir(self, scan_name: str) -> "ScanDirectory":
-        """Get a unique name for this scan and create a directory for it.
+    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[AcquisitionInfo]:
+        """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
+        acquisitions: list[AcquisitionInfo] = []
+        for acqusition_name in self.all_acquisitions:
+            # If the acqusition is ongoing send flag to skip reading the json data
+            skip_json = acqusition_name == ongoing
+            acquisition_dir = ScanDirectory(acqusition_name, self.base_dir)
+            info = acquisition_dir.acquisition_info(skip_json=skip_json)
+            if info is not None:
+                acquisitions.append(info)
+        return acquisitions
 
-        The scan will be named ``{scan_name}_0001`` where the number is
-        zero-padded to be SCAN_ZERO_PAD_DIGITS digits long (to allow correct sorting if the
-        scans are ordered alphanumerically).
-
-        Creates a new empty folder, into which scans are saved
-
-        Returns the a ScanDirectory object
-        """
-        # if no scan name is set set to "scan". This done here as empty strings
-        # get passed in otherwise.
-        if not scan_name:
-            scan_name = "scan"
-
-        full_scan_name = self._unique_scan_name(scan_name)
-
-        os.makedirs(self.path_for(full_scan_name))
-        os.makedirs(self.img_dir_for(full_scan_name))
-        return ScanDirectory(full_scan_name, self.base_dir)
-
-    @requires_lock
-    def delete_scan(self, scan_name: str) -> None:
-        """Delete a scan."""
-        shutil.rmtree(self.path_for(scan_name))
-
-    @requires_lock
-    def zip_scan(self, scan_name: str, final_version: bool = False) -> str:
-        """Zips any images from the scan not yet zipped, return full path to zip.
-
-        ``final_version`` Set true to stitch all files not just the scan images
-        this should only be done at the end as it is not possible to update a file
-        in a zip.
-        """
-        return ScanDirectory(scan_name, self.base_dir).zip_files(final_version)
-
-    @requires_lock
-    def check_free_disk_space(self, min_space: int = 500000000) -> None:
-        """Raise an exception if there is not enough free disk space to continue scanning.
-
-        :param min_space: the minimum space required in bytes.
-            Default = 500,000,000 (500MB)
-
-        :raises NotEnoughFreeSpaceError: if the remaining storage is below min_space
-        """
-        disk_usage = shutil.disk_usage(self._base_scan_dir)
-        if disk_usage.free < min_space:
-            raise NotEnoughFreeSpaceError(
-                "There is not enough free disk space to continue. "
-                f"(Required: {min_space >> 20}MB. Free: {disk_usage.free >> 20}MB)."
-            )
-
-
-class ScanDirectory:
+class ScanDirectory(AcquisitionDirectory):
     """A class for handling interactions with scan directories."""
 
-    _name: str
-    _base_scan_dir: str
+    METADATA_FILENAME = "scan_data.json"
+    METADATA_MODEL = BaseScanData
 
-    def __init__(self, name: str, base_scan_dir: str) -> None:
+    def __init__(self, name: str, base_dir: str) -> None:
         """Initialise the scan directory.
 
         :param name: the name of the scan (the scan directory basename).
-        :param base_scan_dir: Path of the directory that holds all scans.
+        :param base_dir: Path of the directory that holds all scans.
         """
         self._log_saved_at = 0.0
         self._name = name
-        self._base_scan_dir = base_scan_dir
+        self._base_dir = base_dir
         if not os.path.isdir(self.dir_path):
             raise FileNotFoundError(
                 f"The scan directory {self.dir_path} cannot be found"
@@ -467,7 +313,7 @@ class ScanDirectory:
     @property
     def dir_path(self) -> str:
         """The full path to the scan directory."""
-        return os.path.join(self._base_scan_dir, self._name)
+        return os.path.join(self._base_dir, self._name)
 
     @property
     def images_dir(self) -> Optional[str]:
@@ -575,7 +421,7 @@ class ScanDirectory:
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
 
-    def scan_info(self, skip_json: bool = False) -> ScanInfo:
+    def acquisition_info(self, skip_json: bool = False) -> ScanInfo:
         """Return the information to be used in the UI for the scan."""
         scan_files = self.get_scan_files()
         scan_images = self._extract_scan_images(scan_files)
@@ -643,41 +489,3 @@ class ScanDirectory:
             last_saved=self._log_saved_at,
             append=True,
         )
-
-    def zip_files(self, final_version: bool = False) -> str:
-        """Zips any images from the scan not yet zipped, return full path to zip.
-
-        ``final_version`` Set true to stitch all files not just the scan images
-        this should only be done at the end as it is not possible to update a file
-        in a zip.
-        """
-        zip_fname = os.path.join(self.dir_path, "images.zip")
-
-        # Use noqa as converting this into a 1 liner is not more readable.
-        if os.path.isfile(zip_fname):  # noqa: SIM108
-            # get a list of files in the existing zip
-            zip_files = get_files_in_zip(zip_fname)
-        else:
-            zip_files = []
-
-        # For each `filename.dzi` we need to skip the `filename_files` directory
-        dzi_files = self._extract_dzi_files(self.get_scan_files())
-        dzi_dirs = [dzi[:-4] + "_files" for dzi in dzi_files]
-
-        with zipfile.ZipFile(zip_fname, mode="a") as scan_zip:
-            for file in self.all_files(skip_dirs=dzi_dirs):
-                # Don't zip zipfiles, dzi files, or files already in the zip
-                if file.endswith((".zip", ".dzi")) or file in zip_files:
-                    continue
-                # If this is not the final version, then only zip image files.
-                if not final_version and not IMAGE_REGEX.search(file):
-                    continue
-
-                scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
-        return zip_fname
-
-
-def get_files_in_zip(zip_path: str) -> list[str]:
-    """List the relative paths of all files and folders in the zip folder specified."""
-    scan_zip = zipfile.ZipFile(zip_path)
-    return [os.path.normpath(i) for i in scan_zip.namelist()]

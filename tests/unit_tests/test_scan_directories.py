@@ -435,7 +435,7 @@ def test_zipping_scan_data():
         if caller == "scan_dir":
             zip_fname = scan_dir.zip_files()
         else:
-            zip_fname = scan_dir_manager.zip_scan("fake_scan_0001")
+            zip_fname = scan_dir_manager.zip_files("fake_scan_0001")
         zip_files = get_files_in_zip(zip_fname)
         assert_unique_of_length(zip_files, 21)
 
@@ -443,7 +443,7 @@ def test_zipping_scan_data():
         if caller == "scan_dir":
             scan_dir.zip_files(final_version=True)
         else:
-            scan_dir_manager.zip_scan("fake_scan_0001", final_version=True)
+            scan_dir_manager.zip_files("fake_scan_0001", final_version=True)
         zip_files = get_files_in_zip(zip_fname)
         assert_unique_of_length(get_files_in_zip(zip_fname), 22)
         # Check the zips are not in the zip
