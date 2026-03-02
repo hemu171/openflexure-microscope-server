@@ -8,7 +8,7 @@ import shutil
 import threading
 import zipfile
 from datetime import datetime, timedelta
-from typing import Optional, Self
+from typing import Any, Optional, Self
 
 from pydantic import (
     BaseModel,
@@ -232,12 +232,14 @@ class AcquisitionDirectoryManager:
             )
 
     @requires_lock
-    def all_acquisitions_info(self) -> list[AcquisitionInfo]:
+    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[AcquisitionInfo]:
         """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
         acquisitions: list[AcquisitionInfo] = []
-        for name in self.all_acquisitions:
-            acquisition_dir = AcquisitionDirectory(name, self.base_dir)
-            info = acquisition_dir.acquisition_info()
+        for acqusition_name in self.all_acquisitions:
+            # If the acqusition is ongoing send flag to skip reading the json data
+            skip_json = acqusition_name == ongoing
+            acquisition_dir = AcquisitionDirectory(acqusition_name, self.base_dir)
+            info = acquisition_dir.acquisition_info(skip_json=skip_json)
             if info is not None:
                 acquisitions.append(info)
         return acquisitions
@@ -256,7 +258,8 @@ class AcquisitionDirectoryManager:
 class AcquisitionDirectory:
     """Represent a single acquisition directory."""
 
-    METADATA_FILENAME: str = "acquisition_data.json"
+    METADATA_FILENAME = "acquisition_data.json"
+    METADATA_MODEL = BaseAcquisitionData
 
     def __init__(self, name: str, base_dir: str) -> None:
         """Initialise acquisition directory wrapper.
@@ -356,7 +359,7 @@ class AcquisitionDirectory:
             append=True,
         )
 
-    def zip_files(self, final_version: bool = False) -> str:
+    def zip_files(self, final_version: bool = False, skip_ext: Optional[tuple[str, ...]] = None,) -> str:
         """Zip files in acquisition directory.
 
         :param final_version: If True include all files.
@@ -376,18 +379,58 @@ class AcquisitionDirectory:
                 # Don't zip zipfiles or files already in the zip
                 if file.endswith(".zip") or file in zip_files:
                     continue
+                if file.endswith(skip_ext):
+                    continue
                 if not final_version:
                     continue
                 scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
         return zip_fname
 
-    def acquisition_info(self) -> Optional[AcquisitionInfo]:
+    def _get_scan_data_dict(self) -> Optional[dict[str, Any]]:
+        """Return the scan data from the json file as a dictionary.
+
+        This is safer than get_scan_data for older scans before a defined model was
+        used.
+
+        :return: The data as a dictionary or None if it couldn't be loaded.
+        """
+        if self.metadata_path is None:
+            return None
+        try:
+            with open(self.metadata_path, "r", encoding="utf-8") as data_file:
+                return json.load(data_file)
+        except (json.decoder.JSONDecodeError, IOError):
+            return None
+
+    def get_data(self) -> Optional[BaseAcquisitionData]:
+        """Return the scan data from the json file as a BaseAcquisitionData model.
+
+        :return: The data as a BaseAcquisitionData model or None if it couldn't be loaded or
+            valdiated.
+        """
+        data_dict = self._get_scan_data_dict()
+        if data_dict is None:
+            LOGGER.warning(f"Could not load scan data for {self.name}.")
+            return None
+        try:
+            return BaseAcquisitionData(**data_dict)
+        except ValidationError:
+            LOGGER.warning(f"Could not validate scan data for {self.name}.")
+            return None
+
+    def acquisition_info(self, skip_json: bool = False) -> Optional[AcquisitionInfo]:
         """Return information about the acquisition if present."""
+        acquisition_data = None if skip_json else self.get_data()
+        duration = (
+            None
+            if acquisition_data is None or acquisition_data.duration is None
+            else acquisition_data.duration.total_seconds()
+        )
         return AcquisitionInfo(
             name=self.name,
             created=self.created_time,
             modified=self.modified_time(),
-            duration=None,
+            duration=duration,
         )
 
 

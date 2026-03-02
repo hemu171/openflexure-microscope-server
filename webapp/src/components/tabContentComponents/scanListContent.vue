@@ -77,18 +77,9 @@
         <!-- Gallery Items -->
         <div v-for="item in paginatedGalleryItems" :key="item.id">
           <scan-card
-            v-if="galleryMode === 'scans'"
             :scan-data="item"
-            :scans-uri="scansUri"
-            :ongoing="isOngoing(item.name)"
-            @viewer-requested="showItem"
-            @update-requested="updateGallery"
-          />
-          <scan-card
-            v-else
-            :scan-data="item"
-            :scans-uri="timelapsesUri"
-            :ongoing="false"
+            :scans-uri="item.type === 'scan' ? scansUri : timelapsesUri"
+            :ongoing="item.type === 'scan' && isOngoing(item.name)"
             @viewer-requested="showItem"
             @update-requested="updateGallery"
           />
@@ -237,6 +228,7 @@ export default {
         const scans = scansInfo.scans || [];
         this.ongoing = scansInfo.ongoing;
         scans.forEach(scan => {
+          scan.type = "scan";
           scan.can_stitch = !scan.stitch_available && scan.number_of_images > 3;
         });
         scans.sort((a, b) => b.modified - a.modified);
@@ -247,6 +239,7 @@ export default {
 
         timelapses.forEach((tl, index) => {
           // Generate unique id for Vue key
+          tl.type = "timelapse";
           tl.id = tl.name || `timelapse_${index}`;
           tl.dzi = null; // required by scan-card
           tl.number_of_images = tl.duration || 1; // approximate to keep scan-card happy
@@ -280,8 +273,12 @@ export default {
       }
     },
     showItem(item) {
-      this.selectedScan = item;
-      this.$refs.scanViewer.show();
+      if (item.type == "scan" && item.dzi) {
+        this.selectedScan = item;
+        this.$refs.scanViewer.show();
+      } else {
+        this.modalError("Scan not stitched for viewing in webapp, please download or stitch");
+      }
     },
     changePage(page) {
       if (page >= 1 && page <= this.totalPages && page !== this.currentPage) {
