@@ -4,10 +4,7 @@ import json
 import logging
 import os
 import re
-import shutil
 import threading
-import zipfile
-from datetime import datetime, timedelta
 from typing import Any, Mapping, Optional, Self
 
 from pydantic import (
@@ -19,7 +16,6 @@ from pydantic import (
 )
 
 import labthings_fastapi as lt
-from labthings_fastapi.exceptions import InvocationError
 
 from openflexure_microscope_server.data_handling import (
     AcquisitionDirectory,
@@ -29,7 +25,6 @@ from openflexure_microscope_server.data_handling import (
 )
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.utilities import (
-    make_name_safe,
     requires_lock,
     save_invocation_logs,
 )
@@ -149,7 +144,7 @@ class HistoricScanData(BaseScanData):
         if "schema_version" in data:
             return data
 
-        if "correlation_resize" and "overlap" in data:
+        if "correlation_resize" in data and "overlap" in data:
             correlation_resize = data.pop("correlation_resize")
             # Note we don't pop overlap, as it is a setting for the legacy workflow as well
             # as a stitching setting.
@@ -187,6 +182,7 @@ class ScanDirectoryManager(AcquisitionDirectoryManager):
     """A class for managing interactions with scan directories."""
 
     DEFAULT_FOLDER_NAME = "scan"
+    METADATA_MODEL = ScanInfo
 
     def __init__(self, base_dir: str) -> None:
         """Initialise the scan directory manager.
@@ -273,7 +269,9 @@ class ScanDirectoryManager(AcquisitionDirectoryManager):
         return ScanDirectory(full_name, self.base_dir)
 
     @requires_lock
-    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[AcquisitionInfo]:
+    def all_acquisitions_info(
+        self, ongoing: Optional[str] = None
+    ) -> list[AcquisitionInfo]:
         """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
         acquisitions: list[AcquisitionInfo] = []
         for acqusition_name in self.all_acquisitions:
@@ -284,6 +282,7 @@ class ScanDirectoryManager(AcquisitionDirectoryManager):
             if info is not None:
                 acquisitions.append(info)
         return acquisitions
+
 
 class ScanDirectory(AcquisitionDirectory):
     """A class for handling interactions with scan directories."""

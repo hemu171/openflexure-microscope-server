@@ -12,6 +12,8 @@ import time
 from datetime import datetime
 from typing import List, Optional
 
+from fastapi import HTTPException
+
 import labthings_fastapi as lt
 
 from openflexure_microscope_server.things import OFMThing
@@ -21,10 +23,10 @@ from openflexure_microscope_server.things.stage import BaseStage
 from openflexure_microscope_server.ui import PropertyControl, property_control_for
 
 from ..data_handling import (
-    TimelapseDirectory,
-    TimelapseDirectoryManager,
+    AcquisitionDirectory,
+    AcquisitionDirectoryManager,
+    AcquisitionInfo,
     BaseAcquisitionData,
-    TimelapseInfo,
 )
 
 
@@ -45,6 +47,56 @@ class TimeLapseSettingsModel(BaseAcquisitionData):
     autofocus_dz: int
     save_resolution: tuple[int, int]
     images_dir: str
+
+    image_count: int = 0
+
+
+class TimelapseInfo(AcquisitionInfo):
+    """Additional info specific to Timelapses to show in the UI."""
+
+    number_of_images: int = 0
+    thumbnail: Optional[str] = None
+
+
+class TimelapseDirectory(AcquisitionDirectory):
+    """A class for managing interations with timelapse directories."""
+
+    METADATA_FILENAME = "timelapse.json"
+    METADATA_MODEL = TimeLapseSettingsModel
+
+    def acquisition_info(self, skip_json: bool = False) -> Optional[TimelapseInfo]:
+        """Return information about the timelapse if present.
+
+        :param skip_json: whether to skip reading the json file associated with
+                the timelapse, and only return known data.
+        """
+        acquisition_data = None if skip_json else self.get_data()
+        thumb_path = os.path.join(self.dir_path, "img_00000.jpeg")
+        thumb_exists = os.path.exists(thumb_path)
+
+        return TimelapseInfo(
+            name=self.name,
+            created=self.created_time,
+            modified=self.modified_time(),
+            duration=(
+                acquisition_data.total_duration
+                if acquisition_data and acquisition_data.total_duration
+                else None
+            ),
+            number_of_images=(
+                acquisition_data.image_count
+                if acquisition_data and hasattr(acquisition_data, "image_count")
+                else 0
+            ),
+            thumbnail="img_00000.jpeg" if thumb_exists else None,
+        )
+
+
+class TimelapseDirectoryManager(AcquisitionDirectoryManager):
+    """A class for managing interactions with timelapse directories."""
+
+    DEFAULT_FOLDER_NAME = "timelapse"
+    DIRECTORY_CLASS = TimelapseDirectory
 
 
 class TimeLapseThing(OFMThing):
@@ -187,7 +239,7 @@ class TimeLapseThing(OFMThing):
         :param timelapse_dir: TimelapseDirectory object where images and settings are stored.
         """
         # Make sure the subdirectory exists
-        images_dir = os.path.join(timelapse_dir.dir_path, "images")
+        images_dir = timelapse_dir.dir_path
         os.makedirs(images_dir, exist_ok=True)
 
         # Save the settings using the metadata file
@@ -211,6 +263,8 @@ class TimeLapseThing(OFMThing):
                 save_resolution=self.save_resolution,
             )
             self.logger.info(f"Capture number {image_index + 1} completed.")
+            settings.image_count += 1
+            timelapse_dir.save_metadata(settings)
 
             image_index += 1
 
@@ -228,22 +282,63 @@ class TimeLapseThing(OFMThing):
 
     _latest_name: Optional[str] = None
 
+    @lt.property
+    def latest_name(self) -> Optional[str]:
+        """The name of the last timelapse to be started."""
+        return self._latest_name
+
+    @lt.endpoint(
+        "delete",
+        "timelapses/{name}",
+        responses={
+            200: {"description": "Successfully deleted timelapse"},
+            400: {"description": "An error occurred while trying to delete timelapse"},
+        },
+    )
+    def delete_timelapse(self, name: str) -> None:
+        """Delete the folder for the specified timelapse.
+
+        This endpoint allows timelapse to be deleted from disk.
+
+        :param name: The name of the timelapse to delete
+        """
+        if not self._dir_manager.exists(name):
+            self.logger.warning(f"Cannot find a timelapse of name {name}")
+            raise HTTPException(400, "Timelapse not found")
+        deleted_scan_success = self._delete_timelapse(name)
+        if not deleted_scan_success:
+            raise HTTPException(400, "Couldn't delete timelapse, check log for details")
+
+    def _delete_timelapse(self, name: str) -> bool:
+        """Delete a timelapse.
+
+        This is a wrapper around timelapse manager's delete_timelapse that logs to the
+        things logger if there is a problem.
+        """
+        if self.ongoing_timelapse is not None and name == self.ongoing_timelapse.name:
+            self.logger.error("Attempted to delete ongoing timelapse.")
+            return False
+        try:
+            self._dir_manager.delete(name)
+            return True
+        except Exception as e:
+            self.logger.warning(
+                "Attempted to delete timelapse " + name + ", which failed."
+                " Server sent response" + str(e)
+            )
+            return False
+
     @lt.action
     def download_zip(
         self,
-        timelapse_name: str,
+        name: str,
     ) -> ZipBlob:
         """Return zip after including any files left until the end.
 
         The zipfile is returned as a Blob.
         """
-        zip_fname = self._dir_manager.zip_files(timelapse_name, final_version=True)
+        zip_fname = self._dir_manager.zip_files(name, final_version=True)
         return ZipBlob.from_file(zip_fname)
-
-    @lt.property
-    def latest_name(self) -> Optional[str]:
-        """The name of the last timelapse to be started."""
-        return self._latest_name
 
     @lt.property
     def settings_ui(self) -> List[PropertyControl]:

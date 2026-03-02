@@ -130,131 +130,6 @@ class BaseAcquisitionData(BaseModel):
         return f"{hrs}:{mins:02}:{secs:02}"
 
 
-class AcquisitionDirectoryManager:
-    """A class for managing interactions with data acquisition directories."""
-
-    DEFAULT_FOLDER_NAME = "acquisition"
-
-    def __init__(self, base_dir: str) -> None:
-        """Initialise the directory manager.
-
-        :param base_dir: Path where acquisition directories are stored.
-        """
-        self._base_dir = base_dir
-        os.makedirs(self._base_dir, exist_ok=True)
-        self._lock = threading.RLock()
-
-    @property
-    def base_dir(self) -> str:
-        """The base directory that the data is saved to."""
-        return self._base_dir
-
-    def path_for(self, name: str) -> str:
-        """Return the path for a given piece of data.
-
-        :param name: Acquisition directory name.
-        :return: Absolute path, even if it doesn't exist.
-        """
-        return os.path.join(self._base_dir, name)
-
-    def exists(self, name: str) -> bool:
-        """Check if acquisition directory exists.
-
-        :param name: Acquisition directory name.
-        :return: True if exists, False otherwise.
-        """
-        return os.path.isdir(self.path_for(name))
-
-    @property
-    @requires_lock
-    def all_acquisitions(self) -> list[str]:
-        """Return list of all acquisition directory names.
-
-        :return: List of directory names.
-        """
-        return [f.name for f in os.scandir(self._base_dir) if f.is_dir()]
-
-    @requires_lock
-    def _unique_name(self, base_name: Optional[str]) -> str:
-        """Generate a unique acquisition directory name.
-
-        :param base_name: Desired base name.
-        :return: Unique zero-padded name.
-        """
-        base_name = make_name_safe(base_name or self.DEFAULT_FOLDER_NAME)
-        regex = re.compile("^" + base_name + "_([0-9]{" + str(ZERO_PAD_DIGITS) + "})$")
-        matches = [d for d in self.all_acquisitions if regex.match(d)]
-
-        if not matches:
-            number = 1
-        else:
-            last = sorted(matches)[-1]
-            match = regex.match(last)
-            number = int(match[1]) + 1  # type: ignore
-
-        max_no = 10**ZERO_PAD_DIGITS - 1
-        if number > max_no:
-            raise FileExistsError("All acquisition names in use.")
-
-        return f"{base_name}_{number:0{ZERO_PAD_DIGITS}d}"
-
-    @requires_lock
-    def new_acquisition_dir(self, name: Optional[str]) -> "AcquisitionDirectory":
-        """Create a new acquisition directory.
-
-        :param name: Desired base name.
-        :return: AcquisitionDirectory instance.
-        """
-        full_name = self._unique_name(name)
-        os.makedirs(self.path_for(full_name))
-        return AcquisitionDirectory(full_name, self.base_dir)
-
-    @requires_lock
-    def delete(self, name: str) -> None:
-        """Delete an acquisition directory.
-
-        :param name: Acquisition directory name.
-        """
-        shutil.rmtree(self.path_for(name))
-
-    @requires_lock
-    def check_free_disk_space(self, min_space: int = 500_000_000) -> None:
-        """Ensure sufficient free disk space.
-
-        :param min_space: Minimum free space in bytes.
-        :raises NotEnoughFreeSpaceError: If insufficient space.
-        """
-        usage = shutil.disk_usage(self._base_dir)
-        if usage.free < min_space:
-            raise NotEnoughFreeSpaceError(
-                f"Not enough disk space. Required: {min_space >> 20}MB. "
-                f"Free: {usage.free >> 20}MB."
-            )
-
-    @requires_lock
-    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[AcquisitionInfo]:
-        """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
-        acquisitions: list[AcquisitionInfo] = []
-        for acqusition_name in self.all_acquisitions:
-            # If the acqusition is ongoing send flag to skip reading the json data
-            skip_json = acqusition_name == ongoing
-            acquisition_dir = AcquisitionDirectory(acqusition_name, self.base_dir)
-            info = acquisition_dir.acquisition_info(skip_json=skip_json)
-            if info is not None:
-                acquisitions.append(info)
-        return acquisitions
-
-    @requires_lock
-    def zip_files(self, scan_name: str, final_version: bool = False) -> str:
-        """Zip files for an acquisition.
-
-        :param scan_name: Name of acquisition.
-        :param final_version: Whether to include all files.
-        :return: Path to zip file.
-        """
-        return AcquisitionDirectory(scan_name, self.base_dir).zip_files(final_version)
-
-
 class AcquisitionDirectory:
     """Represent a single acquisition directory."""
 
@@ -342,7 +217,7 @@ class AcquisitionDirectory:
         try:
             with open(self.metadata_path, "r", encoding="utf-8") as f:
                 data_dict = json.load(f)
-            return BaseAcquisitionData(**data_dict)
+            return self.METADATA_MODEL(**data_dict)
         except (ValidationError, json.JSONDecodeError, IOError):
             LOGGER.warning(f"Could not load metadata for {self.name}")
             return None
@@ -359,7 +234,11 @@ class AcquisitionDirectory:
             append=True,
         )
 
-    def zip_files(self, final_version: bool = False, skip_ext: Optional[tuple[str, ...]] = None,) -> str:
+    def zip_files(
+        self,
+        final_version: bool = False,
+        skip_ext: Optional[tuple[str, ...]] = None,
+    ) -> str:
         """Zip files in acquisition directory.
 
         :param final_version: If True include all files.
@@ -379,7 +258,7 @@ class AcquisitionDirectory:
                 # Don't zip zipfiles or files already in the zip
                 if file.endswith(".zip") or file in zip_files:
                     continue
-                if file.endswith(skip_ext):
+                if skip_ext and file.endswith(skip_ext):
                     continue
                 if not final_version:
                     continue
@@ -413,13 +292,17 @@ class AcquisitionDirectory:
             LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
         try:
-            return BaseAcquisitionData(**data_dict)
+            return self.METADATA_MODEL(**data_dict)
         except ValidationError:
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
 
     def acquisition_info(self, skip_json: bool = False) -> Optional[AcquisitionInfo]:
-        """Return information about the acquisition if present."""
+        """Return information about the acquisition if present.
+
+        :param skip_json: whether to skip reading the json file associated with
+                the acquistition, and only return known data.
+        """
         acquisition_data = None if skip_json else self.get_data()
         duration = (
             None
@@ -434,6 +317,135 @@ class AcquisitionDirectory:
         )
 
 
+class AcquisitionDirectoryManager:
+    """A class for managing interactions with data acquisition directories."""
+
+    DEFAULT_FOLDER_NAME = "acquisition"
+    DIRECTORY_CLASS = AcquisitionDirectory
+    DIRECTORY_CLASS_TYPE = type(DIRECTORY_CLASS)
+
+    def __init__(self, base_dir: str) -> None:
+        """Initialise the directory manager.
+
+        :param base_dir: Path where acquisition directories are stored.
+        """
+        self._base_dir = base_dir
+        os.makedirs(self._base_dir, exist_ok=True)
+        self._lock = threading.RLock()
+
+    @property
+    def base_dir(self) -> str:
+        """The base directory that the data is saved to."""
+        return self._base_dir
+
+    def path_for(self, name: str) -> str:
+        """Return the path for a given piece of data.
+
+        :param name: Acquisition directory name.
+        :return: Absolute path, even if it doesn't exist.
+        """
+        return os.path.join(self._base_dir, name)
+
+    def exists(self, name: str) -> bool:
+        """Check if acquisition directory exists.
+
+        :param name: Acquisition directory name.
+        :return: True if exists, False otherwise.
+        """
+        return os.path.isdir(self.path_for(name))
+
+    @property
+    @requires_lock
+    def all_acquisitions(self) -> list[str]:
+        """Return list of all acquisition directory names.
+
+        :return: List of directory names.
+        """
+        return [f.name for f in os.scandir(self._base_dir) if f.is_dir()]
+
+    @requires_lock
+    def _unique_name(self, base_name: Optional[str]) -> str:
+        """Generate a unique acquisition directory name.
+
+        :param base_name: Desired base name.
+        :return: Unique zero-padded name.
+        """
+        base_name = make_name_safe(base_name or self.DEFAULT_FOLDER_NAME)
+        regex = re.compile("^" + base_name + "_([0-9]{" + str(ZERO_PAD_DIGITS) + "})$")
+        matches = [d for d in self.all_acquisitions if regex.match(d)]
+
+        if not matches:
+            number = 1
+        else:
+            last = sorted(matches)[-1]
+            match = regex.match(last)
+            number = int(match[1]) + 1  # type: ignore
+
+        max_no = 10**ZERO_PAD_DIGITS - 1
+        if number > max_no:
+            raise FileExistsError("All acquisition names in use.")
+
+        return f"{base_name}_{number:0{ZERO_PAD_DIGITS}d}"
+
+    @requires_lock
+    def new_acquisition_dir(self, name: Optional[str]) -> DIRECTORY_CLASS:
+        """Create a new acquisition directory.
+
+        :param name: Desired base name.
+        :return: DIRECTORY_CLASS instance.
+        """
+        full_name = self._unique_name(name)
+        os.makedirs(self.path_for(full_name))
+        return self.DIRECTORY_CLASS(full_name, self.base_dir)
+
+    @requires_lock
+    def delete(self, name: str) -> None:
+        """Delete an acquisition directory.
+
+        :param name: Acquisition directory name.
+        """
+        shutil.rmtree(self.path_for(name))
+
+    @requires_lock
+    def check_free_disk_space(self, min_space: int = 500_000_000) -> None:
+        """Ensure sufficient free disk space.
+
+        :param min_space: Minimum free space in bytes.
+        :raises NotEnoughFreeSpaceError: If insufficient space.
+        """
+        usage = shutil.disk_usage(self._base_dir)
+        if usage.free < min_space:
+            raise NotEnoughFreeSpaceError(
+                f"Not enough disk space. Required: {min_space >> 20}MB. "
+                f"Free: {usage.free >> 20}MB."
+            )
+
+    @requires_lock
+    def all_acquisitions_info(
+        self, ongoing: Optional[str] = None
+    ) -> list[DIRECTORY_CLASS_TYPE]:
+        """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
+        acquisitions: list[self.DIRECTORY_CLASS] = []
+        for acqusition_name in self.all_acquisitions:
+            # If the acqusition is ongoing send flag to skip reading the json data
+            skip_json = acqusition_name == ongoing
+            acquisition_dir = self.DIRECTORY_CLASS(acqusition_name, self.base_dir)
+            info = acquisition_dir.acquisition_info(skip_json=skip_json)
+            if info is not None:
+                acquisitions.append(info)
+        return acquisitions
+
+    @requires_lock
+    def zip_files(self, scan_name: str, final_version: bool = False) -> str:
+        """Zip files for an acquisition.
+
+        :param scan_name: Name of acquisition.
+        :param final_version: Whether to include all files.
+        :return: Path to zip file.
+        """
+        return AcquisitionDirectory(scan_name, self.base_dir).zip_files(final_version)
+
+
 def get_files_in_zip(zip_path: str) -> list[str]:
     """Return list of files inside a zip archive.
 
@@ -442,27 +454,3 @@ def get_files_in_zip(zip_path: str) -> list[str]:
     """
     scan_zip = zipfile.ZipFile(zip_path)
     return [os.path.normpath(i) for i in scan_zip.namelist()]
-
-
-class TimelapseInfo(AcquisitionInfo):
-    pass
-
-
-class TimelapseDirectoryManager(AcquisitionDirectoryManager):
-    DEFAULT_FOLDER_NAME = "timelapse"
-
-
-class TimelapseDirectory(AcquisitionDirectory):
-    def acquisition_info(self) -> Optional[TimelapseInfo]:
-        metadata = self.load_metadata()
-
-        return TimelapseInfo(
-            name=self.name,
-            created=self.created_time,
-            modified=self.modified_time(),
-            duration=(
-                metadata.duration.total_seconds()
-                if metadata and metadata.duration
-                else None
-            ),
-        )
