@@ -26,14 +26,23 @@ OFM_LOG_FILE: Optional[str] = None
 def configure_logging(log_folder: str) -> None:
     """Configure logging for the server while it is running.
 
-    This modifies the root logger to have a rotating file handler and
-    adds a custom handler that prints and stores all records except
-    ``uvicorn.access`` logs.
+    This sets up the root logger at DEBUG level and adds two handlers:
+    1. OFM_HANDLER: prints and stores logs for access by the server UI,
+       excluding 'uvicorn.access' logs and suppressing DEBUG messages
+       from the 'sangaboard' package. Has a maximum number of messages
+       to include.
+    2. RotatingFileHandler: writes all logs to a file, including
+       'uvicorn.access' logs, without filtering sangaboard DEBUGs. Has a
+       maximum number of bytes, and makes a limited number of backups of
+       rotated logs. Intended to always be longer and more indepth than
+       OFM_HANDLER.
 
     It is important not to let Uvicorn override these settings.
+
+    :param log_folder: directory where the server log file should be stored
     """
     root_logger = logging.getLogger()
-    root_logger.setLevel(logging.INFO)
+    root_logger.setLevel(logging.DEBUG)
     # Explicitly make OFM_LOG_FILE a global so it can be updated based on log settings
     # This requires silencing PLW0603 which disallows globals.
     global OFM_LOG_FILE  # noqa: PLW0603
@@ -44,6 +53,7 @@ def configure_logging(log_folder: str) -> None:
     ofm_format_str = "[%(asctime)s] [%(levelname)s] %(message)s"
     OFM_HANDLER.setFormatter(logging.Formatter(ofm_format_str))
     OFM_HANDLER.addFilter(UvicornAccessFilter())
+    OFM_HANDLER.addFilter(SuppressSangaboardDebug())
     root_logger.addHandler(OFM_HANDLER)
 
     try:
@@ -63,7 +73,7 @@ def configure_logging(log_folder: str) -> None:
     except PermissionError as e:
         LOGGER.error(f"Cannot create log file at {OFM_LOG_FILE}: {e}")
 
-    LOGGER.info("OFM server root logger has been set up at INFO level")
+    LOGGER.info("OFM server root logger has been set up at DEBUG level")
 
 
 def retrieve_log() -> PlainTextResponse:
@@ -110,7 +120,7 @@ class OFMLogFileFormatter(logging.Formatter):
         due to the noise. The other is ``uvicorn.error`` for more important messages.
         However, ``uvicorn.error`` is used for expected messages that are not errors,
         such as server start up. This can lead to people erroneously thinking that
-        there is an error with their miroscope.
+        there is an error with their microscope.
         """
         if record.name == "uvicorn.error" and record.levelno < logging.ERROR:
             record.name = "uvicorn"
@@ -120,10 +130,10 @@ class OFMLogFileFormatter(logging.Formatter):
 class OFMHandler(logging.Handler):
     """A logging.Handler that stores the most recent logs for access by the server."""
 
-    def __init__(self, level: int = logging.INFO, max_logs: int = 250) -> None:
+    def __init__(self, level: int = logging.DEBUG, max_logs: int = 250) -> None:
         """Initialise the handler with a set logging level and message buffer size.
 
-        :param level: The level of logs captured. As standard logs of INFO and above
+        :param level: The level of logs captured. As standard, logs of DEBUG and above
             are captured.
         :param max_logs: The maximum number of logs to hold in memory. This sets
             how many can be returned over HTTP.
@@ -167,6 +177,14 @@ class UvicornAccessFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         """Return False if record is from "uvicorn.access"."""
         return not record.name.startswith("uvicorn.access")
+
+
+class SuppressSangaboardDebug(logging.Filter):
+    """A logging filter to filter out sangaboard debugs."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Return False if record is from sangaboard and is at level DEBUG."""
+        return not (record.levelno == logging.DEBUG and "sangaboard" in record.pathname)
 
 
 OFM_HANDLER = OFMHandler()
