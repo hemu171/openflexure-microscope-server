@@ -40,6 +40,59 @@ By default, this configuration file should be read from `/var/openflexure/settin
 
 The settings folder is, by default, `/var/openflexure/settings/` on the SD card, or `./settings/` if run elsewhere. It can be changed in the configuration file. This holds every other persistent setting. Camera settings, calibration data, default capture settings, stream resolution and so on. There is one folder per `Thing`, each with their own file. The settings files can change very regularly, and if you need to reset your settings, it's usually these files that you should remove or reset. If you delete one settings file this should reset the corresponding `Thing`, you don't have to delete the whole folder.
 
+### Configuration
+
+When starting the server, you will need to specify a configuration file, so the server knows which `Things` to load.
+
+Below is a dummy example of a configuration file used to run an OpenFlexure Microscope server:
+
+```
+{
+    "things": {
+        "camera": {
+            "class": "openflexure_microscope_server.things.camera.picamera:StreamingPiCamera2",
+            "kwargs": {
+                "camera_board": "picamera_v2"
+            }
+        },
+        "stage": "openflexure_microscope_server.things.stage.sangaboard:SangaboardThing",
+        "system": "openflexure_microscope_server.things.system:OpenFlexureSystem",
+      },
+    "settings_folder": "/var/openflexure/settings/",
+    "log_folder": "/var/openflexure/logs/"
+}
+```
+
+The configuration file tells the server:
+- Which Thing classes to load
+- How to initialise them
+- Where to store settings and logs
+
+The `things` section defines the components of your microscope system. Each entry corresponds to a Thing instance that provides hardware control or software functionality.
+
+The `settings_folder` defines where persistent settings are stored (one subfolder per Thing), and `log_folder` defines where log files are written.
+
+#### Selecting the Camera Model
+
+The camera configuration is defined here:
+```
+"camera": {
+    "class": "openflexure_microscope_server.things.camera.picamera:StreamingPiCamera2",
+    "kwargs": {
+        "camera_board": "picamera_v2"
+    }
+}
+```
+The "camera_board" argument tells the server which Raspberry Pi camera module tuning file to use.
+
+By default, `"camera_board": "picamera_v2"`
+
+This corresponds to the standard Raspberry Pi Camera Module v2, which is the most widely tested and supported configuration.
+
+You can enable support for the Raspberry Pi HQ Camera by changing `"camera_board": "picamera_v2"` to `"camera_board": "picamera_hq"`. This will load the HQ camera tuning file and configure the pipeline accordingly. **HQ camera support is currently experimental in v3.** While it can be used, it is not as thoroughly tested or supported as the standard v2 camera module. 
+
+We provide two other config files for other imaging modes. The simulation uses a simulated camera [Simulation Guide](#running-the-simulation-server-on-other-platforms) to demonstrate the software with no hardware. `ofm_config_manual.json` uses `OpenCV` to find a webcam connected to your controlling device, for a manual version of the microscope.
+
 # Developer guidelines
 
 ## Installation and set up
@@ -156,6 +209,8 @@ All of the commands below assume that you are running in the OFM virtual environ
 * To auto-format the Javascript code, run
   * `cd webapp`
   * `npm run lint`
+
+Please only commit linter changes to files that you have changed. Please don't run the linter and commit all changes, as this touches too many files and will block other development.
 
 **Before merging** please auto-format your code and also run the quality checks (linting, static analysis, and unit tests)
 
