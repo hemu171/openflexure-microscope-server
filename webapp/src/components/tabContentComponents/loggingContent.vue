@@ -116,7 +116,7 @@ export default {
   computed: {
     filteredLevels: function () {
       let cutoffIndex = this.allLevels.indexOf(this.filterLevel);
-      return this.allLevels.slice(cutoffIndex, -1);
+      return this.allLevels.slice(cutoffIndex);
     },
     filteredItems: function () {
       var items = [];
@@ -170,6 +170,7 @@ export default {
     },
     async updateLogs() {
       let response = await axios.get(this.logURI);
+      console.log(this.logURI);
       let lines = response.data.split("\n");
       let logs = [];
       let regexp = /^\[(.+?)\] \[(DEBUG|INFO|WARNING|ERROR|CRITICAL)\] (.*)$/;
