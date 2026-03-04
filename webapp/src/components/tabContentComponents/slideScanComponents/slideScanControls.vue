@@ -85,6 +85,7 @@ export default {
   },
 
   mounted() {
+    // sets visibilityChanged to true or false, which can then update settings if needed
     useIntersectionObserver(
       this.$refs.slideScanControls,
       ([{ isIntersecting }]) => {
