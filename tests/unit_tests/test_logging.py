@@ -48,7 +48,7 @@ def test_no_warnings_if_correct_permissions(caplog):
         assert len(caplog.records) == 0
         with open(ofm_logging.OFM_LOG_FILE, "r", encoding="utf-8") as log_file:
             log_txt = log_file.read()
-        assert "OFM server root logger has been set up at INFO level" in log_txt
+        assert "OFM server root logger has been set up at DEBUG level" in log_txt
         root_logger = logging.getLogger()
         assert ofm_logging.OFM_HANDLER in root_logger.handlers
 
@@ -181,7 +181,7 @@ FAKE_UVICORN_LOGGER = logging.getLogger("uvicorn.error")
 @pytest.mark.parametrize(
     ("log_command", "names_in_log", "names_not_in_log"),
     [
-        (FAKE_UVICORN_LOGGER.debug, [], ["<uvicorn>", "<uvicorn.error>"]),
+        (FAKE_UVICORN_LOGGER.debug, ["<uvicorn>"], ["<uvicorn.error>"]),
         (FAKE_UVICORN_LOGGER.info, ["<uvicorn>"], ["<uvicorn.error>"]),
         (FAKE_UVICORN_LOGGER.warning, ["<uvicorn>"], ["<uvicorn.error>"]),
         (FAKE_UVICORN_LOGGER.error, ["<uvicorn.error>"], ["<uvicorn>"]),
@@ -193,7 +193,7 @@ def test_uvicorn_error_only_says_error_on_error(
 ):
     """Check that an HTTP exception is raised if the log file cannot be accessed.
 
-    Parametrised to check: debug doesn't log, info and warning log as <uvicorn>, and
+    Parametrised to check: debug does now log, info and warning log as <uvicorn>, and
     error logs as <uvicorn.error>.
     """
     ofm_logging.OFM_HANDLER = ofm_logging.OFMHandler()
