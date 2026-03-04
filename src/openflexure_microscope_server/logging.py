@@ -19,6 +19,8 @@ from typing import Optional
 from fastapi import HTTPException
 from fastapi.responses import PlainTextResponse
 
+import sangaboard
+
 LOGGER = logging.getLogger(__name__)
 OFM_LOG_FILE: Optional[str] = None
 
@@ -184,7 +186,10 @@ class SuppressSangaboardDebug(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         """Return False if record is from sangaboard and is at level DEBUG."""
-        return not (record.levelno == logging.DEBUG and "sangaboard" in record.pathname)
+        # Get the absolute path to the installed library
+        lib_path = os.path.dirname(os.path.abspath(sangaboard.__file__))
+        # Only suppress DEBUG logs from that path
+        return not (record.levelno == logging.DEBUG and record.pathname.startswith(lib_path))
 
 
 OFM_HANDLER = OFMHandler()
