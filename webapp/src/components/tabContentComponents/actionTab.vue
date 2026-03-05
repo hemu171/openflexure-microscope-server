@@ -23,7 +23,7 @@
           v-if="!taskRunning"
           type="button"
           class="uk-button uk-width-1-1 uk-position-relative"
-          @click="$emit('closeTask')"
+          @click="closeTask"
         >
           Close
         </button>
@@ -88,6 +88,15 @@ export default {
   computed: {
     taskRunning() {
       return (this.taskStatus == "running") | (this.taskStatus == "pending");
+    },
+  },
+
+  methods: {
+    closeTask() {
+      // Reset task status to pending so that it is re-read next time an action starts.
+      this.taskStatus = "pending";
+      this.log = [];
+      this.$emit("closeTask");
     },
   },
 };
