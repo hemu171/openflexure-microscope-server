@@ -8,7 +8,7 @@ import shutil
 import threading
 import zipfile
 from datetime import datetime, timedelta
-from typing import Any, Optional, Self
+from typing import Any, Generic, Optional, Self, Sequence, Type, TypeVar
 
 from pydantic import (
     BaseModel,
@@ -130,11 +130,14 @@ class BaseAcquisitionData(BaseModel):
         return f"{hrs}:{mins:02}:{secs:02}"
 
 
-class AcquisitionDirectory:
+T = TypeVar("T", bound=BaseAcquisitionData)
+
+
+class AcquisitionDirectory(Generic[T]):
     """Represent a single acquisition directory."""
 
     METADATA_FILENAME = "acquisition_data.json"
-    METADATA_MODEL = BaseAcquisitionData
+    METADATA_MODEL: type[T]
 
     def __init__(self, name: str, base_dir: str) -> None:
         """Initialise acquisition directory wrapper.
@@ -321,8 +324,8 @@ class AcquisitionDirectoryManager:
     """A class for managing interactions with data acquisition directories."""
 
     DEFAULT_FOLDER_NAME = "acquisition"
-    DIRECTORY_CLASS = AcquisitionDirectory
-    DIRECTORY_CLASS_TYPE = type(DIRECTORY_CLASS)
+    DIRECTORY_CLASS: Type[AcquisitionDirectory] = AcquisitionDirectory
+    INFO_CLASS: Type[AcquisitionInfo] = AcquisitionInfo
 
     def __init__(self, base_dir: str) -> None:
         """Initialise the directory manager.
@@ -388,7 +391,7 @@ class AcquisitionDirectoryManager:
         return f"{base_name}_{number:0{ZERO_PAD_DIGITS}d}"
 
     @requires_lock
-    def new_acquisition_dir(self, name: Optional[str]) -> DIRECTORY_CLASS:
+    def new_acquisition_dir(self, name: Optional[str]) -> AcquisitionDirectory:
         """Create a new acquisition directory.
 
         :param name: Desired base name.
@@ -423,13 +426,13 @@ class AcquisitionDirectoryManager:
     @requires_lock
     def all_acquisitions_info(
         self, ongoing: Optional[str] = None
-    ) -> list[DIRECTORY_CLASS_TYPE]:
+    ) -> Sequence[AcquisitionInfo]:
         """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
-        acquisitions: list[self.DIRECTORY_CLASS] = []
-        for acqusition_name in self.all_acquisitions:
-            # If the acqusition is ongoing send flag to skip reading the json data
-            skip_json = acqusition_name == ongoing
-            acquisition_dir = self.DIRECTORY_CLASS(acqusition_name, self.base_dir)
+        acquisitions: list[AcquisitionInfo] = []
+        for acquisition_name in self.all_acquisitions:
+            # If the acquisition is ongoing send flag to skip reading the json data
+            skip_json = acquisition_name == ongoing
+            acquisition_dir = self.DIRECTORY_CLASS(acquisition_name, self.base_dir)
             info = acquisition_dir.acquisition_info(skip_json=skip_json)
             if info is not None:
                 acquisitions.append(info)

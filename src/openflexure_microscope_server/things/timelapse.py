@@ -10,7 +10,7 @@ import os
 import threading
 import time
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 from fastapi import HTTPException
 
@@ -58,7 +58,7 @@ class TimelapseInfo(AcquisitionInfo):
     thumbnail: Optional[str] = None
 
 
-class TimelapseDirectory(AcquisitionDirectory):
+class TimelapseDirectory(AcquisitionDirectory[TimeLapseSettingsModel]):
     """A class for managing interations with timelapse directories."""
 
     METADATA_FILENAME = "timelapse.json"
@@ -113,7 +113,6 @@ class TimeLapseThing(OFMThing):
         """
         super().__init__(thing_server_interface)
         self._run_lock = threading.Lock()
-        self.ongoing_timelapse: TimelapseDirectory | None = None
 
     def __enter__(self) -> TimeLapseThing:
         """Set up the TimeLapseThing when entering a context manager.
@@ -207,7 +206,7 @@ class TimeLapseThing(OFMThing):
         )
 
     @lt.property
-    def timelapses(self) -> list[TimelapseInfo]:
+    def timelapses(self) -> Sequence[TimelapseInfo]:
         """Return a list of all timelapses on the microscope."""
         return self._dir_manager.all_acquisitions_info()
 
