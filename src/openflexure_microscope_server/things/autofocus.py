@@ -91,25 +91,6 @@ class SmartStackParams(StackParams):
     (May fail with thick samples)
     """
 
-    origin: StackOrigin = StackOrigin.START
-    """Where the stack is positioned relative to the current z position."""
-
-
-class SmartStackParams(StackParams):
-    """A class for holding smart stack parameters, and returning computed ones."""
-
-    min_images_to_test: int
-
-    save_on_failure: bool = False
-    """Whether to save an image even if no focus was found."""
-
-    check_turning_points: bool = True
-    """
-    Whether to check the number of turning points in
-    the sharpnesses of the images in the stack is exactly 1.
-    (May fail with thick samples)
-    """
-
     stack_height_limit: int = 15
     """
     How many images can be appended to the stack after the predicted peak to test

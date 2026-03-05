@@ -20,7 +20,7 @@ from typing import Annotated, Any, Literal, Mapping, Optional, Self, Tuple
 import numpy as np
 import piexif
 from PIL import Image
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
