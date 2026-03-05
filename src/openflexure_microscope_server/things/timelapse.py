@@ -155,8 +155,10 @@ class TimeLapseThing(OFMThing):
             + self.duration_seconds
         )
 
-    autofocus_dz: int = lt.setting(default=1000, ge=0, le=3000)
+    autofocus_dz: int = lt.setting(default=1000, ge=400, le=3000)
     """Z range in steps over which autofocus is performed."""
+
+    autofocus_enabled: bool = lt.setting(default=False)
 
     save_resolution: tuple[int, int] = lt.setting(default=(1640, 1232))
     """Image resolution for saved captures (width, height)."""
@@ -357,5 +359,10 @@ class TimeLapseThing(OFMThing):
                 self, "duration_seconds", label="Timelapse Duration (seconds)"
             ),
             property_control_for(self, "dt", label="Time Between Captures (seconds)"),
-            property_control_for(self, "autofocus_dz", label="Autofocus Range (steps)"),
+            property_control_for(
+                self, "autofocus_enabled", label="Autofocus before each capture"
+            ),
+            property_control_for(
+                self, "autofocus_dz", label="Autofocus Range (steps), if enabled"
+            ),
         ]
