@@ -176,7 +176,7 @@ export default {
         },
         {
           id: "scan-list",
-          title: "Scan List",
+          title: "Gallery",
           icon: "photo_library",
           component: markRaw(scanListContent),
           requiredThings: ["smart_scan"],

@@ -272,17 +272,17 @@ class ScanDirectoryManager(AcquisitionDirectoryManager):
     def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[ScanInfo]:
         """Return a list of ScanInfo objects for all of the given acquisitions."""
         acquisitions: list[ScanInfo] = []
-        for acqusition_name in self.all_acquisitions:
-            # If the acqusition is ongoing send flag to skip reading the json data
-            skip_json = acqusition_name == ongoing
-            acquisition_dir = ScanDirectory(acqusition_name, self.base_dir)
+        for acquisition_name in self.all_acquisitions:
+            # If the acquisition is ongoing send flag to skip reading the json data
+            skip_json = acquisition_name == ongoing
+            acquisition_dir = ScanDirectory(acquisition_name, self.base_dir)
             info = acquisition_dir.acquisition_info(skip_json=skip_json)
             if info is not None:
                 acquisitions.append(info)
         return acquisitions
 
 
-class ScanDirectory(AcquisitionDirectory):
+class ScanDirectory(AcquisitionDirectory[BaseScanData]):
     """A class for handling interactions with scan directories."""
 
     METADATA_FILENAME = "scan_data.json"

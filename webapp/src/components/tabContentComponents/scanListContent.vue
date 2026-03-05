@@ -20,6 +20,7 @@
         <div class="uk-grid">
           <div class="scan-list-button">
             <action-button
+              v-if="galleryMode=='scans'"
               class="uk-width-1-1"
               thing="smart_scan"
               action="stitch_all_scans"
