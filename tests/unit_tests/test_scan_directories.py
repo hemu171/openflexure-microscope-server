@@ -12,13 +12,15 @@ from collections import namedtuple
 
 import pytest
 
+from openflexure_microscope_server.data_handling import (
+    NotEnoughFreeSpaceError,
+    get_files_in_zip,
+)
 from openflexure_microscope_server.scan_directories import (
     SCAN_DATA_FILENAME,
-    NotEnoughFreeSpaceError,
     ScanDirectory,
     ScanDirectoryManager,
     ScanInfo,
-    get_files_in_zip,
 )
 
 from .test_scan_data import (
