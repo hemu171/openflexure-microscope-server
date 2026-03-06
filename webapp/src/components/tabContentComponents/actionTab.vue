@@ -1,5 +1,5 @@
 <template>
-  <div uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
+  <div ref="actionTab" uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
     <div class="control-component uk-padding-small">
       <div v-if="!taskStarted" class="uk-padding-small">
         <slot name="controls"></slot>
@@ -40,6 +40,7 @@
 import actionLogDisplay from "../labThingsComponents/actionLogDisplay.vue";
 import MiniStreamDisplay from "../genericComponents/miniStreamDisplay.vue";
 import ActionButton from "../labThingsComponents/actionButton.vue";
+import { useIntersectionObserver } from "@vueuse/core";
 
 export default {
   name: "ActionTab",
@@ -75,13 +76,14 @@ export default {
     },
   },
 
-  emits: ["closeTask", "completed"],
+  emits: ["closeTask", "completed", "actionStartedExternally"],
 
   data() {
     return {
       taskStatus: "pending",
       progress: null,
       log: [],
+      pollTimer: null,
     };
   },
 
@@ -91,12 +93,61 @@ export default {
     },
   },
 
+  mounted() {
+    useIntersectionObserver(
+      this.$refs.actionTab,
+      ([{ isIntersecting }]) => {
+        this.visibilityChanged(isIntersecting);
+      },
+      {
+        threshold: 0.0, // Adjust as needed
+      },
+    );
+  },
+
   methods: {
-    closeTask() {
-      // Reset task status to pending so that it is re-read next time an action starts.
+    /**
+     * Reset the data needed for actions to be polled.
+     */
+    resetData() {
       this.taskStatus = "pending";
       this.log = [];
+    },
+    closeTask() {
+      // Reset task status to pending so that it is re-read next time an action starts.
+      this.resetData();
       this.$emit("closeTask");
+    },
+    visibilityChanged(isVisible) {
+      this.isVisible = isVisible;
+
+      if (this.isVisible) {
+        this.startTimer();
+      } else {
+        this.stopTimer();
+      }
+    },
+    startTimer() {
+      if (this.pollTimer) return;
+
+      this.pollTimer = setInterval(() => {
+        this.checkIfStartedExternally();
+      }, 1000);
+    },
+    stopTimer() {
+      if (!this.pollTimer) return;
+
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    },
+    async checkIfStartedExternally() {
+      if (!this.taskStarted | !this.taskRunning) {
+        const ongoingTask = await this.getOngingAction(this.thing, this.action);
+        if (ongoingTask) {
+          this.resetData();
+          this.$emit("actionStartedExternally");
+        }
+      }
     },
   },
 };
