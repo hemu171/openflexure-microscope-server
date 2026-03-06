@@ -58,11 +58,12 @@ class TimelapseInfo(AcquisitionInfo):
     thumbnail: Optional[str] = None
 
 
-class TimelapseDirectory(AcquisitionDirectory[TimeLapseSettingsModel]):
-    """A class for managing interations with timelapse directories."""
+class TimelapseDirectory(AcquisitionDirectory[TimeLapseSettingsModel, TimelapseInfo]):
+    """A class for managing interactions with timelapse directories."""
 
     METADATA_FILENAME = "timelapse.json"
     METADATA_MODEL = TimeLapseSettingsModel
+    INFO_CLASS = TimelapseInfo
 
     def acquisition_info(self, skip_json: bool = False) -> Optional[TimelapseInfo]:
         """Return information about the timelapse if present.
@@ -74,7 +75,7 @@ class TimelapseDirectory(AcquisitionDirectory[TimeLapseSettingsModel]):
         thumb_path = os.path.join(self.dir_path, "img_00000.jpeg")
         thumb_exists = os.path.exists(thumb_path)
 
-        return TimelapseInfo(
+        return self.INFO_CLASS(
             name=self.name,
             created=self.created_time,
             modified=self.modified_time(),

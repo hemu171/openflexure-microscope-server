@@ -8,7 +8,7 @@ import shutil
 import threading
 import zipfile
 from datetime import datetime, timedelta
-from typing import Any, Generic, Optional, Self, Sequence, Type, TypeVar
+from typing import Any, Generic, Optional, Self, Sequence, TypeVar
 
 from pydantic import (
     BaseModel,
@@ -130,14 +130,16 @@ class BaseAcquisitionData(BaseModel):
         return f"{hrs}:{mins:02}:{secs:02}"
 
 
-T = TypeVar("T", bound=BaseAcquisitionData)
+DataT = TypeVar("DataT", bound=BaseAcquisitionData)
+InfoT = TypeVar("InfoT", bound=AcquisitionInfo)
 
 
-class AcquisitionDirectory(Generic[T]):
+class AcquisitionDirectory(Generic[DataT, InfoT]):
     """Represent a single acquisition directory."""
 
     METADATA_FILENAME = "acquisition_data.json"
-    METADATA_MODEL: type[T]
+    METADATA_MODEL: type[DataT]
+    INFO_CLASS: type[InfoT]
 
     def __init__(self, name: str, base_dir: str) -> None:
         """Initialise acquisition directory wrapper.
@@ -200,7 +202,7 @@ class AcquisitionDirectory(Generic[T]):
                 files.append(os.path.relpath(full_path, self.dir_path))
         return files
 
-    def save_metadata(self, data: BaseAcquisitionData) -> None:
+    def save_metadata(self, data: DataT) -> None:
         """Save metadata JSON file.
 
         :param data: Metadata model instance.
@@ -210,7 +212,7 @@ class AcquisitionDirectory(Generic[T]):
         with open(self.metadata_path, "w", encoding="utf-8") as f:
             f.write(data.model_dump_json(indent=4))
 
-    def load_metadata(self) -> Optional[BaseAcquisitionData]:
+    def load_metadata(self) -> Optional[DataT]:
         """Load metadata from JSON.
 
         :return: Parsed BaseAcquisitionData or None if invalid.
@@ -284,7 +286,7 @@ class AcquisitionDirectory(Generic[T]):
         except (json.decoder.JSONDecodeError, IOError):
             return None
 
-    def get_data(self) -> Optional[BaseAcquisitionData]:
+    def get_data(self) -> Optional[DataT]:
         """Return the scan data from the json file as a BaseAcquisitionData model.
 
         :return: The data as a BaseAcquisitionData model or None if it couldn't be loaded or
@@ -300,7 +302,7 @@ class AcquisitionDirectory(Generic[T]):
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
 
-    def acquisition_info(self, skip_json: bool = False) -> Optional[AcquisitionInfo]:
+    def acquisition_info(self, skip_json: bool = False) -> Optional[InfoT]:
         """Return information about the acquisition if present.
 
         :param skip_json: whether to skip reading the json file associated with
@@ -312,7 +314,7 @@ class AcquisitionDirectory(Generic[T]):
             if acquisition_data is None or acquisition_data.duration is None
             else acquisition_data.duration.total_seconds()
         )
-        return AcquisitionInfo(
+        return self.INFO_CLASS(
             name=self.name,
             created=self.created_time,
             modified=self.modified_time(),
@@ -320,12 +322,14 @@ class AcquisitionDirectory(Generic[T]):
         )
 
 
-class AcquisitionDirectoryManager:
+DirT = TypeVar("DirT", bound="AcquisitionDirectory[Any, Any]")
+
+
+class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
     """A class for managing interactions with data acquisition directories."""
 
     DEFAULT_FOLDER_NAME = "acquisition"
-    DIRECTORY_CLASS: Type[AcquisitionDirectory] = AcquisitionDirectory
-    INFO_CLASS: Type[AcquisitionInfo] = AcquisitionInfo
+    DIRECTORY_CLASS: type[DirT]
 
     def __init__(self, base_dir: str) -> None:
         """Initialise the directory manager.
@@ -391,7 +395,7 @@ class AcquisitionDirectoryManager:
         return f"{base_name}_{number:0{ZERO_PAD_DIGITS}d}"
 
     @requires_lock
-    def new_acquisition_dir(self, name: Optional[str]) -> AcquisitionDirectory:
+    def new_acquisition_dir(self, name: Optional[str]) -> DirT:
         """Create a new acquisition directory.
 
         :param name: Desired base name.
@@ -424,11 +428,9 @@ class AcquisitionDirectoryManager:
             )
 
     @requires_lock
-    def all_acquisitions_info(
-        self, ongoing: Optional[str] = None
-    ) -> Sequence[AcquisitionInfo]:
+    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> Sequence[InfoT]:
         """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
-        acquisitions: list[AcquisitionInfo] = []
+        acquisitions: list[InfoT] = []
         for acquisition_name in self.all_acquisitions:
             # If the acquisition is ongoing send flag to skip reading the json data
             skip_json = acquisition_name == ongoing
@@ -446,7 +448,7 @@ class AcquisitionDirectoryManager:
         :param final_version: Whether to include all files.
         :return: Path to zip file.
         """
-        return AcquisitionDirectory(scan_name, self.base_dir).zip_files(final_version)
+        return self.DIRECTORY_CLASS(scan_name, self.base_dir).zip_files(final_version)
 
 
 def get_files_in_zip(zip_path: str) -> list[str]:
