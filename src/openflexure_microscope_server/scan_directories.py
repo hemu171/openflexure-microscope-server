@@ -1,12 +1,11 @@
 """Functionality to manage file system operations for scan directories."""
 
-import json
 import logging
 import os
 import re
 import threading
 import zipfile
-from typing import Any, Mapping, Optional, Self
+from typing import Mapping, Optional, Self
 
 from pydantic import (
     ConfigDict,
@@ -15,8 +14,6 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-
-import labthings_fastapi as lt
 
 from openflexure_microscope_server.data_handling import (
     AcquisitionDirectory,
@@ -28,7 +25,6 @@ from openflexure_microscope_server.data_handling import (
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.utilities import (
     requires_lock,
-    save_invocation_logs,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -236,11 +232,6 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
             return os.path.join(self.images_dir, SCAN_DATA_FILENAME)
         return None
 
-    @property
-    def created_time(self) -> float:
-        """The time the directory was created on disk."""
-        return os.path.getctime(self.dir_path)
-
     def get_scan_files(self) -> list[str]:
         """Return a list of the files in the images dir."""
         if self.images_dir is None:
@@ -285,33 +276,13 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
             return None
         return stitches[0]
 
-    def get_modified_time(self) -> float:
-        """Return the modified time of the directory."""
-        return max(os.stat(root).st_mtime for root, _, _ in os.walk(self.dir_path))
-
-    def _get_scan_data_dict(self) -> Optional[dict[str, Any]]:
-        """Return the scan data from the json file as a dictionary.
-
-        This is safer than get_scan_data for older scans before a defined model was
-        used.
-
-        :return: The data as a dictionary or None if it couldn't be loaded.
-        """
-        if self.scan_data_path is None:
-            return None
-        try:
-            with open(self.scan_data_path, "r", encoding="utf-8") as data_file:
-                return json.load(data_file)
-        except (json.decoder.JSONDecodeError, IOError):
-            return None
-
     def get_scan_data(self) -> Optional[HistoricScanData]:
         """Return the scan data from the json file as a HistoricScanData model.
 
         :return: The data as a HistoricScanData model or None if it couldn't be loaded or
             valdiated.
         """
-        data_dict = self._get_scan_data_dict()
+        data_dict = self._get_metadata_dict()
         if data_dict is None:
             LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
@@ -348,25 +319,6 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
             dzi=dzi,
         )
 
-    def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:
-        """Return a list of all files in the scan dir relative to the dir.
-
-        :param skip_dirs: Skip any file in a directory that is on this list. The list
-            should be the basename of the directory. e.g. "scan_0001_files" not
-            "images/scan_0001_files"
-        """
-        if skip_dirs is None:
-            skip_dirs = []
-        files = []
-        for file_root, dirs, filenames in os.walk(self.dir_path, topdown=True):
-            # Skip any skipped directories.
-            # Note: we must use slice assignment to edit in place.
-            dirs[:] = [d for d in dirs if d not in skip_dirs]
-            for filename in filenames:
-                full_path = os.path.join(file_root, filename)
-                files.append(os.path.relpath(full_path, self.dir_path))
-        return files
-
     def save_scan_data(self, scan_data: BaseScanData) -> None:
         """Save the scan data for this scan to disk."""
         if self.scan_data_path is None:
@@ -376,19 +328,6 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
 
         with open(self.scan_data_path, "w", encoding="utf-8") as f:
             f.write(scan_data.model_dump_json(indent=4))
-
-    def save_scan_log(self, thing: lt.Thing) -> None:
-        """Save the scan log to file.
-
-        :param thing: The SmartScanThing. This is needed to exxtract the logs from the
-            LabThings server.
-        """
-        self._log_saved_at = save_invocation_logs(
-            filename=os.path.join(self.dir_path, "log.txt"),
-            thing=thing,
-            last_saved=self._log_saved_at,
-            append=True,
-        )
 
     def zip_files(self, final_version: bool = False) -> str:
         """Zips any images from the scan not yet zipped, return full path to zip.

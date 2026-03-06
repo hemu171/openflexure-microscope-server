@@ -262,11 +262,8 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
                 scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
         return zip_fname
 
-    def _get_scan_data_dict(self) -> Optional[dict[str, Any]]:
-        """Return the scan data from the json file as a dictionary.
-
-        This is safer than get_scan_data for older scans before a defined model was
-        used.
+    def _get_metadata_dict(self) -> Optional[dict[str, Any]]:
+        """Return the metadata data from the json file as a dictionary.
 
         :return: The data as a dictionary or None if it couldn't be loaded.
         """
@@ -284,7 +281,7 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
         :return: The data as a BaseAcquisitionData model or None if it couldn't be loaded or
             valdiated.
         """
-        data_dict = self._get_scan_data_dict()
+        data_dict = self._get_metadata_dict()
         if data_dict is None:
             LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
