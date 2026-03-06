@@ -430,14 +430,12 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
         self.logger.info(
             f"Scanning with steps of dx={base_kwargs['dx']} and dy={base_kwargs['dy']}."
         )
-        autofocus_params = AutofocusParams(dz=self.autofocus_dz)
 
         return HistoScanSettingsModel(
             **base_kwargs,
             max_dist=self.max_range,
             skip_background=self.skip_background,
             smart_stack_params=self.create_smart_stack_params(),
-            autofocus_params=autofocus_params,
         )
 
     def create_smart_stack_params(

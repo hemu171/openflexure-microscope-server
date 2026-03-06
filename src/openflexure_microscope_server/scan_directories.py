@@ -140,6 +140,10 @@ class HistoricScanData(BaseScanData):
     @classmethod
     def coerce_legacy(cls, data: dict) -> dict:
         """Coerce any scan data from before version 2 into the version 2 format."""
+        # For backwards compatibility: use "name" if only "scan_name" exists
+        if "name" not in data and "scan_name" in data:
+            data["name"] = data.pop("scan_name")
+
         # Before the current version no schema_version was set
         if "schema_version" in data:
             return data
@@ -178,115 +182,12 @@ class HistoricScanData(BaseScanData):
         return data
 
 
-class ScanDirectoryManager(AcquisitionDirectoryManager):
-    """A class for managing interactions with scan directories."""
-
-    DEFAULT_FOLDER_NAME = "scan"
-    METADATA_MODEL = ScanInfo
-
-    def __init__(self, base_dir: str) -> None:
-        """Initialise the scan directory manager.
-
-        :param base_dir: Path of the directory that holds all scans.
-        """
-        self._base_dir = base_dir
-        if not os.path.exists(self._base_dir):
-            os.makedirs(self._base_dir)
-        self._lock = threading.RLock()
-
-    def img_dir_for(self, scan_name: str) -> str:
-        """Return the path for the image dir for a given scan name.
-
-        Returns the path even if it doesn't exist
-        """
-        return os.path.join(self._base_dir, scan_name, IMG_DIR_NAME)
-
-    @requires_lock
-    def get_file_path_from(
-        self, scan_name: str, filename: str, check_exists: bool = False
-    ) -> Optional[str]:
-        """Return the full file path for the file within a scan directory.
-
-        If check_exists is True then None will be returned if the file does
-        not exist.
-        """
-        file_path = os.path.join(self.path_for(scan_name), filename)
-        if check_exists and not os.path.exists(file_path):
-            return None
-        return file_path
-
-    @requires_lock
-    def get_file_path_from_img_dir(
-        self, scan_name: str, filename: str, check_exists: bool = False
-    ) -> Optional[str]:
-        """Return the full file path for the file within a scan directory.
-
-        If check_exists is True, None is returned if the file does not exist. If False
-        then the path is returned anyway
-        """
-        file_path = os.path.join(self.img_dir_for(scan_name), filename)
-        if check_exists and not os.path.exists(file_path):
-            return None
-        return file_path
-
-    def get_final_stitch_path(self, scan_name: str) -> Optional[str]:
-        """Return the file full path for the final stitch.
-
-        If no final stitch is found, return None
-        """
-        stitch_fname = ScanDirectory(scan_name, self.base_dir).get_final_stitch_name()
-        if stitch_fname is None:
-            return None
-        return self.get_file_path_from_img_dir(scan_name, stitch_fname)
-
-    @requires_lock
-    def get_scan_data_path(self, scan_name: str) -> Optional[str]:
-        """Return the file full path scan data JSON file.
-
-        If no scan data JSON file is found, return None
-        """
-        scan_data_path = ScanDirectory(scan_name, self.base_dir).scan_data_path
-        if scan_data_path is None:
-            return None
-        if not os.path.isfile(scan_data_path):
-            return None
-        return scan_data_path
-
-    def get_scan_data(self, scan_name: str) -> Optional[HistoricScanData]:
-        """Return the scan data read from a JSON file as a dict."""
-        return ScanDirectory(scan_name, self.base_dir).get_scan_data()
-
-    @requires_lock
-    def new_acquisition_dir(self, name: Optional[str]) -> "ScanDirectory":
-        """Create a new acquisition directory.
-
-        :param name: Desired base name.
-        :return: ScanDirectory instance.
-        """
-        full_name = self._unique_name(name)
-        os.makedirs(self.path_for(full_name))
-        os.makedirs(os.path.join(self.path_for(full_name), IMG_DIR_NAME))
-        return ScanDirectory(full_name, self.base_dir)
-
-    @requires_lock
-    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[ScanInfo]:
-        """Return a list of ScanInfo objects for all of the given acquisitions."""
-        acquisitions: list[ScanInfo] = []
-        for acquisition_name in self.all_acquisitions:
-            # If the acquisition is ongoing send flag to skip reading the json data
-            skip_json = acquisition_name == ongoing
-            acquisition_dir = ScanDirectory(acquisition_name, self.base_dir)
-            info = acquisition_dir.acquisition_info(skip_json=skip_json)
-            if info is not None:
-                acquisitions.append(info)
-        return acquisitions
-
-
-class ScanDirectory(AcquisitionDirectory[BaseScanData]):
+class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
     """A class for handling interactions with scan directories."""
 
     METADATA_FILENAME = "scan_data.json"
     METADATA_MODEL = BaseScanData
+    INFO_CLASS = ScanInfo
 
     def __init__(self, name: str, base_dir: str) -> None:
         """Initialise the scan directory.
@@ -486,3 +387,109 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData]):
             last_saved=self._log_saved_at,
             append=True,
         )
+
+
+class ScanDirectoryManager(AcquisitionDirectoryManager[ScanDirectory, ScanInfo]):
+    """A class for managing interactions with scan directories."""
+
+    DEFAULT_FOLDER_NAME = "scan"
+    DIRECTORY_CLASS = ScanDirectory
+
+    def __init__(self, base_dir: str) -> None:
+        """Initialise the scan directory manager.
+
+        :param base_dir: Path of the directory that holds all scans.
+        """
+        self._base_dir = base_dir
+        if not os.path.exists(self._base_dir):
+            os.makedirs(self._base_dir)
+        self._lock = threading.RLock()
+
+    def img_dir_for(self, scan_name: str) -> str:
+        """Return the path for the image dir for a given scan name.
+
+        Returns the path even if it doesn't exist
+        """
+        return os.path.join(self._base_dir, scan_name, IMG_DIR_NAME)
+
+    @requires_lock
+    def get_file_path_from(
+        self, scan_name: str, filename: str, check_exists: bool = False
+    ) -> Optional[str]:
+        """Return the full file path for the file within a scan directory.
+
+        If check_exists is True then None will be returned if the file does
+        not exist.
+        """
+        file_path = os.path.join(self.path_for(scan_name), filename)
+        if check_exists and not os.path.exists(file_path):
+            return None
+        return file_path
+
+    @requires_lock
+    def get_file_path_from_img_dir(
+        self, scan_name: str, filename: str, check_exists: bool = False
+    ) -> Optional[str]:
+        """Return the full file path for the file within a scan directory.
+
+        If check_exists is True, None is returned if the file does not exist. If False
+        then the path is returned anyway
+        """
+        file_path = os.path.join(self.img_dir_for(scan_name), filename)
+        if check_exists and not os.path.exists(file_path):
+            return None
+        return file_path
+
+    def get_final_stitch_path(self, scan_name: str) -> Optional[str]:
+        """Return the file full path for the final stitch.
+
+        If no final stitch is found, return None
+        """
+        stitch_fname = self.DIRECTORY_CLASS(
+            scan_name, self.base_dir
+        ).get_final_stitch_name()
+        if stitch_fname is None:
+            return None
+        return self.get_file_path_from_img_dir(scan_name, stitch_fname)
+
+    @requires_lock
+    def get_scan_data_path(self, scan_name: str) -> Optional[str]:
+        """Return the file full path scan data JSON file.
+
+        If no scan data JSON file is found, return None
+        """
+        scan_data_path = self.DIRECTORY_CLASS(scan_name, self.base_dir).scan_data_path
+        if scan_data_path is None:
+            return None
+        if not os.path.isfile(scan_data_path):
+            return None
+        return scan_data_path
+
+    def get_scan_data(self, scan_name: str) -> Optional[HistoricScanData]:
+        """Return the scan data read from a JSON file as a dict."""
+        return self.DIRECTORY_CLASS(scan_name, self.base_dir).get_scan_data()
+
+    @requires_lock
+    def new_acquisition_dir(self, name: Optional[str]) -> "ScanDirectory":
+        """Create a new acquisition directory.
+
+        :param name: Desired base name.
+        :return: ScanDirectory instance.
+        """
+        full_name = self._unique_name(name)
+        os.makedirs(self.path_for(full_name))
+        os.makedirs(os.path.join(self.path_for(full_name), IMG_DIR_NAME))
+        return self.DIRECTORY_CLASS(full_name, self.base_dir)
+
+    @requires_lock
+    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[ScanInfo]:
+        """Return a list of ScanInfo objects for all of the given acquisitions."""
+        acquisitions: list[ScanInfo] = []
+        for acquisition_name in self.all_acquisitions:
+            # If the acquisition is ongoing send flag to skip reading the json data
+            skip_json = acquisition_name == ongoing
+            acquisition_dir = self.DIRECTORY_CLASS(acquisition_name, self.base_dir)
+            info = acquisition_dir.acquisition_info(skip_json=skip_json)
+            if info is not None:
+                acquisitions.append(info)
+        return acquisitions
