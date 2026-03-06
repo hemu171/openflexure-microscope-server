@@ -240,12 +240,7 @@ export default {
      *
      */
     async checkExistingTasks() {
-      let response = await this.findOngoingActions(this.thing, this.action);
-      // Exit if response is null, due to an error.
-      if (response == null) return;
-      // Check for a task that is ongoing.
-      // We can't handle multiple tasks ongoing, so this picks the first.
-      const ongoingTask = response.data.find((t) => ["pending", "running"].includes(t.status));
+      const ongoingTask = await this.getOngingAction(this.thing, this.action);
       if (ongoingTask) {
         // There is a started task
         this.taskStarted = true;
@@ -275,7 +270,6 @@ export default {
       this.$emit("submit", this.submitData);
       // Send a request to start a task
       this.taskStarted = true;
-      this.$emit("taskStarted");
       let response;
       try {
         response = await this.invokeAction(
@@ -289,6 +283,9 @@ export default {
         this.onTaskEnd();
         return;
       }
+      // Wait until after the task is acknowledged before confirming to parent
+      // component that the task is started.
+      this.$emit("taskStarted");
       if (this.modalProgress) {
         this.$refs.statusModal.show();
       }
