@@ -7,6 +7,7 @@
     :task-info-stream="displayImageOnRight"
     @completed="onScanCompleted"
     @close-task="closeTask"
+    @action-started-externally="startScanning"
   >
     <!-- MainView -->
     <img
@@ -110,7 +111,9 @@ export default {
       this.lastStitchedImage = null;
       this.scanning = true;
       this.scanComplete = false;
-      setTimeout(this.pollScan, 1000);
+      ((this.lastScanName = null),
+        (this.lastStitchedImage = null),
+        setTimeout(this.pollScan, 1000));
     },
     onScanCompleted() {
       this.scanComplete = true;
