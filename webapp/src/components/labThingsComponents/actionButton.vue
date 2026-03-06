@@ -275,7 +275,6 @@ export default {
       this.$emit("submit", this.submitData);
       // Send a request to start a task
       this.taskStarted = true;
-      this.$emit("taskStarted");
       let response;
       try {
         response = await this.invokeAction(
@@ -289,6 +288,9 @@ export default {
         this.onTaskEnd();
         return;
       }
+      // Wait until after the task is acknowledged before confirming to parent
+      // component that the task is started.
+      this.$emit("taskStarted");
       if (this.modalProgress) {
         this.$refs.statusModal.show();
       }
