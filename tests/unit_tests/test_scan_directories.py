@@ -180,13 +180,13 @@ def test_scan_sequence_and_listing(caplog):
     scan_data.set_final_data(result="Success")
     # Make 4 scans
     scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
+    scan_dir.save_metadata(scan_data)
     scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
+    scan_dir.save_metadata(scan_data)
     scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
+    scan_dir.save_metadata(scan_data)
     scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
+    scan_dir.save_metadata(scan_data)
 
     # Check they exist and are numbered sequentially
     all_scans = scan_dir_manager.all_scans
@@ -462,7 +462,7 @@ def test_saving_scan_data_error():
     shutil.rmtree(scan_dir.images_dir)
     # Should raise FileNotFoundError.
     with pytest.raises(FileNotFoundError):
-        scan_dir.save_scan_data(fake_active_scan_data())
+        scan_dir.save_metadata(fake_active_scan_data())
 
 
 def test_all_files():

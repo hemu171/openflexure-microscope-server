@@ -416,6 +416,10 @@ class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
                 f"Free: {usage.free >> 20}MB."
             )
 
+    def get_data(self, scan_name: str):
+        """Return the scan data read from a JSON file as a dict."""
+        return self.DIRECTORY_CLASS(scan_name, self.base_dir).get_data()
+
     @requires_lock
     def all_acquisitions_info(self, ongoing: Optional[str] = None) -> Sequence[InfoT]:
         """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
