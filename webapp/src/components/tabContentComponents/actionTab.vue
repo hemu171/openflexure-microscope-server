@@ -12,6 +12,8 @@
           v-if="taskRunning"
           :thing="thing"
           :action="action"
+          :force-id="taskId"
+          :force-url="taskUrl"
           submit-label=""
           :can-terminate="true"
           @completed="$emit('completed')"
@@ -60,8 +62,12 @@ export default {
       type: String,
       required: true,
     },
-    taskStarted: {
-      type: Boolean,
+    taskId: {
+      type: [String, null],
+      required: true,
+    },
+    taskUrl: {
+      type: [String, null],
       required: true,
     },
     taskInfoTitle: {
@@ -88,6 +94,9 @@ export default {
   },
 
   computed: {
+    taskStarted() {
+      return this.taskId && this.taskUrl;
+    },
     taskRunning() {
       return (this.taskStatus == "running") | (this.taskStatus == "pending");
     },
@@ -145,7 +154,8 @@ export default {
         const ongoingTask = await this.getOngingAction(this.thing, this.action);
         if (ongoingTask) {
           this.resetData();
-          this.$emit("actionStartedExternally");
+          const taskUrl = ongoingTask.links.find((t) => t.rel == "self").href;
+          this.$emit("actionStartedExternally", ongoingTask.id, taskUrl);
         }
       }
     },

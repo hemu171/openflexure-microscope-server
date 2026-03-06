@@ -2,7 +2,8 @@
   <actionTab
     thing="smart_scan"
     action="sample_scan"
-    :task-started="scanning"
+    :task-id="taskId"
+    :task-url="taskUrl"
     :task-info-title="infoPaneTitle"
     :task-info-stream="displayImageOnRight"
     @completed="onScanCompleted"
@@ -70,7 +71,8 @@ export default {
   data() {
     return {
       lastScanName: null,
-      scanning: false,
+      taskId: null,
+      taskUrl: null,
       lastStitchedImage: null,
       scanComplete: false,
       scan_name: "",
@@ -78,8 +80,11 @@ export default {
   },
 
   computed: {
+    scanning() {
+      return this.taskId && this.taskUrl;
+    },
     displayImageOnRight() {
-      return this.scanning & (this.lastStitchedImage !== null);
+      return this.scanning && this.lastStitchedImage !== null;
     },
     infoPaneTitle() {
       if (!this.displayImageOnRight) return null;
@@ -107,19 +112,20 @@ export default {
      *  - clears any previous preview image
      *  - starts the polling loop that fetches scan progress and preview images
      */
-    startScanning() {
+    startScanning(id, url) {
       this.lastStitchedImage = null;
-      this.scanning = true;
+      this.lastScanName = null;
+      this.taskId = id;
+      this.taskUrl = url;
       this.scanComplete = false;
-      ((this.lastScanName = null),
-        (this.lastStitchedImage = null),
-        setTimeout(this.pollScan, 1000));
+      setTimeout(this.pollScan, 1000);
     },
     onScanCompleted() {
       this.scanComplete = true;
     },
     closeTask() {
-      this.scanning = false;
+      this.taskId = null;
+      this.taskUrl = null;
       this.lastStitchedImage = null;
       this.scanComplete = false;
     },
