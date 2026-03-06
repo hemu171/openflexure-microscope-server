@@ -354,7 +354,7 @@ class SmartScanThing(OFMThing):
         or the error that ended the scan.
         """
         self.scan_data.set_final_data(result=scan_result)
-        self.ongoing_scan.save_scan_data(self.scan_data)
+        self.ongoing_scan.save_metadata(self.scan_data)
 
     @_scan_running
     def _manage_stitching_threads(self) -> None:
@@ -384,7 +384,7 @@ class SmartScanThing(OFMThing):
                     "Couldn't run scan, images directory was not created."
                 )
 
-            self.ongoing_scan.save_scan_data(self._scan_data)
+            self.ongoing_scan.save_metadata(self._scan_data)
             self._cam.start_streaming(main_resolution=(3280, 2464))
             workflow.pre_scan_routine(self._scan_data.workflow_settings)
 
@@ -703,7 +703,7 @@ class SmartScanThing(OFMThing):
     @lt.action
     def stitch_scan(self, scan_name: str) -> None:
         """Generate a stitched image based on stage position metadata."""
-        scan_data = self._scan_dir_manager.get_scan_data(scan_name)
+        scan_data = self._scan_dir_manager.get_data(scan_name)
         if scan_data is None:
             self.logger.warning(
                 "Couldn't read scan data - it may be missing or corrupt."

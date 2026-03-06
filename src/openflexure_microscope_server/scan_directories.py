@@ -30,12 +30,10 @@ from openflexure_microscope_server.utilities import (
 LOGGER = logging.getLogger(__name__)
 
 IMG_DIR_NAME = "images"
-SCAN_ZERO_PAD_DIGITS = 4
 
 STITCH_REGEX = re.compile(r"stitched\.jpe?g$")
 IMAGE_REGEX = re.compile(r"-?[0-9]+_-?[0-9]+\.jpe?g$")
 
-SCAN_DATA_FILENAME = "scan_data.json"
 SCAN_DATA_SCHEMA_VERSION = 2
 
 
@@ -222,16 +220,6 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
             return im_path
         return None
 
-    @property
-    def scan_data_path(self) -> Optional[str]:
-        """The path to the scan data json file for this directory.
-
-        Returns None if there is no images dir to write to.
-        """
-        if self.images_dir is not None:
-            return os.path.join(self.images_dir, SCAN_DATA_FILENAME)
-        return None
-
     def get_scan_files(self) -> list[str]:
         """Return a list of the files in the images dir."""
         if self.images_dir is None:
@@ -276,7 +264,7 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
             return None
         return stitches[0]
 
-    def get_scan_data(self) -> Optional[HistoricScanData]:
+    def get_data(self) -> Optional[HistoricScanData]:
         """Return the scan data from the json file as a HistoricScanData model.
 
         :return: The data as a HistoricScanData model or None if it couldn't be loaded or
@@ -302,7 +290,7 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
         stitch_available = len(stitches) > 0
         dzi = None if not dzi_files else str(dzi_files[0])
 
-        scan_data = None if skip_json else self.get_scan_data()
+        scan_data = None if skip_json else self.get_data()
         duration = (
             None
             if scan_data is None or scan_data.duration is None
@@ -312,22 +300,12 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
         return ScanInfo(
             name=self.name,
             created=self.created_time,
-            modified=self.get_modified_time(),
+            modified=self.modified_time(),
             duration=duration,
             number_of_images=number_of_images,
             stitch_available=stitch_available,
             dzi=dzi,
         )
-
-    def save_scan_data(self, scan_data: BaseScanData) -> None:
-        """Save the scan data for this scan to disk."""
-        if self.scan_data_path is None:
-            raise FileNotFoundError(
-                "There is no images directory to save scan data into."
-            )
-
-        with open(self.scan_data_path, "w", encoding="utf-8") as f:
-            f.write(scan_data.model_dump_json(indent=4))
 
     def zip_files(self, final_version: bool = False) -> str:
         """Zips any images from the scan not yet zipped, return full path to zip.
@@ -424,23 +402,6 @@ class ScanDirectoryManager(AcquisitionDirectoryManager[ScanDirectory, ScanInfo])
         if stitch_fname is None:
             return None
         return self.get_file_path_from_img_dir(scan_name, stitch_fname)
-
-    @requires_lock
-    def get_scan_data_path(self, scan_name: str) -> Optional[str]:
-        """Return the file full path scan data JSON file.
-
-        If no scan data JSON file is found, return None
-        """
-        scan_data_path = self.DIRECTORY_CLASS(scan_name, self.base_dir).scan_data_path
-        if scan_data_path is None:
-            return None
-        if not os.path.isfile(scan_data_path):
-            return None
-        return scan_data_path
-
-    def get_scan_data(self, scan_name: str) -> Optional[HistoricScanData]:
-        """Return the scan data read from a JSON file as a dict."""
-        return self.DIRECTORY_CLASS(scan_name, self.base_dir).get_scan_data()
 
     @requires_lock
     def new_acquisition_dir(self, name: Optional[str]) -> "ScanDirectory":
