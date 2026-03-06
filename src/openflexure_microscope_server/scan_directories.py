@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import threading
+import zipfile
 from typing import Any, Mapping, Optional, Self
 
 from pydantic import (
@@ -22,6 +23,7 @@ from openflexure_microscope_server.data_handling import (
     AcquisitionDirectoryManager,
     AcquisitionInfo,
     BaseAcquisitionData,
+    get_files_in_zip,
 )
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.utilities import (
@@ -387,6 +389,38 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
             last_saved=self._log_saved_at,
             append=True,
         )
+
+    def zip_files(self, final_version: bool = False) -> str:
+        """Zips any images from the scan not yet zipped, return full path to zip.
+
+        ``final_version`` Set true to stitch all files not just the scan images
+        this should only be done at the end as it is not possible to update a file
+        in a zip.
+        """
+        zip_fname = os.path.join(self.dir_path, "images.zip")
+
+        # Use noqa as converting this into a 1 liner is not more readable.
+        if os.path.isfile(zip_fname):  # noqa: SIM108
+            # get a list of files in the existing zip
+            zip_files = get_files_in_zip(zip_fname)
+        else:
+            zip_files = []
+
+        # For each `filename.dzi` we need to skip the `filename_files` directory
+        dzi_files = self._extract_dzi_files(self.get_scan_files())
+        dzi_dirs = [dzi[:-4] + "_files" for dzi in dzi_files]
+
+        with zipfile.ZipFile(zip_fname, mode="a") as scan_zip:
+            for file in self.all_files(skip_dirs=dzi_dirs):
+                # Don't zip zipfiles, dzi files, or files already in the zip
+                if file.endswith((".zip", ".dzi")) or file in zip_files:
+                    continue
+                # If this is not the final version, then only zip image files.
+                if not final_version and not IMAGE_REGEX.search(file):
+                    continue
+
+                scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
+        return zip_fname
 
 
 class ScanDirectoryManager(AcquisitionDirectoryManager[ScanDirectory, ScanInfo]):

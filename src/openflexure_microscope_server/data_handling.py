@@ -241,12 +241,9 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
 
     def zip_files(
         self,
-        final_version: bool = False,
-        skip_ext: Optional[tuple[str, ...]] = None,
     ) -> str:
         """Zip files in acquisition directory.
 
-        :param final_version: If True include all files.
         :return: Path to zip file.
         """
         zip_fname = os.path.join(self.dir_path, "images.zip")
@@ -262,10 +259,6 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
             for file in self.all_files():
                 # Don't zip zipfiles or files already in the zip
                 if file.endswith(".zip") or file in zip_files:
-                    continue
-                if skip_ext and file.endswith(skip_ext):
-                    continue
-                if not final_version:
                     continue
                 scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
         return zip_fname

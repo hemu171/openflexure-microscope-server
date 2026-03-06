@@ -120,10 +120,12 @@ def test_full_config_from_args(config, log_dir, data_dir, mocker):
         },
     )
     args = Namespace(config=config, json=None)
-    lt_conf, application_config = ofm_server._full_config_from_args(args)
+    lt_conf = ofm_server._full_config_from_args(args)
     # If json is supplied OFM config is default. As the json is passed dircectly to
     # The Pydantic Mocel in LabThings. No custom data allowed.
     assert isinstance(lt_conf, ThingServerConfig)
-    assert isinstance(application_config, OFMApplicationData)
+    # Check the configuration validates
+    application_config = OFMApplicationData(**lt_conf.application_config)
+    # And has the correct values
     assert application_config.log_folder == log_dir
     assert application_config.data_folder == data_dir
