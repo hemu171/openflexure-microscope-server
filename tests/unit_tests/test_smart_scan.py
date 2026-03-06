@@ -58,7 +58,6 @@ def smart_scan_thing(mocker):
         default_workflow="mock-_all_workflows",
         mock_all_slots=True,
     )
-
     type(thing._thing_server_interface).application_config = mocker.PropertyMock(
         return_value={"data_folder": tempfile.gettempdir()}
     )
@@ -82,10 +81,6 @@ def custom_smart_scan_thing(default_workflow, all_workflows, mocker):
     This allows setting a default workflow and to adjust all workflows from simple
     single item mock from `mock_all_slots`.
     """
-    mocker.patch(
-        "openflexure_microscope_server.things.get_data_directory_from_server",
-        return_value=SCAN_DIR,
-    )
     smart_scan_thing = create_thing_without_server(
         SmartScanThing,
         default_workflow=default_workflow,
@@ -110,7 +105,9 @@ def test_initial_properties(entered_smart_scan_thing):
     and return expected default values.
     """
     smart_scan_thing = entered_smart_scan_thing
-    assert smart_scan_thing._scan_dir_manager.base_dir == SCAN_DIR
+    assert os.path.normpath(
+        smart_scan_thing._scan_dir_manager.base_dir
+    ) == os.path.normpath(SCAN_DIR)
     assert smart_scan_thing.latest_scan_name is None
 
 
