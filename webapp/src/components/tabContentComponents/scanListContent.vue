@@ -3,12 +3,9 @@
     <!-- Gallery nav bar -->
     <nav class="gallery-navbar uk-navbar-container uk-navbar-transparent" uk-navbar="mode: click">
       <div class="uk-navbar-left">
-      <!-- Gallery Filter Dropdown -->
+        <!-- Gallery Filter Dropdown -->
         <div>
-          <select
-            class="uk-select uk-width-1-1 scan-list-button"
-            v-model="galleryMode"
-          >
+          <select v-model="galleryMode" class="uk-select uk-width-1-1 scan-list-button">
             <option value="all">All</option>
             <option value="scans">Scans</option>
             <option value="timelapses">Timelapses</option>
@@ -20,7 +17,7 @@
         <div class="uk-grid">
           <div class="scan-list-button">
             <action-button
-              v-if="galleryMode=='scans'"
+              v-if="galleryMode == 'scans'"
               class="uk-width-1-1"
               thing="smart_scan"
               action="stitch_all_scans"
@@ -72,7 +69,7 @@
       <div class="gallery-grid uk-grid-match" uk-grid>
         <div v-if="galleryEmpty">
           <h2>No items available</h2>
-          <p>There are no {{ galleryMode === 'all' ? 'items' : galleryMode }} available to show.</p>
+          <p>There are no {{ galleryMode === "all" ? "items" : galleryMode }} available to show.</p>
         </div>
 
         <!-- Gallery Items -->
@@ -153,9 +150,7 @@ export default {
         return this.timelapses;
       }
       // "all"
-      return [...this.scans, ...this.timelapses].sort(
-        (a, b) => b.modified - a.modified
-      );
+      return [...this.scans, ...this.timelapses].sort((a, b) => b.modified - a.modified);
     },
     galleryEmpty() {
       return this.galleryItems.length === 0;
@@ -238,7 +233,7 @@ export default {
         const scansInfo = await this.readThingProperty("smart_scan", "scans");
         const scans = scansInfo.scans || [];
         this.ongoing = scansInfo.ongoing;
-        scans.forEach(scan => {
+        scans.forEach((scan) => {
           scan.type = "scan";
           scan.can_stitch = !scan.stitch_available && scan.number_of_images > 3;
         });

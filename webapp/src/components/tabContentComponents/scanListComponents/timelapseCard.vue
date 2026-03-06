@@ -29,10 +29,7 @@
           />
         </div>
 
-        <button
-          class="uk-button uk-button-default uk-width-1-1"
-          @click="deleteTimelapse"
-        >
+        <button class="uk-button uk-button-default uk-width-1-1" @click="deleteTimelapse">
           Delete
         </button>
       </div>
@@ -76,10 +73,10 @@ export default {
   computed: {
     thumbnailPath() {
       if (!this.timelapseData.thumbnail) {
-          return "/titleiconpink.svg";
-        }
+        return "/titleiconpink.svg";
+      }
       return `${this.$store.getters.baseUri}/data/timelapse/${this.timelapseData.name}/${this.timelapseData.thumbnail}`;
-    }
+    },
   },
 
   methods: {
@@ -113,13 +110,9 @@ export default {
 
     async deleteTimelapse() {
       try {
-        await this.modalConfirm(
-          `Are you sure you want to delete ${this.timelapseData.name}?`
-        );
+        await this.modalConfirm(`Are you sure you want to delete ${this.timelapseData.name}?`);
 
-        await axios.delete(
-          `${this.timelapsesUri}/${this.timelapseData.name}`
-        );
+        await axios.delete(`${this.timelapsesUri}/${this.timelapseData.name}`);
 
         this.$emit("update-requested");
         this.modalNotify(`Deleted ${this.timelapseData.name}`);

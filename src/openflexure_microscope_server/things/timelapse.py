@@ -216,7 +216,7 @@ class TimeLapseThing(OFMThing):
         """Start a time-lapse acquisition.
 
         Acquires a run lock, creates a timelapse directory, stores it in
-        `self.ongoing_timelapse`, executes the acquisition loop, handles
+        ongoing_timelapse, executes the acquisition loop, handles
         cancellations, and ensures cleanup.
 
         :param experiment_name: Name of the experiment (used for data directory).

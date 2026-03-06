@@ -239,12 +239,11 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
             append=True,
         )
 
-    def zip_files(
-        self,
-    ) -> str:
+    def zip_files(self, final_version: bool = False) -> str:  # noqa: ARG002
         """Zip files in acquisition directory.
 
-        :return: Path to zip file.
+        :param final_version: Whether the zip is the final zip before download.
+        :return: Path to the zip file.
         """
         zip_fname = os.path.join(self.dir_path, "images.zip")
 
@@ -433,15 +432,18 @@ class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
                 acquisitions.append(info)
         return acquisitions
 
-    @requires_lock
     def zip_files(self, scan_name: str, final_version: bool = False) -> str:
         """Zip files for an acquisition.
 
         :param scan_name: Name of acquisition.
-        :param final_version: Whether to include all files.
+        :param final_version: Whether to include all files for final download.
         :return: Path to zip file.
         """
-        return self.DIRECTORY_CLASS(scan_name, self.base_dir).zip_files(final_version)
+        # Create the directory instance
+        acquisition_dir = self.DIRECTORY_CLASS(scan_name, self.base_dir)
+
+        # Delegate to the acquisition directory, passing final_version
+        return acquisition_dir.zip_files(final_version=final_version)
 
 
 def get_files_in_zip(zip_path: str) -> list[str]:
