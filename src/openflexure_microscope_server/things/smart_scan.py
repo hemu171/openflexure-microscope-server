@@ -472,7 +472,7 @@ class SmartScanThing(OFMThing):
                 # increment capture counter as thread has completed
                 self.scan_data.image_count += 1
                 # Add it to the incremental zip
-                self.ongoing_scan.zip_files(skip_ext=("dzi",))
+                self.ongoing_scan.zip_files()
             self.ongoing_scan.save_scan_log(self)
 
     @_scan_running
@@ -501,7 +501,7 @@ class SmartScanThing(OFMThing):
             self.logger.info("Not performing a stitch as 3 or fewer images taken")
             return
 
-        self.ongoing_scan.zip_files(skip_ext=("dzi",))
+        self.ongoing_scan.zip_files()
 
         self.logger.info("Waiting for background processes to finish...")
 

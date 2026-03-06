@@ -405,7 +405,7 @@ class MockWorkflowSettingModel(BaseModel):
 def _expected_scan_data():
     """Return the expected ActiveScanData object for a SmartScan with default properties."""
     expected_dict = {
-        "scan_name": MOCK_SCAN_NAME,
+        "name": MOCK_SCAN_NAME,
         "starting_position": MOCK_START_POS,
         "save_resolution": (1640, 1232),
         "stitch_automatically": True,
