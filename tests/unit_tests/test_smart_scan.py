@@ -30,7 +30,7 @@ from pydantic import BaseModel
 from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
-from openflexure_microscope_server.scan_directories import NotEnoughFreeSpaceError
+from openflexure_microscope_server.data_handling import NotEnoughFreeSpaceError
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
 from openflexure_microscope_server.things.smart_scan import (
