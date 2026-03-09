@@ -1,9 +1,9 @@
 """Functionality to manage file system operations for scan directories."""
 
+import json
 import logging
 import os
 import re
-import threading
 import zipfile
 from typing import Mapping, Optional, Self
 
@@ -191,23 +191,7 @@ class ScanDirectory(DataRunDirectory[BaseScanData, DataRunUIInfo]):
         :param name: the name of the scan (the scan directory basename).
         :param base_dir: Path of the directory that holds all scans.
         """
-        self._log_saved_at = 0.0
-        self._name = name
-        self._base_dir = base_dir
-        if not os.path.isdir(self.dir_path):
-            raise FileNotFoundError(
-                f"The scan directory {self.dir_path} cannot be found"
-            )
-
-    @property
-    def name(self) -> str:
-        """The name of the scan."""
-        return self._name
-
-    @property
-    def dir_path(self) -> str:
-        """The full path to the scan directory."""
-        return os.path.join(self._base_dir, self._name)
+        super().__init__(name, base_dir)
 
     @property
     def images_dir(self) -> Optional[str]:
@@ -270,12 +254,9 @@ class ScanDirectory(DataRunDirectory[BaseScanData, DataRunUIInfo]):
         :return: The data as a HistoricScanData model or None if it couldn't be loaded or
             valdiated.
         """
-        metadata_dict = self._get_metadata_dict()
-        if metadata_dict is None:
-            LOGGER.warning(f"Could not load scan data for {self.name}.")
-            return None
         try:
-            return HistoricScanData(**metadata_dict)
+            with open(self.metadata_path, "r", encoding="utf-8") as metadata_dict:
+                return HistoricScanData(**json.load(metadata_dict))
         except ValidationError:
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
@@ -346,16 +327,6 @@ class ScanDirectoryManager(DataRunDirectoryManager[ScanDirectory, ScanUIInfo]):
     DEFAULT_FOLDER_NAME = "scan"
     DIRECTORY_CLASS = ScanDirectory
 
-    def __init__(self, base_dir: str) -> None:
-        """Initialise the scan directory manager.
-
-        :param base_dir: Path of the directory that holds all scans.
-        """
-        self._base_dir = base_dir
-        if not os.path.exists(self._base_dir):
-            os.makedirs(self._base_dir)
-        self._lock = threading.RLock()
-
     def img_dir_for(self, scan_name: str) -> str:
         """Return the path for the image dir for a given scan name.
 
@@ -414,16 +385,3 @@ class ScanDirectoryManager(DataRunDirectoryManager[ScanDirectory, ScanUIInfo]):
         os.makedirs(self.path_for(full_name))
         os.makedirs(os.path.join(self.path_for(full_name), IMG_DIR_NAME))
         return self.DIRECTORY_CLASS(full_name, self.base_dir)
-
-    @requires_lock
-    def all_data_runs_info(self, ongoing: Optional[str] = None) -> list[ScanUIInfo]:
-        """Return a list of ScanUIInfo objects for all of the given data_runs."""
-        data_runs: list[ScanUIInfo] = []
-        for data_run_name in self.all_data_runs:
-            # If the data_run is ongoing send flag to skip reading the json data
-            skip_json = data_run_name == ongoing
-            data_run_dir = self.DIRECTORY_CLASS(data_run_name, self.base_dir)
-            info = data_run_dir.data_run_info(skip_json=skip_json)
-            if info is not None:
-                data_runs.append(info)
-        return data_runs
