@@ -31,7 +31,7 @@ from pydantic import BaseModel, PlainSerializer
 
 import labthings_fastapi as lt
 
-from openflexure_microscope_server import scan_directories, stitching
+from openflexure_microscope_server import data_handling, scan_directories, stitching
 from openflexure_microscope_server.things import OFMThing
 from openflexure_microscope_server.utilities import coerce_thing_selector
 
@@ -74,8 +74,8 @@ class ActiveScanData(scan_directories.BaseScanData):
 class ScanListInfo(BaseModel):
     """The information to be sent to the Scan List tab."""
 
-    scans: list[scan_directories.ScanInfo]
-    """The list of scans as ScanInfo objects"""
+    scans: list[scan_directories.ScanUIInfo]
+    """The list of scans as ScanUIInfo objects"""
 
     ongoing: Optional[str]
     """The name of the ongoing scan or None"""
@@ -260,16 +260,16 @@ class SmartScanThing(OFMThing):
             workflow = self._workflow
 
             workflow.check_before_start(scan_name)
-            self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
+            self._ongoing_scan = self._scan_dir_manager.new_data_run_dir(scan_name)
             self._latest_scan_name = self.ongoing_scan.name
             self._run_scan(workflow)
             # Save any final messages.
-            self._ongoing_scan.save_scan_log(self)
+            self._ongoing_scan.save_log(self)
         except Exception as e:
             # If _scan_data is set then scan started
             if self._scan_data is not None:
                 self._return_to_starting_position()
-                if not isinstance(e, scan_directories.NotEnoughFreeSpaceError):
+                if not isinstance(e, data_handling.NotEnoughFreeSpaceError):
                     # Don't stitch if drive is full (already logged)
                     self.logger.info(
                         "Attempting to stitch and archive the images acquired so far."
@@ -277,7 +277,7 @@ class SmartScanThing(OFMThing):
                     self._perform_final_stitch()
             if self._ongoing_scan is not None:
                 # Save any final messages even if there is an exception.
-                self._ongoing_scan.save_scan_log(self)
+                self._ongoing_scan.save_log(self)
             # Error must be raised so UI gives correct output
             raise e
         finally:
@@ -336,7 +336,7 @@ class SmartScanThing(OFMThing):
 
         # Fix scan parameters in case UI is updated during scan.
         return ActiveScanData(
-            scan_name=self.ongoing_scan.name,
+            name=self.ongoing_scan.name,
             starting_position=starting_position,
             start_time=datetime.now(),
             stitch_automatically=auto_stitch,
@@ -354,7 +354,7 @@ class SmartScanThing(OFMThing):
         or the error that ended the scan.
         """
         self.scan_data.set_final_data(result=scan_result)
-        self.ongoing_scan.save_scan_data(self.scan_data)
+        self.ongoing_scan.save_metadata(self.scan_data)
 
     @_scan_running
     def _manage_stitching_threads(self) -> None:
@@ -380,7 +380,7 @@ class SmartScanThing(OFMThing):
             self._scan_data = self._collect_scan_data(workflow)
 
             workflow.pre_scan_routine(self._scan_data.workflow_settings)
-            self.ongoing_scan.save_scan_data(self._scan_data)
+            self.ongoing_scan.save_metadata(self._scan_data)
             images_dir = self.ongoing_scan.images_dir
             # Type narrowing
             if images_dir is None:
@@ -473,7 +473,7 @@ class SmartScanThing(OFMThing):
                 self.scan_data.image_count += 1
                 # Add it to the incremental zip
                 self.ongoing_scan.zip_files()
-            self.ongoing_scan.save_scan_log(self)
+            self.ongoing_scan.save_log(self)
 
     @_scan_running
     def _return_to_starting_position(self) -> None:
@@ -544,15 +544,15 @@ class SmartScanThing(OFMThing):
     stitch_automatically: bool = lt.setting(default=True)
     """Whether to run a final stitch at the end of a successful scan."""
 
-    def _get_all_scan_info(self) -> list[scan_directories.ScanInfo]:
+    def _get_all_scan_ui_info(self) -> list[scan_directories.ScanUIInfo]:
         """Return all the information from the scan directories.
 
         It is preferable to use the method rather than calling
-        _scan_dir_manager.all_scans_info() directly as it will handle stopping the json
+        _scan_dir_manager.all_data_runs_ui_info() directly as it will handle stopping the json
         in any ongoing scans being read.
         """
         ongoing_name = None if self._ongoing_scan is None else self.ongoing_scan.name
-        return self._scan_dir_manager.all_scans_info(ongoing=ongoing_name)
+        return self._scan_dir_manager.all_data_runs_ui_info(ongoing=ongoing_name)
 
     @lt.property
     def scans(self) -> ScanListInfo:
@@ -565,7 +565,7 @@ class SmartScanThing(OFMThing):
         break it.
         """
         return ScanListInfo(
-            scans=self._get_all_scan_info(),
+            scans=self._get_all_scan_ui_info(),
             ongoing=None if self._ongoing_scan is None else self.ongoing_scan.name,
         )
 
@@ -626,14 +626,14 @@ class SmartScanThing(OFMThing):
         microscope!**
         Use with extreme caution.
         """
-        for scan_name in self._scan_dir_manager.all_scans:
+        for scan_name in self._scan_dir_manager.all_data_runs:
             self._delete_scan(scan_name)
 
     @lt.action
     def purge_empty_scans(self) -> None:
         """Delete all scan folders containing no images at the top level."""
         # JSON is ignored as it's created before any images are captured
-        for scan_info in self._get_all_scan_info():
+        for scan_info in self._get_all_scan_ui_info():
             if scan_info.number_of_images == 0:
                 self._delete_scan(scan_info.name)
 
@@ -647,7 +647,7 @@ class SmartScanThing(OFMThing):
             self.logger.error("Attempted to delete ongoing scan.")
             return False
         try:
-            self._scan_dir_manager.delete_scan(scan_name)
+            self._scan_dir_manager.delete(scan_name)
             return True
         except Exception as e:
             self.logger.warning(
@@ -703,8 +703,8 @@ class SmartScanThing(OFMThing):
     @lt.action
     def stitch_scan(self, scan_name: str) -> None:
         """Generate a stitched image based on stage position metadata."""
-        scan_data = self._scan_dir_manager.get_scan_data(scan_name)
-        if scan_data is None:
+        scan_data = self._scan_dir_manager.get_metadata_from_data_run(scan_name)
+        if not isinstance(scan_data, scan_directories.BaseScanData):
             self.logger.warning(
                 "Couldn't read scan data - it may be missing or corrupt."
             )
@@ -737,7 +737,7 @@ class SmartScanThing(OFMThing):
 
         The zipfile is returned as a Blob.
         """
-        zip_fname = self._scan_dir_manager.zip_scan(scan_name, final_version=True)
+        zip_fname = self._scan_dir_manager.zip_files(scan_name, final_version=True)
         return ZipBlob.from_file(zip_fname)
 
     @lt.action
@@ -748,6 +748,6 @@ class SmartScanThing(OFMThing):
         """
         if self._scan_lock.locked():
             raise RuntimeError("Can't stitch previous scans while a scan is ongoing")
-        for scan in self._get_all_scan_info():
+        for scan in self._get_all_scan_ui_info():
             if scan.dzi is None:
                 self.stitch_scan(scan_name=scan.name)
