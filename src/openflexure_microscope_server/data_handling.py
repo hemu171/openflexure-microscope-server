@@ -177,14 +177,29 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
         """Return full directory path."""
         return os.path.join(self._base_dir, self._name)
 
-    @property
     def created_time(self) -> float:
-        """Return creation time."""
-        return os.path.getctime(self.dir_path)
+        """Return the earliest creation time of all files in the directory tree."""
+        earliest_ctime = float("inf")
+        for root, _, files in os.walk(self.dir_path):
+            for f in files:
+                file_path = os.path.join(root, f)
+                try:
+                    earliest_ctime = min(earliest_ctime, os.path.getctime(file_path))
+                except FileNotFoundError:
+                    continue
+        return earliest_ctime if earliest_ctime != float("inf") else os.path.getctime(self.dir_path)
 
     def modified_time(self) -> float:
-        """Return most recent modification time."""
-        return max(os.stat(root).st_mtime for root, _, _ in os.walk(self.dir_path))
+        """Return the most recent modification time of all files in the directory tree."""
+        latest_mtime = 0
+        for root, _, files in os.walk(self.dir_path):
+            for f in files:
+                file_path = os.path.join(root, f)
+                try:
+                    latest_mtime = max(latest_mtime, os.path.getmtime(file_path))
+                except FileNotFoundError:
+                    continue
+        return latest_mtime
 
     def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:
         """Return list of all files relative to directory.
@@ -300,12 +315,7 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
         :param skip_json: whether to skip reading the json file associated with
                 the acquistition, and only return known data.
         """
-        acquisition_data = None if skip_json else self.get_data()
-        duration = (
-            None
-            if acquisition_data is None or acquisition_data.duration is None
-            else acquisition_data.duration.total_seconds()
-        )
+        duration = self.modified_time() - self.created_time
         return self.INFO_CLASS(
             name=self.name,
             created=self.created_time,
