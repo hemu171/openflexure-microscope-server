@@ -74,8 +74,8 @@ class ActiveScanData(scan_directories.BaseScanData):
 class ScanListInfo(BaseModel):
     """The information to be sent to the Scan List tab."""
 
-    scans: list[scan_directories.ScanInfo]
-    """The list of scans as ScanInfo objects"""
+    scans: list[scan_directories.ScanUIInfo]
+    """The list of scans as ScanUIInfo objects"""
 
     ongoing: Optional[str]
     """The name of the ongoing scan or None"""
@@ -260,7 +260,7 @@ class SmartScanThing(OFMThing):
             workflow = self._workflow
 
             workflow.check_before_start(scan_name)
-            self._ongoing_scan = self._scan_dir_manager.new_acquisition_dir(scan_name)
+            self._ongoing_scan = self._scan_dir_manager.new_data_run_dir(scan_name)
             self._latest_scan_name = self.ongoing_scan.name
             self._run_scan(workflow)
             # Save any final messages.
@@ -544,15 +544,15 @@ class SmartScanThing(OFMThing):
     stitch_automatically: bool = lt.setting(default=True)
     """Whether to run a final stitch at the end of a successful scan."""
 
-    def _get_all_scan_info(self) -> list[scan_directories.ScanInfo]:
+    def _get_all_scan_info(self) -> list[scan_directories.ScanUIInfo]:
         """Return all the information from the scan directories.
 
         It is preferable to use the method rather than calling
-        _scan_dir_manager.all_acquisitions_info() directly as it will handle stopping the json
+        _scan_dir_manager.all_data_runs_info() directly as it will handle stopping the json
         in any ongoing scans being read.
         """
         ongoing_name = None if self._ongoing_scan is None else self.ongoing_scan.name
-        return self._scan_dir_manager.all_acquisitions_info(ongoing=ongoing_name)
+        return self._scan_dir_manager.all_data_runs_info(ongoing=ongoing_name)
 
     @lt.property
     def scans(self) -> ScanListInfo:
@@ -626,7 +626,7 @@ class SmartScanThing(OFMThing):
         microscope!**
         Use with extreme caution.
         """
-        for scan_name in self._scan_dir_manager.all_acquisitions:
+        for scan_name in self._scan_dir_manager.all_data_runs:
             self._delete_scan(scan_name)
 
     @lt.action
@@ -703,7 +703,7 @@ class SmartScanThing(OFMThing):
     @lt.action
     def stitch_scan(self, scan_name: str) -> None:
         """Generate a stitched image based on stage position metadata."""
-        scan_data = self._scan_dir_manager.get_data(scan_name)
+        scan_data = self._scan_dir_manager.get_metadata_from_data_run(scan_name)
         if scan_data is None:
             self.logger.warning(
                 "Couldn't read scan data - it may be missing or corrupt."
