@@ -178,20 +178,12 @@ class HistoricScanData(BaseScanData):
         return data
 
 
-class ScanDirectory(DataRunDirectory[BaseScanData, DataRunUIInfo]):
+class ScanDirectory(DataRunDirectory[BaseScanData, ScanUIInfo]):
     """A class for handling interactions with scan directories."""
 
     METADATA_FILENAME = "scan_data.json"
     METADATA_MODEL = BaseScanData
     INFO_CLASS = DataRunUIInfo
-
-    def __init__(self, name: str, base_dir: str) -> None:
-        """Initialise the scan directory.
-
-        :param name: the name of the scan (the scan directory basename).
-        :param base_dir: Path of the directory that holds all scans.
-        """
-        super().__init__(name, base_dir)
 
     @property
     def images_dir(self) -> Optional[str]:
