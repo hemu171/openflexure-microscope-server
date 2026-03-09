@@ -5,7 +5,6 @@ such as a timelapse or scan. It will include metadata to be saved with the data,
 as well as frontend info for the gallery tab to display.
 """
 
-import json
 import logging
 import os
 import re
@@ -13,12 +12,11 @@ import shutil
 import threading
 import zipfile
 from datetime import datetime, timedelta
-from typing import Any, Generic, Optional, Self, Sequence, TypeVar
+from typing import Generic, Optional, Self, TypeVar
 
 from pydantic import (
     BaseModel,
     ConfigDict,
-    ValidationError,
     field_serializer,
     field_validator,
     model_validator,
@@ -37,7 +35,6 @@ LOGGER = logging.getLogger(__name__)
 
 ZERO_PAD_DIGITS = 4
 
-DATA_RUN_METADATA_FILENAME = "data_run_metadata.json"
 DATA_RUN_SCHEMA_VERSION = 1
 
 
@@ -139,12 +136,11 @@ DataT = TypeVar("DataT", bound=BaseDataRunMetadata)
 InfoT = TypeVar("InfoT", bound=DataRunUIInfo)
 
 
-class DataRunDirectory(Generic[DataT, InfoT]):
+class DataRunDirectory(Generic[InfoT]):
     """Represent a single data_run directory."""
 
-    METADATA_FILENAME = "data_run_data.json"
-    METADATA_MODEL: type[DataT]
-    INFO_CLASS: type[InfoT]
+    _metadata_filename = "data_run_data.json"
+    _ui_info_class: type[InfoT]
 
     def __init__(self, name: str, base_dir: str) -> None:
         """Initialise data_run directory wrapper.
@@ -166,7 +162,7 @@ class DataRunDirectory(Generic[DataT, InfoT]):
 
         :return: Full path to metadata file or None.
         """
-        return os.path.join(self.dir_path, self.METADATA_FILENAME)
+        return os.path.join(self.dir_path, self._metadata_filename)
 
     def list_dir_path_files(self) -> list[str]:
         """List files directly inside directory."""
@@ -207,7 +203,7 @@ class DataRunDirectory(Generic[DataT, InfoT]):
                 files.append(os.path.relpath(full_path, self.dir_path))
         return files
 
-    def save_metadata(self, data: DataT) -> None:
+    def save_metadata(self, data: BaseDataRunMetadata) -> None:
         """Save metadata JSON file.
 
         :param data: Metadata model instance.
@@ -250,18 +246,16 @@ class DataRunDirectory(Generic[DataT, InfoT]):
                 scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
         return zip_fname
 
-    def get_metadata(self) -> Optional[DataT]:
+    def get_metadata(self) -> Optional[BaseDataRunMetadata]:
         """Return the scan metadata from the json file as a BaseDataRunMetadata model.
 
         :return: The data as a BaseDataRunMetadata model or None if it couldn't be loaded or
             valdiated.
         """
-        try:
-            with open(self.metadata_path, "r", encoding="utf-8") as metadata_dict:
-                return self.METADATA_MODEL(**json.load(metadata_dict))
-        except (ValidationError, json.JSONDecodeError, IOError):
-            LOGGER.warning(f"Could not load metadata for {self.name}")
-            return None
+        # Each class should define this class to handle loading metadata from file.
+        raise NotImplementedError(
+            "Each DataRunDirectory subclass should define get_metadata."
+        )
 
     def data_run_info(self, skip_json: bool = False) -> Optional[InfoT]:
         """Return information about the data_run if present.
@@ -269,28 +263,16 @@ class DataRunDirectory(Generic[DataT, InfoT]):
         :param skip_json: whether to skip reading the json file associated with
                 the acquistition, and only return known data.
         """
-        metadata = None if skip_json else self.get_metadata()
-        duration = (
-            None
-            if metadata is None or metadata.duration is None
-            else metadata.duration.total_seconds()
-        )
-        return self.INFO_CLASS(
-            name=self.name,
-            created=self.created_time,
-            modified=self.modified_time(),
-            duration=duration,
+        raise NotImplementedError(
+            "Each DataRunDirectory subclass should define data_run_info."
         )
 
 
-DirT = TypeVar("DirT", bound="DataRunDirectory[Any, Any]")
-
-
-class DataRunDirectoryManager(Generic[DirT, InfoT]):
+class DataRunDirectoryManager(Generic[InfoT]):
     """A class for managing interactions with data_run directories."""
 
-    DEFAULT_FOLDER_NAME = "data_run"
-    DIRECTORY_CLASS: type[DirT]
+    _default_dir_name = "data_run"
+    _data_dir_class: type[DataRunDirectory]
 
     def __init__(self, base_dir: str) -> None:
         """Initialise the directory manager.
@@ -338,7 +320,7 @@ class DataRunDirectoryManager(Generic[DirT, InfoT]):
         :param base_name: Desired base name.
         :return: Unique zero-padded name.
         """
-        base_name = make_name_safe(base_name or self.DEFAULT_FOLDER_NAME)
+        base_name = make_name_safe(base_name or self._default_dir_name)
         regex = re.compile("^" + base_name + "_([0-9]{" + str(ZERO_PAD_DIGITS) + "})$")
         matches = [d for d in self.all_data_runs if regex.match(d)]
 
@@ -356,15 +338,15 @@ class DataRunDirectoryManager(Generic[DirT, InfoT]):
         return f"{base_name}_{number:0{ZERO_PAD_DIGITS}d}"
 
     @requires_lock
-    def new_data_run_dir(self, name: Optional[str]) -> DirT:
+    def new_data_run_dir(self, name: Optional[str]) -> DataRunDirectory:
         """Create a new data_run directory.
 
         :param name: Desired base name.
-        :return: DIRECTORY_CLASS instance.
+        :return: _data_dir_class instance.
         """
         full_name = self._unique_name(name)
         os.makedirs(self.path_for(full_name))
-        return self.DIRECTORY_CLASS(full_name, self.base_dir)
+        return self._data_dir_class(full_name, self.base_dir)
 
     @requires_lock
     def delete(self, name: str) -> None:
@@ -388,18 +370,18 @@ class DataRunDirectoryManager(Generic[DirT, InfoT]):
                 f"Free: {usage.free >> 20}MB."
             )
 
-    def get_metadata_from_data_run(self, name: str) -> BaseDataRunMetadata:
+    def get_metadata_from_data_run(self, name: str) -> Optional["BaseDataRunMetadata"]:
         """Return the scan data read from a JSON file as a dict."""
-        return self.DIRECTORY_CLASS(name, self.base_dir).get_metadata()
+        return self._data_dir_class(name, self.base_dir).get_metadata()
 
     @requires_lock
-    def all_data_runs_ui_info(self, ongoing: Optional[str] = None) -> Sequence[InfoT]:
+    def all_data_runs_ui_info(self, ongoing: Optional[str] = None) -> list[InfoT]:
         """Return a list of DataRunUIInfo objects for all of the given data_runs."""
         data_runs: list[InfoT] = []
         for data_run_name in self.all_data_runs:
             # If the data_run is ongoing send flag to skip reading the json data
             skip_json = data_run_name == ongoing
-            data_run_dir = self.DIRECTORY_CLASS(data_run_name, self.base_dir)
+            data_run_dir = self._data_dir_class(data_run_name, self.base_dir)
             info = data_run_dir.data_run_info(skip_json=skip_json)
             if info is not None:
                 data_runs.append(info)
@@ -413,7 +395,7 @@ class DataRunDirectoryManager(Generic[DirT, InfoT]):
         :return: Path to zip file.
         """
         # Create the directory instance
-        data_run_dir = self.DIRECTORY_CLASS(scan_name, self.base_dir)
+        data_run_dir = self._data_dir_class(scan_name, self.base_dir)
 
         # Delegate to the data_run directory, passing final_version
         return data_run_dir.zip_files(final_version=final_version)

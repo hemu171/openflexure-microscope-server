@@ -57,7 +57,7 @@ class BaseScanData(BaseDataRunMetadata):
     Separating historic and active data allows workflows to use any BaseModel for its
     settings, but for the data to be reloaded even if that model has updated or is not
     available. Historic scan data loaded from disk is used for stitching and for
-    creating a ScanInfo object for  communicating with the UI. These uses are clearly
+    creating a ScanUIInfo object for  communicating with the UI. These uses are clearly
     typed by this model.
 
     This serialises into a human readable format where possible with
@@ -178,12 +178,11 @@ class HistoricScanData(BaseScanData):
         return data
 
 
-class ScanDirectory(DataRunDirectory[BaseScanData, ScanUIInfo]):
+class ScanDirectory(DataRunDirectory[ScanUIInfo]):
     """A class for handling interactions with scan directories."""
 
-    METADATA_FILENAME = "scan_data.json"
-    METADATA_MODEL = BaseScanData
-    INFO_CLASS = DataRunUIInfo
+    _metadata_filename = "scan_data.json"
+    _ui_info_class = ScanUIInfo
 
     @property
     def images_dir(self) -> Optional[str]:
@@ -242,6 +241,8 @@ class ScanDirectory(DataRunDirectory[BaseScanData, ScanUIInfo]):
 
     def get_metadata(self) -> Optional[HistoricScanData]:
         """Return the scan data from the json file as a HistoricScanData model.
+
+        Note this is redefind from the base class as it
 
         :return: The data as a HistoricScanData model or None if it couldn't be loaded or
             valdiated.
@@ -313,11 +314,10 @@ class ScanDirectory(DataRunDirectory[BaseScanData, ScanUIInfo]):
         return zip_fname
 
 
-class ScanDirectoryManager(DataRunDirectoryManager[ScanDirectory, ScanUIInfo]):
+class ScanDirectoryManager(DataRunDirectoryManager[ScanUIInfo]):
     """A class for managing interactions with scan directories."""
 
-    DEFAULT_FOLDER_NAME = "scan"
-    DIRECTORY_CLASS = ScanDirectory
+    _default_dir_name = "scan"
 
     def img_dir_for(self, scan_name: str) -> str:
         """Return the path for the image dir for a given scan name.
@@ -359,21 +359,20 @@ class ScanDirectoryManager(DataRunDirectoryManager[ScanDirectory, ScanUIInfo]):
 
         If no final stitch is found, return None
         """
-        stitch_fname = self.DIRECTORY_CLASS(
-            scan_name, self.base_dir
-        ).get_final_stitch_name()
+        stitch_fname = ScanDirectory(scan_name, self.base_dir).get_final_stitch_name()
         if stitch_fname is None:
             return None
         return self.get_file_path_from_img_dir(scan_name, stitch_fname)
 
     @requires_lock
-    def new_data_run_dir(self, name: Optional[str]) -> "ScanDirectory":
+    def new_data_run_dir(self, name: Optional[str]) -> ScanDirectory:
         """Create a new data_run directory.
 
         :param name: Desired base name.
         :return: ScanDirectory instance.
         """
-        full_name = self._unique_name(name)
-        os.makedirs(self.path_for(full_name))
-        os.makedirs(os.path.join(self.path_for(full_name), IMG_DIR_NAME))
-        return self.DIRECTORY_CLASS(full_name, self.base_dir)
+        scan_dir_obj = super().new_data_run_dir(name)
+        if not isinstance(scan_dir_obj, ScanDirectory):
+            raise TypeError("Expecting a scan directory.")
+        os.makedirs(os.path.join(scan_dir_obj.dir_path, IMG_DIR_NAME))
+        return scan_dir_obj
