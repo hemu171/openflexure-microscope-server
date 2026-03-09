@@ -6,6 +6,7 @@ at fixed time intervals for a specified total duration.
 
 from __future__ import annotations
 
+import math
 import os
 import threading
 import time
@@ -45,6 +46,7 @@ class TimeLapseSettingsModel(BaseAcquisitionData):
     dt: float
     total_duration: float
     autofocus_dz: int
+    autofocus_enabled: bool
     save_resolution: tuple[int, int]
     images_dir: str
 
@@ -75,15 +77,15 @@ class TimelapseDirectory(AcquisitionDirectory[TimeLapseSettingsModel, TimelapseI
         thumb_path = os.path.join(self.dir_path, "img_00000.jpeg")
         thumb_exists = os.path.exists(thumb_path)
 
+        mod_time = self.modified_time()
+        create_time = self.created_time()
+        duration = math.ceil(mod_time - create_time)
+
         return self.INFO_CLASS(
             name=self.name,
-            created=self.created_time,
-            modified=self.modified_time(),
-            duration=(
-                acquisition_data.total_duration
-                if acquisition_data and acquisition_data.total_duration
-                else None
-            ),
+            created=create_time,
+            modified=mod_time,
+            duration = duration,
             number_of_images=(
                 acquisition_data.image_count
                 if acquisition_data and hasattr(acquisition_data, "image_count")
@@ -114,6 +116,7 @@ class TimeLapseThing(OFMThing):
         """
         super().__init__(thing_server_interface)
         self._run_lock = threading.Lock()
+        self.ongoing_timelapse: Optional[str] = None
 
     def __enter__(self) -> TimeLapseThing:
         """Set up the TimeLapseThing when entering a context manager.
@@ -200,6 +203,7 @@ class TimeLapseThing(OFMThing):
             dt=self.dt,
             total_duration=self.total_duration,
             autofocus_dz=self.autofocus_dz,
+            autofocus_enabled=self.autofocus_enabled,
             save_resolution=self.save_resolution,
             images_dir=images_dir,
             name=timelapse_dir.name,
@@ -255,7 +259,7 @@ class TimeLapseThing(OFMThing):
 
         while time.time() < end_time:
             # Perform autofocus if requested
-            if self.autofocus_dz > 400:
+            if self.autofocus_dz > 400 and self.autofocus_enabled:
                 self._autofocus.fast_autofocus(dz=self.autofocus_dz, start="centre")
 
             # Capture image
@@ -272,6 +276,8 @@ class TimeLapseThing(OFMThing):
 
             # Wait until next scheduled capture
             next_capture += self.dt
+            if next_capture >= end_time:
+                break
             sleep_time = next_capture - time.time()
             if sleep_time > 0:
                 lt.cancellable_sleep(sleep_time)
