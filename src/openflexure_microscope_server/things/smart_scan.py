@@ -704,7 +704,7 @@ class SmartScanThing(OFMThing):
     def stitch_scan(self, scan_name: str) -> None:
         """Generate a stitched image based on stage position metadata."""
         scan_data = self._scan_dir_manager.get_metadata_from_data_run(scan_name)
-        if scan_data is None:
+        if not isinstance(scan_data, scan_directories.BaseScanData):
             self.logger.warning(
                 "Couldn't read scan data - it may be missing or corrupt."
             )
