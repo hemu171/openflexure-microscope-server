@@ -16,10 +16,10 @@ from pydantic import (
 )
 
 from openflexure_microscope_server.data_handling import (
-    AcquisitionDirectory,
-    AcquisitionDirectoryManager,
-    AcquisitionInfo,
-    BaseAcquisitionData,
+    BaseDataRunMetadata,
+    DataRunDirectory,
+    DataRunDirectoryManager,
+    DataRunUIInfo,
     get_files_in_zip,
 )
 from openflexure_microscope_server.stitching import StitchingSettings
@@ -37,7 +37,7 @@ IMAGE_REGEX = re.compile(r"-?[0-9]+_-?[0-9]+\.jpe?g$")
 SCAN_DATA_SCHEMA_VERSION = 2
 
 
-class ScanInfo(AcquisitionInfo):
+class ScanUIInfo(DataRunUIInfo):
     """Summary information for the UI about a scan folder."""
 
     number_of_images: int
@@ -45,7 +45,7 @@ class ScanInfo(AcquisitionInfo):
     dzi: Optional[str]
 
 
-class BaseScanData(BaseAcquisitionData):
+class BaseScanData(BaseDataRunMetadata):
     """Data about a scan not including workflow specific data.
 
     For including workflow specific data see also:
@@ -91,7 +91,7 @@ class BaseScanData(BaseAcquisitionData):
     """
 
     stitching_settings: Optional[StitchingSettings]
-    """The data needed to stitch a scan.
+    """The metadata needed to stitch a scan.
 
     Set to None for types of scan that cannot be stitched.
     """
@@ -178,12 +178,12 @@ class HistoricScanData(BaseScanData):
         return data
 
 
-class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
+class ScanDirectory(DataRunDirectory[BaseScanData, DataRunUIInfo]):
     """A class for handling interactions with scan directories."""
 
     METADATA_FILENAME = "scan_data.json"
     METADATA_MODEL = BaseScanData
-    INFO_CLASS = ScanInfo
+    INFO_CLASS = DataRunUIInfo
 
     def __init__(self, name: str, base_dir: str) -> None:
         """Initialise the scan directory.
@@ -264,23 +264,23 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
             return None
         return stitches[0]
 
-    def get_data(self) -> Optional[HistoricScanData]:
+    def get_metadata(self) -> Optional[HistoricScanData]:
         """Return the scan data from the json file as a HistoricScanData model.
 
         :return: The data as a HistoricScanData model or None if it couldn't be loaded or
             valdiated.
         """
-        data_dict = self._get_metadata_dict()
-        if data_dict is None:
+        metadata_dict = self._get_metadata_dict()
+        if metadata_dict is None:
             LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
         try:
-            return HistoricScanData(**data_dict)
+            return HistoricScanData(**metadata_dict)
         except ValidationError:
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
 
-    def acquisition_info(self, skip_json: bool = False) -> ScanInfo:
+    def data_run_info(self, skip_json: bool = False) -> ScanUIInfo:
         """Return the information to be used in the UI for the scan."""
         scan_files = self.get_scan_files()
         scan_images = self._extract_scan_images(scan_files)
@@ -290,14 +290,14 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
         stitch_available = len(stitches) > 0
         dzi = None if not dzi_files else str(dzi_files[0])
 
-        scan_data = None if skip_json else self.get_data()
+        scan_metadata = None if skip_json else self.get_metadata()
         duration = (
             None
-            if scan_data is None or scan_data.duration is None
-            else scan_data.duration.total_seconds()
+            if scan_metadata is None or scan_metadata.duration is None
+            else scan_metadata.duration.total_seconds()
         )
 
-        return ScanInfo(
+        return ScanUIInfo(
             name=self.name,
             created=self.created_time,
             modified=self.modified_time(),
@@ -340,7 +340,7 @@ class ScanDirectory(AcquisitionDirectory[BaseScanData, ScanInfo]):
         return zip_fname
 
 
-class ScanDirectoryManager(AcquisitionDirectoryManager[ScanDirectory, ScanInfo]):
+class ScanDirectoryManager(DataRunDirectoryManager[ScanDirectory, ScanUIInfo]):
     """A class for managing interactions with scan directories."""
 
     DEFAULT_FOLDER_NAME = "scan"
@@ -404,8 +404,8 @@ class ScanDirectoryManager(AcquisitionDirectoryManager[ScanDirectory, ScanInfo])
         return self.get_file_path_from_img_dir(scan_name, stitch_fname)
 
     @requires_lock
-    def new_acquisition_dir(self, name: Optional[str]) -> "ScanDirectory":
-        """Create a new acquisition directory.
+    def new_data_run_dir(self, name: Optional[str]) -> "ScanDirectory":
+        """Create a new data_run directory.
 
         :param name: Desired base name.
         :return: ScanDirectory instance.
@@ -416,14 +416,14 @@ class ScanDirectoryManager(AcquisitionDirectoryManager[ScanDirectory, ScanInfo])
         return self.DIRECTORY_CLASS(full_name, self.base_dir)
 
     @requires_lock
-    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> list[ScanInfo]:
-        """Return a list of ScanInfo objects for all of the given acquisitions."""
-        acquisitions: list[ScanInfo] = []
-        for acquisition_name in self.all_acquisitions:
-            # If the acquisition is ongoing send flag to skip reading the json data
-            skip_json = acquisition_name == ongoing
-            acquisition_dir = self.DIRECTORY_CLASS(acquisition_name, self.base_dir)
-            info = acquisition_dir.acquisition_info(skip_json=skip_json)
+    def all_data_runs_info(self, ongoing: Optional[str] = None) -> list[ScanUIInfo]:
+        """Return a list of ScanUIInfo objects for all of the given data_runs."""
+        data_runs: list[ScanUIInfo] = []
+        for data_run_name in self.all_data_runs:
+            # If the data_run is ongoing send flag to skip reading the json data
+            skip_json = data_run_name == ongoing
+            data_run_dir = self.DIRECTORY_CLASS(data_run_name, self.base_dir)
+            info = data_run_dir.data_run_info(skip_json=skip_json)
             if info is not None:
-                acquisitions.append(info)
-        return acquisitions
+                data_runs.append(info)
+        return data_runs

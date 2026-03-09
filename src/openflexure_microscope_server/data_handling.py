@@ -1,4 +1,9 @@
-"""Functionality to manage file system operations for acquisition directories."""
+"""Functionality to manage file system operations for data_run directories.
+
+A data_run refers to any data collection method more complicated than a capture,
+such as a timelapse or scan. It will include metadata to be saved with the data,
+as well as frontend info for the gallery tab to display.
+"""
 
 import json
 import logging
@@ -32,16 +37,16 @@ LOGGER = logging.getLogger(__name__)
 
 ZERO_PAD_DIGITS = 4
 
-ACQUISITION_DATA_FILENAME = "acquisition_data.json"
-ACQUISITION_SCHEMA_VERSION = 1
+DATA_RUN_METADATA_FILENAME = "data_run_metadata.json"
+DATA_RUN_SCHEMA_VERSION = 1
 
 
 class NotEnoughFreeSpaceError(InvocationError):
     """Raised if there is not enough free disk space to continue."""
 
 
-class AcquisitionInfo(BaseModel):
-    """Summary information for UI display of an acquisition."""
+class DataRunUIInfo(BaseModel):
+    """Summary information for UI display of an data_run."""
 
     name: str
     created: float
@@ -49,17 +54,17 @@ class AcquisitionInfo(BaseModel):
     duration: Optional[float]
 
 
-class BaseAcquisitionData(BaseModel):
-    """Base model for acquisition metadata.
+class BaseDataRunMetadata(BaseModel):
+    """Base model for data_run metadata.
 
     In future, subclass this for:
-    - TimelapseAcquisitionData
-    - VideoAcquisitionData
+    - TimelapseMetadata
+    - VideoData
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: int = ACQUISITION_SCHEMA_VERSION
+    schema_version: int = DATA_RUN_SCHEMA_VERSION
     name: str
     start_time: datetime
     duration: Optional[timedelta] = None
@@ -71,10 +76,10 @@ class BaseAcquisitionData(BaseModel):
         :return: Self if schema version is valid.
         :raises ValueError: If schema version does not match.
         """
-        if self.schema_version != ACQUISITION_SCHEMA_VERSION:
+        if self.schema_version != DATA_RUN_SCHEMA_VERSION:
             raise ValueError(
                 f"Unsupported schema version {self.schema_version}, "
-                f"expected {ACQUISITION_SCHEMA_VERSION}"
+                f"expected {DATA_RUN_SCHEMA_VERSION}"
             )
         return self
 
@@ -130,21 +135,21 @@ class BaseAcquisitionData(BaseModel):
         return f"{hrs}:{mins:02}:{secs:02}"
 
 
-DataT = TypeVar("DataT", bound=BaseAcquisitionData)
-InfoT = TypeVar("InfoT", bound=AcquisitionInfo)
+DataT = TypeVar("DataT", bound=DATA_RUN_METADATA_FILENAME)
+InfoT = TypeVar("InfoT", bound=DataRunUIInfo)
 
 
-class AcquisitionDirectory(Generic[DataT, InfoT]):
-    """Represent a single acquisition directory."""
+class DataRunDirectory(Generic[DataT, InfoT]):
+    """Represent a single data_run directory."""
 
-    METADATA_FILENAME = "acquisition_data.json"
+    METADATA_FILENAME = "data_run_data.json"
     METADATA_MODEL: type[DataT]
     INFO_CLASS: type[InfoT]
 
     def __init__(self, name: str, base_dir: str) -> None:
-        """Initialise acquisition directory wrapper.
+        """Initialise data_run directory wrapper.
 
-        :param name: Acquisition directory name.
+        :param name: data_run directory name.
         :param base_dir: Base directory path.
         :raises FileNotFoundError: If directory does not exist.
         """
@@ -169,7 +174,7 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
 
     @property
     def name(self) -> str:
-        """Return acquisition name."""
+        """Return data_run name."""
         return self._name
 
     @property
@@ -215,7 +220,7 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
     def load_metadata(self) -> Optional[DataT]:
         """Load metadata from JSON.
 
-        :return: Parsed BaseAcquisitionData or None if invalid.
+        :return: Parsed Basedata_runData or None if invalid.
         """
         if self.metadata_path is None:
             raise FileNotFoundError("No data directory present.")
@@ -240,7 +245,7 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
         )
 
     def zip_files(self, final_version: bool = False) -> str:  # noqa: ARG002
-        """Zip files in acquisition directory.
+        """Zip files in data_run directory.
 
         :param final_version: Whether the zip is the final zip before download.
         :return: Path to the zip file.
@@ -275,33 +280,33 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
         except (json.decoder.JSONDecodeError, IOError):
             return None
 
-    def get_data(self) -> Optional[DataT]:
-        """Return the scan data from the json file as a BaseAcquisitionData model.
+    def get_metadata(self) -> Optional[DataT]:
+        """Return the scan metadata from the json file as a BaseDataRunMetadata model.
 
-        :return: The data as a BaseAcquisitionData model or None if it couldn't be loaded or
+        :return: The data as a BaseDataRunMetadata model or None if it couldn't be loaded or
             valdiated.
         """
-        data_dict = self._get_metadata_dict()
-        if data_dict is None:
-            LOGGER.warning(f"Could not load scan data for {self.name}.")
+        metadata_dict = self._get_metadata_dict()
+        if metadata_dict is None:
+            LOGGER.warning(f"Could not load metadata for {self.name}.")
             return None
         try:
-            return self.METADATA_MODEL(**data_dict)
+            return self.METADATA_MODEL(**metadata_dict)
         except ValidationError:
-            LOGGER.warning(f"Could not validate scan data for {self.name}.")
+            LOGGER.warning(f"Could not validate metadata for {self.name}.")
             return None
 
-    def acquisition_info(self, skip_json: bool = False) -> Optional[InfoT]:
-        """Return information about the acquisition if present.
+    def data_run_info(self, skip_json: bool = False) -> Optional[InfoT]:
+        """Return information about the data_run if present.
 
         :param skip_json: whether to skip reading the json file associated with
                 the acquistition, and only return known data.
         """
-        acquisition_data = None if skip_json else self.get_data()
+        metadata = None if skip_json else self.get_metadata()
         duration = (
             None
-            if acquisition_data is None or acquisition_data.duration is None
-            else acquisition_data.duration.total_seconds()
+            if metadata is None or metadata.duration is None
+            else metadata.duration.total_seconds()
         )
         return self.INFO_CLASS(
             name=self.name,
@@ -311,19 +316,19 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
         )
 
 
-DirT = TypeVar("DirT", bound="AcquisitionDirectory[Any, Any]")
+DirT = TypeVar("DirT", bound="DataRunDirectory[Any, Any]")
 
 
-class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
-    """A class for managing interactions with data acquisition directories."""
+class DataRunDirectoryManager(Generic[DirT, InfoT]):
+    """A class for managing interactions with data_run directories."""
 
-    DEFAULT_FOLDER_NAME = "acquisition"
+    DEFAULT_FOLDER_NAME = "data_run"
     DIRECTORY_CLASS: type[DirT]
 
     def __init__(self, base_dir: str) -> None:
         """Initialise the directory manager.
 
-        :param base_dir: Path where acquisition directories are stored.
+        :param base_dir: Path where data_run directories are stored.
         """
         self._base_dir = base_dir
         os.makedirs(self._base_dir, exist_ok=True)
@@ -337,23 +342,23 @@ class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
     def path_for(self, name: str) -> str:
         """Return the path for a given piece of data.
 
-        :param name: Acquisition directory name.
+        :param name: data_run directory name.
         :return: Absolute path, even if it doesn't exist.
         """
         return os.path.join(self._base_dir, name)
 
     def exists(self, name: str) -> bool:
-        """Check if acquisition directory exists.
+        """Check if data_run directory exists.
 
-        :param name: Acquisition directory name.
+        :param name: data_run directory name.
         :return: True if exists, False otherwise.
         """
         return os.path.isdir(self.path_for(name))
 
     @property
     @requires_lock
-    def all_acquisitions(self) -> list[str]:
-        """Return list of all acquisition directory names.
+    def all_data_runs(self) -> list[str]:
+        """Return list of all data_run directory names.
 
         :return: List of directory names.
         """
@@ -361,14 +366,14 @@ class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
 
     @requires_lock
     def _unique_name(self, base_name: Optional[str]) -> str:
-        """Generate a unique acquisition directory name.
+        """Generate a unique data_run directory name.
 
         :param base_name: Desired base name.
         :return: Unique zero-padded name.
         """
         base_name = make_name_safe(base_name or self.DEFAULT_FOLDER_NAME)
         regex = re.compile("^" + base_name + "_([0-9]{" + str(ZERO_PAD_DIGITS) + "})$")
-        matches = [d for d in self.all_acquisitions if regex.match(d)]
+        matches = [d for d in self.all_data_runs if regex.match(d)]
 
         if not matches:
             number = 1
@@ -379,13 +384,13 @@ class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
 
         max_no = 10**ZERO_PAD_DIGITS - 1
         if number > max_no:
-            raise FileExistsError("All acquisition names in use.")
+            raise FileExistsError("All data_run names in use.")
 
         return f"{base_name}_{number:0{ZERO_PAD_DIGITS}d}"
 
     @requires_lock
-    def new_acquisition_dir(self, name: Optional[str]) -> DirT:
-        """Create a new acquisition directory.
+    def new_data_run_dir(self, name: Optional[str]) -> DirT:
+        """Create a new data_run directory.
 
         :param name: Desired base name.
         :return: DIRECTORY_CLASS instance.
@@ -396,9 +401,9 @@ class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
 
     @requires_lock
     def delete(self, name: str) -> None:
-        """Delete an acquisition directory.
+        """Delete an data_run directory.
 
-        :param name: Acquisition directory name.
+        :param name: data_run directory name.
         """
         shutil.rmtree(self.path_for(name))
 
@@ -416,35 +421,35 @@ class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
                 f"Free: {usage.free >> 20}MB."
             )
 
-    def get_data(self, scan_name: str):
+    def get_metadata_from_data_run(self, name: str) -> BaseDataRunMetadata:
         """Return the scan data read from a JSON file as a dict."""
-        return self.DIRECTORY_CLASS(scan_name, self.base_dir).get_data()
+        return self.DIRECTORY_CLASS(name, self.base_dir).get_metadata()
 
     @requires_lock
-    def all_acquisitions_info(self, ongoing: Optional[str] = None) -> Sequence[InfoT]:
-        """Return a list of AcquisitionInfo objects for all of the given acquisitions."""
-        acquisitions: list[InfoT] = []
-        for acquisition_name in self.all_acquisitions:
-            # If the acquisition is ongoing send flag to skip reading the json data
-            skip_json = acquisition_name == ongoing
-            acquisition_dir = self.DIRECTORY_CLASS(acquisition_name, self.base_dir)
-            info = acquisition_dir.acquisition_info(skip_json=skip_json)
+    def all_data_runs_metadata(self, ongoing: Optional[str] = None) -> Sequence[InfoT]:
+        """Return a list of data_runInfo objects for all of the given data_runs."""
+        data_runs: list[InfoT] = []
+        for data_run_name in self.all_data_runs:
+            # If the data_run is ongoing send flag to skip reading the json data
+            skip_json = data_run_name == ongoing
+            data_run_dir = self.DIRECTORY_CLASS(data_run_name, self.base_dir)
+            info = data_run_dir.data_run_info(skip_json=skip_json)
             if info is not None:
-                acquisitions.append(info)
-        return acquisitions
+                data_runs.append(info)
+        return data_runs
 
     def zip_files(self, scan_name: str, final_version: bool = False) -> str:
-        """Zip files for an acquisition.
+        """Zip files for an data_run.
 
-        :param scan_name: Name of acquisition.
+        :param scan_name: Name of data_run.
         :param final_version: Whether to include all files for final download.
         :return: Path to zip file.
         """
         # Create the directory instance
-        acquisition_dir = self.DIRECTORY_CLASS(scan_name, self.base_dir)
+        data_run_dir = self.DIRECTORY_CLASS(scan_name, self.base_dir)
 
-        # Delegate to the acquisition directory, passing final_version
-        return acquisition_dir.zip_files(final_version=final_version)
+        # Delegate to the data_run directory, passing final_version
+        return data_run_dir.zip_files(final_version=final_version)
 
 
 def get_files_in_zip(zip_path: str) -> list[str]:
