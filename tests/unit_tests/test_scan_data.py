@@ -72,7 +72,7 @@ def fake_active_scan_data():
     """
     return ActiveScanData(
         schema_version=2,
-        scan_name="fake_scan_0001",
+        name="fake_scan_0001",
         starting_position={"x": 123, "y": 456, "z": 789},
         start_time=copy(MOCK_START_TIME),
         stitch_automatically=True,

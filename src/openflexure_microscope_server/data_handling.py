@@ -308,6 +308,25 @@ class DataRunDirectory(Generic[InfoT]):
             "Each DataRunDirectory subclass should define data_run_info."
         )
 
+    def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:
+        """Return a list of all files in the data dir relative to the dir.
+
+        :param skip_dirs: Skip any file in a directory that is on this list. The list
+            should be the basename of the directory. e.g. "scan_0001_files" not
+            "images/scan_0001_files"
+        """
+        if skip_dirs is None:
+            skip_dirs = []
+        files = []
+        for file_root, dirs, filenames in os.walk(self.dir_path, topdown=True):
+            # Skip any skipped directories.
+            # Note: we must use slice assignment to edit in place.
+            dirs[:] = [d for d in dirs if d not in skip_dirs]
+            for filename in filenames:
+                full_path = os.path.join(file_root, filename)
+                files.append(os.path.relpath(full_path, self.dir_path))
+        return files
+
 
 class DataRunDirectoryManager(Generic[InfoT]):
     """A class for managing interactions with data_run directories."""
