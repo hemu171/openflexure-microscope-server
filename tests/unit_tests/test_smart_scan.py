@@ -30,7 +30,7 @@ from pydantic import BaseModel
 from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
-from openflexure_microscope_server.scan_directories import NotEnoughFreeSpaceError
+from openflexure_microscope_server.data_handling import NotEnoughFreeSpaceError
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
 from openflexure_microscope_server.things.smart_scan import (
@@ -105,7 +105,9 @@ def test_initial_properties(entered_smart_scan_thing):
     and return expected default values.
     """
     smart_scan_thing = entered_smart_scan_thing
-    assert smart_scan_thing._scan_dir_manager.base_dir == SCAN_DIR
+    assert os.path.normpath(
+        smart_scan_thing._scan_dir_manager.base_dir
+    ) == os.path.normpath(SCAN_DIR)
     assert smart_scan_thing.latest_scan_name is None
 
 
@@ -337,7 +339,7 @@ def _run_only_outer_scan(
 
     mocker.patch.object(smart_scan_thing, "_run_scan", side_effect=check_locked)
     mock_save_logs = mocker.patch(
-        "openflexure_microscope_server.scan_directories.save_invocation_logs"
+        "openflexure_microscope_server.data_handling.save_invocation_logs"
     )
 
     if adjust_initial_state is not None:
@@ -400,7 +402,7 @@ class MockWorkflowSettingModel(BaseModel):
 def _expected_scan_data():
     """Return the expected ActiveScanData object for a SmartScan with default properties."""
     expected_dict = {
-        "scan_name": MOCK_SCAN_NAME,
+        "name": MOCK_SCAN_NAME,
         "starting_position": MOCK_START_POS,
         "save_resolution": (1640, 1232),
         "stitch_automatically": True,

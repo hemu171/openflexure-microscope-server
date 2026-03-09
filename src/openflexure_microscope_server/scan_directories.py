@@ -180,7 +180,7 @@ class HistoricScanData(BaseScanData):
 class ScanDirectory(DataRunDirectory[ScanUIInfo]):
     """A class for handling interactions with scan directories."""
 
-    _metadata_filename = "scan_data.json"
+    _metadata_filename = os.path.join(IMG_DIR_NAME, "scan_data.json")
     _ui_info_class = ScanUIInfo
 
     @property
@@ -247,7 +247,10 @@ class ScanDirectory(DataRunDirectory[ScanUIInfo]):
         try:
             with open(self.metadata_path, "r", encoding="utf-8") as metadata_dict:
                 return HistoricScanData(**json.load(metadata_dict))
-        except ValidationError:
+        except FileNotFoundError:
+            LOGGER.warning(f"Could not load scan data for {self.name}.")
+            return None
+        except (ValidationError, json.JSONDecodeError):
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
 
@@ -291,6 +294,7 @@ class ScanDirectoryManager(DataRunDirectoryManager[ScanUIInfo]):
     """A class for managing interactions with scan directories."""
 
     _default_dir_name = "scan"
+    _data_dir_class = ScanDirectory
 
     def img_dir_for(self, scan_name: str) -> str:
         """Return the path for the image dir for a given scan name.
