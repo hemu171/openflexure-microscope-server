@@ -135,7 +135,7 @@ class BaseDataRunMetadata(BaseModel):
         return f"{hrs}:{mins:02}:{secs:02}"
 
 
-DataT = TypeVar("DataT", bound=DATA_RUN_METADATA_FILENAME)
+DataT = TypeVar("DataT", bound=BaseDataRunMetadata)
 InfoT = TypeVar("InfoT", bound=DataRunUIInfo)
 
 
@@ -161,7 +161,7 @@ class DataRunDirectory(Generic[DataT, InfoT]):
             raise FileNotFoundError(self.dir_path)
 
     @property
-    def metadata_path(self) -> Optional[str]:
+    def metadata_path(self) -> str:
         """Return path to metadata JSON file.
 
         :return: Full path to metadata file or None.
@@ -212,25 +212,8 @@ class DataRunDirectory(Generic[DataT, InfoT]):
 
         :param data: Metadata model instance.
         """
-        if self.metadata_path is None:
-            raise FileNotFoundError("No data directory present.")
         with open(self.metadata_path, "w", encoding="utf-8") as f:
             f.write(data.model_dump_json(indent=4))
-
-    def load_metadata(self) -> Optional[DataT]:
-        """Load metadata from JSON.
-
-        :return: Parsed Basedata_runData or None if invalid.
-        """
-        if self.metadata_path is None:
-            raise FileNotFoundError("No data directory present.")
-        try:
-            with open(self.metadata_path, "r", encoding="utf-8") as f:
-                data_dict = json.load(f)
-            return self.METADATA_MODEL(**data_dict)
-        except (ValidationError, json.JSONDecodeError, IOError):
-            LOGGER.warning(f"Could not load metadata for {self.name}")
-            return None
 
     def save_log(self, thing: lt.Thing) -> None:
         """Save invocation logs to file.
@@ -267,33 +250,17 @@ class DataRunDirectory(Generic[DataT, InfoT]):
                 scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
         return zip_fname
 
-    def _get_metadata_dict(self) -> Optional[dict[str, Any]]:
-        """Return the metadata data from the json file as a dictionary.
-
-        :return: The data as a dictionary or None if it couldn't be loaded.
-        """
-        if self.metadata_path is None:
-            return None
-        try:
-            with open(self.metadata_path, "r", encoding="utf-8") as data_file:
-                return json.load(data_file)
-        except (json.decoder.JSONDecodeError, IOError):
-            return None
-
     def get_metadata(self) -> Optional[DataT]:
         """Return the scan metadata from the json file as a BaseDataRunMetadata model.
 
         :return: The data as a BaseDataRunMetadata model or None if it couldn't be loaded or
             valdiated.
         """
-        metadata_dict = self._get_metadata_dict()
-        if metadata_dict is None:
-            LOGGER.warning(f"Could not load metadata for {self.name}.")
-            return None
         try:
-            return self.METADATA_MODEL(**metadata_dict)
-        except ValidationError:
-            LOGGER.warning(f"Could not validate metadata for {self.name}.")
+            with open(self.metadata_path, "r", encoding="utf-8") as metadata_dict:
+                return self.METADATA_MODEL(**json.load(metadata_dict))
+        except (ValidationError, json.JSONDecodeError, IOError):
+            LOGGER.warning(f"Could not load metadata for {self.name}")
             return None
 
     def data_run_info(self, skip_json: bool = False) -> Optional[InfoT]:
@@ -426,8 +393,8 @@ class DataRunDirectoryManager(Generic[DirT, InfoT]):
         return self.DIRECTORY_CLASS(name, self.base_dir).get_metadata()
 
     @requires_lock
-    def all_data_runs_metadata(self, ongoing: Optional[str] = None) -> Sequence[InfoT]:
-        """Return a list of data_runInfo objects for all of the given data_runs."""
+    def all_data_runs_ui_info(self, ongoing: Optional[str] = None) -> Sequence[InfoT]:
+        """Return a list of DataRunUIInfo objects for all of the given data_runs."""
         data_runs: list[InfoT] = []
         for data_run_name in self.all_data_runs:
             # If the data_run is ongoing send flag to skip reading the json data
@@ -458,5 +425,5 @@ def get_files_in_zip(zip_path: str) -> list[str]:
     :param zip_path: Path to zip file.
     :return: List of file paths inside archive.
     """
-    scan_zip = zipfile.ZipFile(zip_path)
-    return [os.path.normpath(i) for i in scan_zip.namelist()]
+    with zipfile.ZipFile(zip_path) as z:
+        return [os.path.normpath(i) for i in z.namelist()]
