@@ -42,6 +42,68 @@ class NotEnoughFreeSpaceError(InvocationError):
     """Raised if there is not enough free disk space to continue."""
 
 
+class DataRunZipper:
+    """A class for zipping data during a data run."""
+
+    def __init__(self, dir_path: str, zip_name: str) -> None:
+        """Initialise the class with the directory to zip and the name of the zip."""
+        self.dir_path = dir_path
+        self.zip_fname = os.path.join(self.dir_path, zip_name)
+        # These are a fixed list of directories to skip.
+        self.skip_dirs: list[str] = []
+        self.skip_extensions = [".zip", ".dzi"]
+        self.skip_dzi_dirs = True
+        self.during_run_regex: Optional[re.Pattern] = None
+
+    def zippable_files(self) -> list[str]:
+        """Return list of all zippable files relative to directory.
+
+        Any skipped directories or extensions are not included. If skip_dzi_dirs
+        is True, any directories containing files for dzis are not included.
+
+        :return: List of relative file paths.
+        """
+        files = []
+        dzi_dirs = []
+        for file_root, dirs, filenames in os.walk(self.dir_path, topdown=True):
+            for filename in filenames:
+                basename, ext = os.path.splitext(filename)
+
+                if ext == ".dzi" and self.skip_dzi_dirs:
+                    dzi_dirs.append(basename + "_files")
+
+                if ext in self.skip_extensions:
+                    continue
+
+                full_path = os.path.join(file_root, filename)
+                files.append(os.path.relpath(full_path, self.dir_path))
+            dirs[:] = [d for d in dirs if d not in self.skip_dirs + dzi_dirs]
+        return files
+
+    def already_zipped_files(self) -> list[str]:
+        """Return a list of files already zipped."""
+        if not os.path.isfile(self.zip_fname):
+            return []
+        return get_files_in_zip(self.zip_fname)
+
+    def included_in_ongoing(self, filename: str) -> bool:
+        """Report if the file should be included in a zip during the data run."""
+        if self.during_run_regex is None:
+            return True
+        return self.during_run_regex.search(filename) is not None
+
+    def zip_files(self, final_version: bool) -> None:
+        """Zip any files in the directory not already zipped."""
+        already_zipped_files = self.already_zipped_files()
+        with zipfile.ZipFile(self.zip_fname, mode="a") as scan_zip:
+            for file in self.zippable_files():
+                if file in already_zipped_files:
+                    continue
+                if not self.included_in_ongoing(file) and not final_version:
+                    continue
+                scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
+
+
 class DataRunUIInfo(BaseModel):
     """Summary information for UI display of an data_run."""
 
@@ -187,22 +249,6 @@ class DataRunDirectory(Generic[InfoT]):
         """Return most recent modification time."""
         return max(os.stat(root).st_mtime for root, _, _ in os.walk(self.dir_path))
 
-    def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:
-        """Return list of all files relative to directory.
-
-        :param skip_dirs: Directory names to skip.
-        :return: List of relative file paths.
-        """
-        if skip_dirs is None:
-            skip_dirs = []
-        files = []
-        for file_root, dirs, filenames in os.walk(self.dir_path, topdown=True):
-            dirs[:] = [d for d in dirs if d not in skip_dirs]
-            for filename in filenames:
-                full_path = os.path.join(file_root, filename)
-                files.append(os.path.relpath(full_path, self.dir_path))
-        return files
-
     def save_metadata(self, data: BaseDataRunMetadata) -> None:
         """Save metadata JSON file.
 
@@ -223,28 +269,23 @@ class DataRunDirectory(Generic[InfoT]):
             append=True,
         )
 
-    def zip_files(self, final_version: bool = False) -> str:  # noqa: ARG002
+    _data_zipper = None
+
+    @property
+    def data_zipper(self) -> DataRunZipper:
+        """A DataRunZipper object for zipping data."""
+        if self._data_zipper is None:
+            self._data_zipper = DataRunZipper(self.dir_path, "images.zip")
+        return self._data_zipper
+
+    def zip_files(self, final_version: bool = False) -> str:
         """Zip files in data_run directory.
 
         :param final_version: Whether the zip is the final zip before download.
         :return: Path to the zip file.
         """
-        zip_fname = os.path.join(self.dir_path, "images.zip")
-
-        # Use noqa as converting this into a 1 liner is not more readable.
-        if os.path.isfile(zip_fname):  # noqa: SIM108
-            # get a list of files in the existing zip
-            zip_files = get_files_in_zip(zip_fname)
-        else:
-            zip_files = []
-
-        with zipfile.ZipFile(zip_fname, mode="a") as scan_zip:
-            for file in self.all_files():
-                # Don't zip zipfiles or files already in the zip
-                if file.endswith(".zip") or file in zip_files:
-                    continue
-                scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
-        return zip_fname
+        self.data_zipper.zip_files(final_version=final_version)
+        return self.data_zipper.zip_fname
 
     def get_metadata(self) -> Optional[BaseDataRunMetadata]:
         """Return the scan metadata from the json file as a BaseDataRunMetadata model.

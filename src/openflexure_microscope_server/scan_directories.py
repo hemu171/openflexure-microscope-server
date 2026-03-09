@@ -4,7 +4,6 @@ import json
 import logging
 import os
 import re
-import zipfile
 from typing import Mapping, Optional, Self
 
 from pydantic import (
@@ -20,7 +19,7 @@ from openflexure_microscope_server.data_handling import (
     DataRunDirectory,
     DataRunDirectoryManager,
     DataRunUIInfo,
-    get_files_in_zip,
+    DataRunZipper,
 )
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.utilities import (
@@ -242,8 +241,6 @@ class ScanDirectory(DataRunDirectory[ScanUIInfo]):
     def get_metadata(self) -> Optional[HistoricScanData]:
         """Return the scan data from the json file as a HistoricScanData model.
 
-        Note this is redefind from the base class as it
-
         :return: The data as a HistoricScanData model or None if it couldn't be loaded or
             valdiated.
         """
@@ -281,37 +278,13 @@ class ScanDirectory(DataRunDirectory[ScanUIInfo]):
             dzi=dzi,
         )
 
-    def zip_files(self, final_version: bool = False) -> str:
-        """Zips any images from the scan not yet zipped, return full path to zip.
-
-        ``final_version`` Set true to stitch all files not just the scan images
-        this should only be done at the end as it is not possible to update a file
-        in a zip.
-        """
-        zip_fname = os.path.join(self.dir_path, "images.zip")
-
-        # Use noqa as converting this into a 1 liner is not more readable.
-        if os.path.isfile(zip_fname):  # noqa: SIM108
-            # get a list of files in the existing zip
-            zip_files = get_files_in_zip(zip_fname)
-        else:
-            zip_files = []
-
-        # For each `filename.dzi` we need to skip the `filename_files` directory
-        dzi_files = self._extract_dzi_files(self.get_scan_files())
-        dzi_dirs = [dzi[:-4] + "_files" for dzi in dzi_files]
-
-        with zipfile.ZipFile(zip_fname, mode="a") as scan_zip:
-            for file in self.all_files(skip_dirs=dzi_dirs):
-                # Don't zip zipfiles, dzi files, or files already in the zip
-                if file.endswith((".zip", ".dzi")) or file in zip_files:
-                    continue
-                # If this is not the final version, then only zip image files.
-                if not final_version and not IMAGE_REGEX.search(file):
-                    continue
-
-                scan_zip.write(os.path.join(self.dir_path, file), arcname=file)
-        return zip_fname
+    @property
+    def data_zipper(self) -> DataRunZipper:
+        """A DataRunZipper object for zipping data."""
+        if self._data_zipper is None:
+            self._data_zipper = DataRunZipper(self.dir_path, "images.zip")
+            self._data_zipper.during_run_regex = IMAGE_REGEX
+        return self._data_zipper
 
 
 class ScanDirectoryManager(DataRunDirectoryManager[ScanUIInfo]):
