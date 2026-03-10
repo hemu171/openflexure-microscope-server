@@ -11,7 +11,7 @@ import os
 import threading
 import time
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 from fastapi import HTTPException
 from pydantic import BaseModel
@@ -35,7 +35,7 @@ from ..data_handling import (
 class TimelapseListInfo(BaseModel):
     """The information to be sent to the Scan List tab."""
 
-    timelapses: list[TimelapseInfo]
+    timelapses: Sequence[TimelapseInfo]
     """The list of scans as ScanInfo objects"""
 
     ongoing: Optional[str] = None
@@ -106,7 +106,9 @@ class TimelapseDirectory(AcquisitionDirectory[TimeLapseSettingsModel, TimelapseI
         )
 
 
-class TimelapseDirectoryManager(AcquisitionDirectoryManager):
+class TimelapseDirectoryManager(
+    AcquisitionDirectoryManager[TimelapseDirectory, TimelapseInfo]
+):
     """A class for managing interactions with timelapse directories."""
 
     DEFAULT_FOLDER_NAME = "timelapse"
@@ -336,7 +338,7 @@ class TimeLapseThing(OFMThing):
         This is a wrapper around timelapse manager's delete_timelapse that logs to the
         things logger if there is a problem.
         """
-        if self.ongoing_timelapse is not None and name == self.ongoing_timelapse.name:
+        if self.ongoing_timelapse is not None and name == self.ongoing_timelapse:
             self.logger.error("Attempted to delete ongoing timelapse.")
             return False
         try:
