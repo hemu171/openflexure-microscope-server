@@ -182,7 +182,7 @@ vue-architecture-audit:
     - .rules_common
   script:
     # Execute the python script from the root
-    - python webapp/tools/architecture_dashboard/build_architecture_dashboard.py
+    - python webapp/tools/architecture_dashboard/build_architecture_board.py
   artifacts:
     name: "vue-architecture-${CI_COMMIT_REF_NAME}-${CI_COMMIT_SHORT_SHA}"
     paths:
