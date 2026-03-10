@@ -1,3 +1,5 @@
+"""Extracts component dependencies from Vue files."""
+
 import re
 import os
 
@@ -5,7 +7,7 @@ import os
 IMPORT_PATTERN = re.compile(r'import\s+.*?from\s+[\'"]([^\'"]+\.vue)[\'"]')
 
 
-def analyze(lines):
+def analyse(lines: list[str]) -> set[str]:
     """Analyzes a Vue component's lines of code to extract its dependencies on other components."""
     deps = set()
     for line in lines:

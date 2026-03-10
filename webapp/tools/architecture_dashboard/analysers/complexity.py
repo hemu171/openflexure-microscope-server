@@ -1,3 +1,5 @@
+"""Analyses Vue components for complexity metrics."""
+
 import re
 
 # Patterns to detect logic blocks and tags for complexity scoring
@@ -14,8 +16,8 @@ LOGIC_PATTERNS = {
 TAG_PATTERN = re.compile(r"<[a-zA-Z0-9-]+")
 
 
-def analyze(content, loc):
-    """Analyzes a Vue component's content to calculate a complexity score based on lines of code, logic blocks, and tags."""
+def analyse(content: str, loc: int) -> int:
+    """Analyses a Vue component's content to calculate a complexity score based on lines of code, logic blocks, and tags."""
     logic_score = sum(1 for p in LOGIC_PATTERNS.values() if p.search(content))
     tags_count = len(TAG_PATTERN.findall(content))
     score = round((loc / 100) + (logic_score * 2) + (tags_count / 20), 2)

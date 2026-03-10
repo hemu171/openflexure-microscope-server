@@ -38,7 +38,8 @@ logging.basicConfig(
 logger = logging.getLogger("VueAnalyzer")
 
 
-def build():
+# ruff: noqa: C901, PLR0912, PLR0915
+def build() -> None:
     """Main function to build the dashboard data and generate output files."""
     logger.info("Running Analyzers...")
 
@@ -77,16 +78,16 @@ def build():
                     continue
 
                 # 1. Analyze Events
-                evt_found, evt_edges, evt_logs = events.analyze(
+                evt_found, evt_edges, evt_logs = events.analyse(
                     lines, comp_name, clean_path
                 )
                 all_events.update(evt_found)
                 event_edges.extend(evt_edges)
-                for k in event_logs:
-                    event_logs[k].extend(evt_logs[k])
+                for k, value in evt_logs.items():
+                    event_logs[k].extend(value)
 
                 # Analyze Store (State Map)
-                s_items, s_reads, s_writes, s_logs = store.analyze(
+                s_items, s_reads, s_writes, s_logs = store.analyse(
                     lines, comp_name, clean_path
                 )
                 all_store_items.update(s_items)
@@ -109,14 +110,14 @@ def build():
                     )
 
                 # Analyze Dependencies (Circular Graph)
-                deps = dependencies.analyze(lines)
+                deps = dependencies.analyse(lines)
                 for d in deps:
                     dependency_edges.append({"source": comp_name, "target": d})
 
                 # 4. Analyze Complexity (Vue only)
                 if file.endswith(".vue"):
                     loc = max(1, len(lines))
-                    stats = complexity.analyze(content, loc)
+                    stats = complexity.analyse(content, loc)
                     complexity_data.append(
                         {
                             "name": clean_path,
@@ -166,12 +167,7 @@ def build():
 
         found_keywords = [kw for kw in keywords if kw in name_no_ext]
 
-        normalized_kws = set(
-            [
-                kw.replace("settings", "setting").replace("buttons", "button")
-                for kw in found_keywords
-            ]
-        )
+        normalized_kws = {kw.replace("settings", "setting") for kw in found_keywords}
         is_ambiguous = len(normalized_kws) > 1
 
         for kw in found_keywords:
@@ -221,7 +217,7 @@ def build():
             for n in neighbors[c]:
                 n_cat = comp_info[n]["cat"]
                 # Try to pull it into a named group, skip 'Other' and 'JS'
-                if n_cat != 9 and n_cat != 8:
+                if n_cat not in {8, 9}:
                     neighbor_tallies[n_cat] += 1
 
             if neighbor_tallies:

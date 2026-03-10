@@ -1,3 +1,5 @@
+"""Analyses a Vue component's lines of code to extract emitted and listened events."""
+
 import re
 
 # Patterns to detect programmatic event usage (emit, on, off) in both Options API and Composition API
@@ -35,8 +37,8 @@ IGNORE_EVENTS = {
 }
 
 
-def analyze(lines, comp_name, clean_path):
-    """Analyzes a Vue component's lines of code to extract emitted and listened events."""
+def analyse(lines: list[str], comp_name: str, clean_path: str) -> tuple[set[str], list[tuple[str, str, str]], dict[str, list[dict]]]:
+    """Analyses a Vue component's lines of code to extract emitted and listened events."""
     events_found = set()
     edges = []
     logs = {"emit": [], "on": [], "off": []}
@@ -46,8 +48,8 @@ def analyze(lines, comp_name, clean_path):
 
     for line_num, line in enumerate(lines, 1):
         # Programmatic & Composition API (emit('...'))
-        for action, evt_name in PROG_PATTERN.findall(line):
-            evt_name = evt_name.strip()
+        for action, raw_evt in PROG_PATTERN.findall(line):
+            evt_name = raw_evt.strip()
             events_found.add(evt_name)
             if action in ["emit", "on", "off"]:
                 edges.append((comp_name, evt_name, action))
@@ -61,8 +63,8 @@ def analyze(lines, comp_name, clean_path):
             )
 
         # Template Listeners (@event="...")
-        for evt_name in TEMPLATE_PATTERN.findall(line):
-            evt_name = evt_name.strip()
+        for raw_evt in TEMPLATE_PATTERN.findall(line):
+            evt_name = raw_evt.strip()
             if evt_name.lower() not in IGNORE_EVENTS:
                 events_found.add(evt_name)
                 edges.append((comp_name, evt_name, "on"))
@@ -82,8 +84,8 @@ def analyze(lines, comp_name, clean_path):
                 inside_define_emits = True
 
             # Extract any strings found on this current line
-            for evt_name in STRING_EXTRACTOR.findall(line):
-                evt_name = evt_name.strip()
+            for raw_evt in STRING_EXTRACTOR.findall(line):
+                evt_name = raw_evt.strip()
 
                 # Filter out accidental DOM strings
                 if evt_name.lower() not in IGNORE_EVENTS:
