@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vue Architecture Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div id="sidebar-container">
+        <div id="sidebar-events" class="sidebar-panel active"><div class="sidebar-header"><h2>Events</h2></div><div id="events-list"></div></div>
+        <div id="sidebar-store" class="sidebar-panel"><div class="sidebar-header"><h2>Global State</h2></div><div id="store-list"></div></div>
+        <div id="sidebar-complexity" class="sidebar-panel"><div class="sidebar-header"><h2>Complexity</h2></div><div id="complexity-list"></div></div>
+    </div>
+    
+    <div id="main-content">
+        <div id="tabs-container">
+            <button class="tab-btn active" onclick="switchTab('events')" id="btn-events">Events</button>
+            <button class="tab-btn" onclick="switchTab('store')" id="btn-store">State Map</button>
+            <button class="tab-btn" onclick="switchTab('complexity')" id="btn-complexity">Complexity</button>
+            <button class="tab-btn" onclick="switchTab('circular')" id="btn-circular">Dependencies</button>
+        </div>
+        
+        <div id="view-events" class="network-container network-grid active"></div>
+        <div id="view-store" class="network-container network-grid"></div>
+        <div id="view-complexity" class="network-container" style="padding: 20px;"></div>
+        <div id="view-circular" class="network-container"></div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
