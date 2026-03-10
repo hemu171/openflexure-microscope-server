@@ -36,7 +36,7 @@
               type="button"
               @click="deleteAllScans()"
             >
-              Delete All Scans
+              {{ deleteButtonLabel }}
             </button>
           </div>
           <div>
@@ -169,6 +169,11 @@ export default {
       const start = (this.currentPage - 1) * this.itemsPerPage;
       return this.galleryItems.slice(start, start + this.itemsPerPage);
     },
+    deleteButtonLabel() {
+      if (this.galleryMode === "scans") return "Delete All Scans";
+      if (this.galleryMode === "timelapses") return "Delete All Timelapses";
+      return "Delete All Data";
+    },
   },
 
   async mounted() {
@@ -240,17 +245,15 @@ export default {
         scans.sort((a, b) => b.modified - a.modified);
         this.scans = scans;
 
-        // Fetch timelapses
-        const timelapses = await this.readThingProperty("timelapse", "timelapses");
-
+        const timelapseInfo = await this.readThingProperty("timelapse", "timelapses");
+        const timelapses = timelapseInfo.timelapses || [];
         timelapses.forEach((tl, index) => {
-          // Generate unique id for Vue key
           tl.type = "timelapse";
           tl.id = tl.name || `timelapse_${index}`;
         });
-
         timelapses.sort((a, b) => b.modified - a.modified);
         this.timelapses = timelapses;
+        this.ongoing = timelapseInfo.ongoing;
       } catch (err) {
         console.error("Failed to update gallery", err);
         this.scans = [];
@@ -262,15 +265,36 @@ export default {
     },
     async deleteAllScans() {
       try {
-        await this.modalConfirm(
-          "Are you sure you want to delete all scans from the microscope? " +
-            "This is <b>irreversible</b>!",
-        );
-        await axios.delete(this.scansUri);
+        let message;
+        let deletePromises = [];
+
+        if (this.galleryMode === "scans") {
+          message =
+            "Are you sure you want to delete all scans from the microscope? <b>This is irreversible</b>!";
+          deletePromises.push(axios.delete(this.scansUri));
+        } else if (this.galleryMode === "timelapses") {
+          message =
+            "Are you sure you want to delete all timelapses from the microscope? <b>This is irreversible</b>!";
+          deletePromises.push(axios.delete(this.timelapsesUri));
+        } else if (this.galleryMode === "all") {
+          message =
+            "Are you sure you want to delete all scans and timelapses from the microscope? <b>This is irreversible</b>!";
+          deletePromises.push(axios.delete(this.scansUri));
+          deletePromises.push(axios.delete(this.timelapsesUri));
+        }
+
+        // Confirm deletion with user
+        await this.modalConfirm(message);
+
+        // Execute deletion
+        await Promise.all(deletePromises);
+
+        // Refresh gallery
         await this.updateGallery();
-        this.modalNotify("Deleted all scans.");
+
+        // Notify user
+        this.modalNotify("Deleted selected items.");
       } catch (e) {
-        // if the confirmation was cancelled, it's rejected with null error
         if (e) this.modalError(e);
       }
     },

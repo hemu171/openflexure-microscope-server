@@ -11,9 +11,10 @@ import os
 import threading
 import time
 from datetime import datetime
-from typing import List, Optional, Sequence
+from typing import List, Optional
 
 from fastapi import HTTPException
+from pydantic import BaseModel
 
 import labthings_fastapi as lt
 
@@ -29,6 +30,16 @@ from ..data_handling import (
     AcquisitionInfo,
     BaseAcquisitionData,
 )
+
+
+class TimelapseListInfo(BaseModel):
+    """The information to be sent to the Scan List tab."""
+
+    timelapses: list[TimelapseInfo]
+    """The list of scans as ScanInfo objects"""
+
+    ongoing: Optional[str] = None
+    """The name of the ongoing scan or None"""
 
 
 class ZipBlob(lt.blob.Blob):
@@ -211,9 +222,11 @@ class TimeLapseThing(OFMThing):
         )
 
     @lt.property
-    def timelapses(self) -> Sequence[TimelapseInfo]:
-        """Return a list of all timelapses on the microscope."""
-        return self._dir_manager.all_acquisitions_info()
+    def timelapses(self) -> TimelapseListInfo:
+        """Return a list of all timelapses on the microscope in a JSON-serializable format."""
+        ongoing_name = self.ongoing_timelapse if self.ongoing_timelapse else None
+        timelapse_infos = self._dir_manager.all_acquisitions_info()
+        return TimelapseListInfo(timelapses=timelapse_infos, ongoing=ongoing_name)
 
     @lt.action
     def run_timelapse(self, experiment_name: Optional[str]) -> None:
@@ -228,7 +241,7 @@ class TimeLapseThing(OFMThing):
         """
         with self._run_lock:
             timelapse_dir = self._dir_manager.new_acquisition_dir(experiment_name)
-            self.ongoing_timelapse = timelapse_dir
+            self.ongoing_timelapse = timelapse_dir.name
             self.logger.info("Timelapse started")
 
             try:
@@ -323,7 +336,7 @@ class TimeLapseThing(OFMThing):
         This is a wrapper around timelapse manager's delete_timelapse that logs to the
         things logger if there is a problem.
         """
-        if self.ongoing_timelapse is not None and name == self.ongoing_timelapse:
+        if self.ongoing_timelapse is not None and name == self.ongoing_timelapse.name:
             self.logger.error("Attempted to delete ongoing timelapse.")
             return False
         try:
@@ -335,6 +348,20 @@ class TimeLapseThing(OFMThing):
                 " Server sent response" + str(e)
             )
             return False
+
+    @lt.endpoint(
+        "delete",
+        "timelapses",
+    )
+    def delete_all_timelapes(self) -> None:
+        """Delete all the timelapses on the microscope.
+
+        **This will irreversibly remove all timelapse data from the
+        microscope!**
+        Use with extreme caution.
+        """
+        for name in self._dir_manager.all_acquisitions:
+            self._delete_timelapse(name)
 
     @lt.action
     def download_zip(
