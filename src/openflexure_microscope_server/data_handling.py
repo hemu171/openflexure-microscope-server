@@ -385,6 +385,8 @@ class AcquisitionDirectoryManager(Generic[DirT, InfoT]):
         :return: Unique zero-padded name.
         """
         base_name = make_name_safe(base_name or self.DEFAULT_FOLDER_NAME)
+        # Strip all trailing underscores from the base name
+        base_name = base_name.strip("_")
         regex = re.compile("^" + base_name + "_([0-9]{" + str(ZERO_PAD_DIGITS) + "})$")
         matches = [d for d in self.all_acquisitions if regex.match(d)]
 
