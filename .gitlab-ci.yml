@@ -174,6 +174,23 @@ build:
     paths:
       - "src/openflexure_microscope_server/static/"
 
+# Generates the Vue Architecture Dashboard using Python
+vue-architecture-audit:
+  stage: analysis
+  extends: 
+    - .python
+    - .rules_common
+  script:
+    # Execute the python script from the root
+    - python webapp/tools/architecture_dashboard/build_architecture_dashboard.py
+  artifacts:
+    name: "vue-architecture-${CI_COMMIT_REF_NAME}-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      # Expose the generated directory
+      - webapp/tools/architecture_dashboard/dist_dashboard/
+    expire_in: 1 week
+    expose_as: "Architecture Dashboard"
+
 # Only runs when a .py file is edited unless the commit branch is V3
 build-docs:
   extends:
