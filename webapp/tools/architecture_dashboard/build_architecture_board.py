@@ -25,8 +25,8 @@ from analysers import events, store, complexity, dependencies
 
 # Configuration, note: these may break on CI for artifact generation. Adjust as needed.
 SEARCH_DIR = "./webapp/src"
-TEMPLATE_DIR = "./webapp/tool/architecture_dashboard/template"
-OUTPUT_DIR = "./webapp/tool/architecture_dashboard/dist"
+TEMPLATE_DIR = "./webapp/tools/architecture_dashboard/template"
+OUTPUT_DIR = "./webapp/tools/architecture_dashboard/dist"
 
 # logging configuration
 logging.basicConfig(
