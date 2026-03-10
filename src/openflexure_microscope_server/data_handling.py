@@ -177,6 +177,7 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
         """Return full directory path."""
         return os.path.join(self._base_dir, self._name)
 
+    @property
     def created_time(self) -> float:
         """Return the earliest creation time of all files in the directory tree."""
         earliest_ctime = float("inf")
@@ -187,11 +188,15 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
                     earliest_ctime = min(earliest_ctime, os.path.getctime(file_path))
                 except FileNotFoundError:
                     continue
-        return earliest_ctime if earliest_ctime != float("inf") else os.path.getctime(self.dir_path)
+        return (
+            earliest_ctime
+            if earliest_ctime != float("inf")
+            else os.path.getctime(self.dir_path)
+        )
 
     def modified_time(self) -> float:
         """Return the most recent modification time of all files in the directory tree."""
-        latest_mtime = 0
+        latest_mtime = 0.0
         for root, _, files in os.walk(self.dir_path):
             for f in files:
                 file_path = os.path.join(root, f)
@@ -309,7 +314,7 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
 
-    def acquisition_info(self, skip_json: bool = False) -> Optional[InfoT]:
+    def acquisition_info(self, skip_json: bool = False) -> Optional[InfoT]:  # noqa ARG002
         """Return information about the acquisition if present.
 
         :param skip_json: whether to skip reading the json file associated with

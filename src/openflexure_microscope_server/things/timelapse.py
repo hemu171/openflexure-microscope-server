@@ -78,14 +78,14 @@ class TimelapseDirectory(AcquisitionDirectory[TimeLapseSettingsModel, TimelapseI
         thumb_exists = os.path.exists(thumb_path)
 
         mod_time = self.modified_time()
-        create_time = self.created_time()
+        create_time = self.created_time
         duration = math.ceil(mod_time - create_time)
 
         return self.INFO_CLASS(
             name=self.name,
             created=create_time,
             modified=mod_time,
-            duration = duration,
+            duration=duration,
             number_of_images=(
                 acquisition_data.image_count
                 if acquisition_data and hasattr(acquisition_data, "image_count")
@@ -232,7 +232,7 @@ class TimeLapseThing(OFMThing):
             self.logger.info("Timelapse started")
 
             try:
-                self._latest_name = self.ongoing_timelapse.name
+                self._latest_name = self.ongoing_timelapse
                 self._execute_timelapse(timelapse_dir)
             except lt.exceptions.InvocationCancelledError:
                 self.logger.info("Stopping timelapse because it was cancelled.")
@@ -323,7 +323,7 @@ class TimeLapseThing(OFMThing):
         This is a wrapper around timelapse manager's delete_timelapse that logs to the
         things logger if there is a problem.
         """
-        if self.ongoing_timelapse is not None and name == self.ongoing_timelapse.name:
+        if self.ongoing_timelapse is not None and name == self.ongoing_timelapse:
             self.logger.error("Attempted to delete ongoing timelapse.")
             return False
         try:
