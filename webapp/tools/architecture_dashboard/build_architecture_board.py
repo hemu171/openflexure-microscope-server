@@ -18,6 +18,7 @@ import os
 import json
 import shutil
 from collections import defaultdict
+import logging
 
 # Import modular analyzers
 from analysers import events, store, complexity, dependencies
@@ -27,10 +28,19 @@ SEARCH_DIR = "./webapp/src"
 TEMPLATE_DIR = "./webapp/tool/architecture_dashboard/template"
 OUTPUT_DIR = "./webapp/tool/architecture_dashboard/dist"
 
+# logging configuration
+logging.basicConfig(
+    level=logging.INFO,  # Change to logging.DEBUG to see everything
+    format="%(asctime)s | %(levelname)-8s | %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+
+logger = logging.getLogger("VueAnalyzer")
+
 
 def build():
     """Main function to build the dashboard data and generate output files."""
-    print("Running Analyzers...")
+    logger.info("Running Analyzers...")
 
     # Track Component Data
     all_components = set()
@@ -318,18 +328,7 @@ def build():
             flags.append("🔄")
 
         if flags:
-            node_data["label"] = {
-                "formatter": "{b} " + "".join(flags),
-                # 'fontWeight': 'bold'
-            }
-
-            # Commented code for potential styling based on flags, can be re-enabled if desired
-            # if info['ambig']:
-            # node_data['label']['color'] = '#ef4444'
-            # node_data['itemStyle'] = {'borderColor': '#ef4444', 'borderWidth': 2}
-            # elif info['reintegrated']:
-            # node_data['label']['color'] = '#0ea5e9' # Cyan
-            # node_data['itemStyle'] = {'borderType': 'dashed', 'borderColor': '#0ea5e9', 'borderWidth': 2}
+            node_data["label"] = {"formatter": "{b} " + "".join(flags)}
 
         dep_nodes.append(node_data)
 
@@ -363,7 +362,7 @@ def build():
     }
 
     # Output
-    print("Generating Dashboard files...")
+    logger.info("Generating Dashboard files...")
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
     shutil.copy(
@@ -380,7 +379,7 @@ def build():
     with open(os.path.join(OUTPUT_DIR, "data.js"), "w", encoding="utf-8") as f:
         f.write(f"window.DashboardData = {json.dumps(dashboard_data)};")
 
-    print(f"Success, artifacts generated at '{OUTPUT_DIR}/index.html' .")
+    logger.info(f"Success, artifacts generated at '{OUTPUT_DIR}/index.html' .")
 
 
 if __name__ == "__main__":

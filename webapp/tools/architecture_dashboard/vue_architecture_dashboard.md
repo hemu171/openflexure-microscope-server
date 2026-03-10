@@ -18,7 +18,7 @@ The code is divided into:
 ## Analysers
 
 This analysers are responsible for setting up the REGEX parsing code for pattern matching.
-Crawls and reads the files matching the given pattern, stores every occurence, outputs a formated dictionary.
+Crawls and reads the files matching the given pattern, stores every occurrence, outputs a formatted dictionary.
 Each analyser is imported into the main script.
 
 ### Component Dependencies
@@ -44,21 +44,21 @@ Finally, from the 'other' group we pull out to a nearest group based on connecti
 
 #### Sorting
 
-The groups are sorted by group, then the components based on the nearest connection to neightbouring groups.
+The groups are sorted by group, then the components based on the nearest connection to neighbouring groups.
 Previously the components were sorted from more to less connections clock-wise but this produced a "fur-ball" effect.
 
 #### Labels
 
 These labels are meant to indicate a found insight to be used to change the name of the vue componeny following the identified naming convention.
 
-1. Ambiguos name
+1. Ambiguous name
 2. Relocated from 'other'
 
 #### Interactive graph
 
 1. Hide and show groups by clicking on their labels below the graph on the labels tab.
 2. Click components and highlight their connections.
-3. Highligh components by clicking their connecting lines.
+3. Highlight components by clicking their connecting lines.
 4. Zoom in and out.
 
 ### Code Complexity
