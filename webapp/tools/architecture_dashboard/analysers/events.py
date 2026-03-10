@@ -37,6 +37,7 @@ IGNORE_EVENTS = {
 }
 
 
+# ruff: noqa: C901
 def analyse(
     lines: list[str], comp_name: str, clean_path: str
 ) -> tuple[set[str], list[tuple[str, str, str]], dict[str, list[dict]]]:

@@ -1,5 +1,5 @@
-"""
-This script serves as the main builder for analyzing the Vue.js codebase and generating a data dashboard.
+"""Build the data dashboard by analyzing the Vue.js codebase.
+
 It walks through the source files, applies various analyzers to extract insights about:
 
 1. events
@@ -14,14 +14,14 @@ author: Antonio Anaya (kny5) antonio.anaya@kny5.work
 project: The Open Flexure Microscope (https://openflexure.org/)
 """
 
-import os
 import json
+import logging
+import os
 import shutil
 from collections import defaultdict
-import logging
 
 # Import modular analyzers
-from analysers import events, store, complexity, dependencies
+from analysers import complexity, dependencies, events, store
 
 # Configuration, note: these may break on CI for artifact generation. Adjust as needed.
 SEARCH_DIR = "./webapp/src"
@@ -40,7 +40,7 @@ logger = logging.getLogger("VueAnalyzer")
 
 # ruff: noqa: C901, PLR0912, PLR0915
 def build() -> None:
-    """Main function to build the dashboard data and generate output files."""
+    """Build the dashboard data and generate output files."""
     logger.info("Running Analyzers...")
 
     # Track Component Data
@@ -160,7 +160,7 @@ def build() -> None:
         "buttons",
     ]
 
-    def get_initial_category(comp_name):
+    def get_initial_category(comp_name: str) -> tuple[int, bool]:
         """Assign an initial category based on filename patterns."""
         name_lower = comp_name.lower()
         name_no_ext, ext = os.path.splitext(name_lower)

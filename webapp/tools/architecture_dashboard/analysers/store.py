@@ -21,7 +21,7 @@ def analyse(
 
     # Mini state-machine tracker for multiline defineEmits arrays
     for line_num, line in enumerate(lines, 1):
-        # Reads (state and getters)
+        # Parse read operations for state and getters
         for item in READ_PATTERN.findall(line):
             store_items.add(item)
             reads.append(item)
@@ -35,7 +35,7 @@ def analyse(
                 }
             )
 
-        # Writes (commits and dispatches)
+        # Parse write operations for commits and dispatches
         for item in WRITE_PATTERN.findall(line):
             store_items.add(item)
             writes.append(item)

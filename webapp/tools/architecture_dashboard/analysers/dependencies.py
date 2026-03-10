@@ -1,7 +1,7 @@
 """Extracts component dependencies from Vue files."""
 
-import re
 import os
+import re
 
 # Pattern to detect Vue component imports for dependency analysis
 IMPORT_PATTERN = re.compile(r'import\s+.*?from\s+[\'"]([^\'"]+\.vue)[\'"]')
