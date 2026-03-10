@@ -1,4 +1,4 @@
-"""Analyses a Vue component's lines of code to extract Vuex store interactions.""" # Add to line 1
+"""Analyses a Vue component's lines of code to extract Vuex store interactions."""  # Add to line 1
 
 import re
 
@@ -11,7 +11,9 @@ WRITE_PATTERN = re.compile(
 )
 
 
-def analyse(lines: list[str], comp_name: str, clean_path: str) -> tuple[set[str], list[dict], dict[str, list[dict]]]:
+def analyse(
+    lines: list[str], comp_name: str, clean_path: str
+) -> tuple[set[str], list[dict], dict[str, list[dict]]]:
     """Analyses a Vue component's lines of code to extract Vuex store interactions (reads and writes)."""
     store_items = set()
     reads, writes = [], []

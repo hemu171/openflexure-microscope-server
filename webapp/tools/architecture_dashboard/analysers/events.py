@@ -37,7 +37,9 @@ IGNORE_EVENTS = {
 }
 
 
-def analyse(lines: list[str], comp_name: str, clean_path: str) -> tuple[set[str], list[tuple[str, str, str]], dict[str, list[dict]]]:
+def analyse(
+    lines: list[str], comp_name: str, clean_path: str
+) -> tuple[set[str], list[tuple[str, str, str]], dict[str, list[dict]]]:
     """Analyses a Vue component's lines of code to extract emitted and listened events."""
     events_found = set()
     edges = []
