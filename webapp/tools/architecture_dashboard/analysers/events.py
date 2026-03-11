@@ -68,7 +68,8 @@ def analyse(
         # Template Listeners (@event="...")
         for raw_evt in TEMPLATE_PATTERN.findall(line):
             evt_name = raw_evt.strip()
-            if evt_name.lower() not in IGNORE_EVENTS:
+            #if evt_name.lower() not in IGNORE_EVENTS:
+            if evt_name.lower() not in {}:
                 events_found.add(evt_name)
                 edges.append((comp_name, evt_name, "on"))
                 logs["on"].append(
