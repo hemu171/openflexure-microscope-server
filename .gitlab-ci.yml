@@ -10,6 +10,7 @@
 include:
   - project: 'openflexure/ci-templates'
     file: '/python.yml'
+    ref: 'pip-freeze'  # Use my MR branch
   - project: 'openflexure/ci-templates'
     file: '/javascript.yml'
 
@@ -119,6 +120,7 @@ pytest:
   stage: testing
   extends: .python
   script:
+    - pip freeze
     - pytest
     - mv .coverage .coverage.main
   artifacts:
