@@ -9,10 +9,10 @@
 // POPULATE SIDEBARS
 function renderEventsSidebar() {
   // 1. Events Sidebar
-  const list = document.getElementById('events-list');
-    
-    // --- NEW: Inject the Events Legend ---
-    let html = `
+  const list = document.getElementById("events-list");
+
+  // --- NEW: Inject the Events Legend ---
+  let html = `
     <div class="view-legend">
         <h4>Graph Key</h4>
         <div class="legend-grid">
@@ -25,7 +25,7 @@ function renderEventsSidebar() {
         </div>
     </div>`;
 
-    ['emit', 'on', 'off'].forEach(action => {
+  ["emit", "on", "off"].forEach((action) => {
     if (!DashboardData.eventLogs[action] || DashboardData.eventLogs[action].length === 0) return;
     html += `<div class="action-group"><h3>${action.toUpperCase()}</h3>`;
 
@@ -58,10 +58,10 @@ function renderEventsSidebar() {
 
 // Similar to events, we group store logs by item and then by file for better organization
 function renderStoreSidebar() {
-  const list = document.getElementById('store-list');
-    
-    // --- NEW: Inject the Store Legend ---
-    let html = `
+  const list = document.getElementById("store-list");
+
+  // --- NEW: Inject the Store Legend ---
+  let html = `
     <div class="view-legend">
         <h4>Graph Key</h4>
         <div class="legend-grid">
@@ -72,28 +72,33 @@ function renderStoreSidebar() {
         </div>
     </div>`;
 
-    ['write', 'read'].forEach(action => {
-  const groupedByItem = {};
+  ["write", "read"].forEach((action) => {
+    const filteredLogs = DashboardData.storeLogs.filter(
+      (log) => log.action.toLowerCase() === action,
+    );
 
-  DashboardData.storeLogs.forEach((log) => {
-    if (!groupedByItem[log.item]) groupedByItem[log.item] = [];
-    groupedByItem[log.item].push(log);
-  });
+    if (filteredLogs.length === 0) return;
+    const groupedByItem = {};
 
-  Object.keys(groupedByItem)
-    .sort()
-    .forEach((item) => {
-      html += `<div class="action-group"><h3 style="color: var(--emerald-500)">STORE: ${item}</h3>`;
-      groupedByItem[item].forEach((log) => {
-        const color = log.action === "WRITE" ? "var(--rose-500)" : "var(--indigo-500)";
-        html += `
+    DashboardData.storeLogs.forEach((log) => {
+      if (!groupedByItem[log.item]) groupedByItem[log.item] = [];
+      groupedByItem[log.item].push(log);
+    });
+
+    Object.keys(groupedByItem)
+      .sort()
+      .forEach((item) => {
+        html += `<div class="action-group"><h3 style="color: var(--emerald-500)">STORE: ${item}</h3>`;
+        groupedByItem[item].forEach((log) => {
+          const color = log.action === "WRITE" ? "var(--rose-500)" : "var(--indigo-500)";
+          html += `
             <div class="log-item" onclick="focusStoreGraph('store_${item}', 'comp_${log.comp}')">
                 <div class="log-title"><span style="color:${color}; font-size:11px">[${log.action}]</span> ${log.comp}</div>
                 <div class="log-meta"><span>${log.file}</span><span class="tag">Ln ${log.line}</span></div>
             </div>`;
+        });
+        html += "</div>";
       });
-      html += "</div>";
-    });
   });
   list.innerHTML = html;
 }
@@ -147,10 +152,13 @@ function initCharts() {
   const mapNodes = (data) =>
     data.map((n) => ({
       ...n,
+      id: n.id || n.name, // <-- NEW: Explicitly tells Vis.js how to target the node
+      label: n.label || n.name, // <-- NEW: Ensures the text label always renders
       shape: theme[n.group].shape,
       borderWidth: 2,
       margin: 12,
       shapeProperties: { borderRadius: theme[n.group].radius },
+      widthConstraint: { maximum: 180 },
       color: {
         background: theme[n.group].bg,
         border: theme[n.group].border,
@@ -294,96 +302,104 @@ function initCharts() {
     },
 
     graphic: {
-            elements: [
-                {
-                    type: 'group',
-                    left: 20,
-                    top: 20,
-children: [
-                        // Background Box
-                        {
-                            type: 'rect',
-                            z: 100,
-                            shape: { width: 230, height: 145, r: 6 },
-                            style: { fill: 'rgba(248, 250, 252, 0.95)', stroke: '#e2e8f0', lineWidth: 1 }
-                        },
-                        // Title
-                        {
-                            type: 'text',
-                            z: 101,
-                            left: 15,
-                            top: 15,
-                            style: { text: 'GRAPH KEY', font: 'bold 11px sans-serif', fill: '#94a3b8' }
-                        },
-                        // Row 1
-                        {
-                            type: 'circle',
-                            z: 101,
-                            left: 20, 
-                            top: 44,
-                            shape: { r: 5 },
-                            style: { fill: '#fff', stroke: '#94a3b8', lineWidth: 2 }
-                        },
-                        {
-                            type: 'text',
-                            z: 101,
-                            left: 40,
-                            top: 40,
-                            style: { text: 'Vue Component\n(Size = Connection Volume)', font: '11px sans-serif', fill: '#475569' }
-                        },
+      elements: [
+        {
+          type: "group",
+          left: 20,
+          top: 20,
+          children: [
+            // Background Box
+            {
+              type: "rect",
+              z: 100,
+              shape: { width: 230, height: 145, r: 6 },
+              style: { fill: "rgba(248, 250, 252, 0.95)", stroke: "#e2e8f0", lineWidth: 1 },
+            },
+            // Title
+            {
+              type: "text",
+              z: 101,
+              left: 15,
+              top: 15,
+              style: { text: "GRAPH KEY", font: "bold 11px sans-serif", fill: "#94a3b8" },
+            },
+            // Row 1
+            {
+              type: "circle",
+              z: 101,
+              left: 20,
+              top: 44,
+              shape: { r: 5 },
+              style: { fill: "#fff", stroke: "#94a3b8", lineWidth: 2 },
+            },
+            {
+              type: "text",
+              z: 101,
+              left: 40,
+              top: 40,
+              style: {
+                text: "Vue Component\n(Size = Connection Volume)",
+                font: "11px sans-serif",
+                fill: "#475569",
+              },
+            },
 
-                        // Row 2
-                        {
-                            type: 'rect',
-                            z: 101,
-                            left: 17, 
-                            top: 81,
-                            shape: { width: 16, height: 2 },
-                            style: { fill: '#cbd5e1' }
-                        },
-                        {
-                            type: 'text',
-                            z: 101,
-                            left: 40,
-                            top: 76,
-                            style: { text: 'Import / Dependency Link', font: '11px sans-serif', fill: '#475569' }
-                        },
+            // Row 2
+            {
+              type: "rect",
+              z: 101,
+              left: 17,
+              top: 81,
+              shape: { width: 16, height: 2 },
+              style: { fill: "#cbd5e1" },
+            },
+            {
+              type: "text",
+              z: 101,
+              left: 40,
+              top: 76,
+              style: { text: "Import / Dependency Link", font: "11px sans-serif", fill: "#475569" },
+            },
 
-                        // Row 3
-                        {
-                            type: 'text',
-                            z: 101,
-                            left: 18,
-                            top: 96,
-                            style: { text: '⚠️', font: '11px sans-serif' }
-                        },
-                        {
-                            type: 'text',
-                            z: 101,
-                            left: 40,
-                            top: 96,
-                            style: { text: 'Ambiguous name', font: '11px sans-serif', fill: '#475569' }
-                        },
+            // Row 3
+            {
+              type: "text",
+              z: 101,
+              left: 18,
+              top: 96,
+              style: { text: "⚠️", font: "11px sans-serif" },
+            },
+            {
+              type: "text",
+              z: 101,
+              left: 40,
+              top: 96,
+              style: { text: "Ambiguous name", font: "11px sans-serif", fill: "#475569" },
+            },
 
-                        // Row 4
-                        {
-                            type: 'text',
-                            z: 101,
-                            left: 18,
-                            top: 116,
-                            style: { text: '🔄', font: '11px sans-serif' }
-                        },
-                        {
-                            type: 'text',
-                            z: 101,
-                            left: 40,
-                            top: 116,
-                            style: { text: 'Auto-grouped by connections', font: '11px sans-serif', fill: '#475569' }
-                        }
-                    ]
-                }
-            ]
+            // Row 4
+            {
+              type: "text",
+              z: 101,
+              left: 18,
+              top: 116,
+              style: { text: "🔄", font: "11px sans-serif" },
+            },
+            {
+              type: "text",
+              z: 101,
+              left: 40,
+              top: 116,
+              style: {
+                text: "Auto-grouped by connections",
+                font: "11px sans-serif",
+                fill: "#475569",
+              },
+            },
+          ],
         },
+      ],
+    },
 
     series: [
       {
@@ -464,15 +480,72 @@ window.switchTab = (id) => {
   }, 100);
 };
 
-window.focusEventGraph = (c, e) => {
-  switchTab("events");
-  netEvt.setSelection({ nodes: [c, e] });
-  netEvt.fit({ nodes: [c, e], animation: true });
+window.focusEventGraph = (compName, evtName) => {
+  switchTab("events", true); // Pass true to stop auto-fitting
+
+  setTimeout(() => {
+    // 1. Get a list of every single valid ID currently drawn on the canvas
+    const validIds = Object.keys(netEvt.getPositions());
+
+    // 2. Check if the backend used the raw name or added a prefix
+    const cId = validIds.includes(compName)
+      ? compName
+      : validIds.includes(`comp_${compName}`)
+        ? `comp_${compName}`
+        : null;
+    const eId = validIds.includes(evtName)
+      ? evtName
+      : validIds.includes(`evt_${evtName}`)
+        ? `evt_${evtName}`
+        : null;
+
+    // 3. Filter out any nulls so Vis.js never receives a bad ID
+    const targetNodes = [cId, eId].filter(Boolean);
+
+    if (targetNodes.length > 0) {
+      netEvt.setSelection({ nodes: targetNodes });
+      netEvt.fit({
+        nodes: targetNodes,
+        animation: { duration: 800, easingFunction: "easeInOutQuad" },
+      });
+    } else {
+      console.warn("Could not locate nodes in Event graph:", compName, evtName);
+    }
+  }, 150);
 };
-window.focusStoreGraph = (s, c) => {
-  switchTab("store");
-  netStr.setSelection({ nodes: [s, c] });
-  netStr.fit({ nodes: [s, c], animation: true });
+
+window.focusStoreGraph = (storeName, compName) => {
+  switchTab("store", true);
+
+  setTimeout(() => {
+    // 1. Get a list of every single valid ID currently drawn on the canvas
+    const validIds = Object.keys(netStr.getPositions());
+
+    // 2. Safely check for raw vs prefixed names
+    const sId = validIds.includes(storeName)
+      ? storeName
+      : validIds.includes(`store_${storeName}`)
+        ? `store_${storeName}`
+        : null;
+    const cId = validIds.includes(compName)
+      ? compName
+      : validIds.includes(`comp_${compName}`)
+        ? `comp_${compName}`
+        : null;
+
+    // 3. Filter out bad IDs to prevent the animation crash
+    const targetNodes = [sId, cId].filter(Boolean);
+
+    if (targetNodes.length > 0) {
+      netStr.setSelection({ nodes: targetNodes });
+      netStr.fit({
+        nodes: targetNodes,
+        animation: { duration: 800, easingFunction: "easeInOutQuad" },
+      });
+    } else {
+      console.warn("Could not locate nodes in Store graph:", storeName, compName);
+    }
+  }, 150);
 };
 window.focusComplexity = (name) => {
   switchTab("complexity");
