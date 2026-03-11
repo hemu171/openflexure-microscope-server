@@ -548,9 +548,13 @@ window.focusStoreGraph = (storeName, compName) => {
   }, 150);
 };
 window.focusComplexity = (name) => {
-  switchTab("complexity");
-  chartComp.dispatchAction({ type: "highlight", name });
-  chartComp.dispatchAction({ type: "showTip", name });
+  switchTab("complexity", true);
+
+  setTimeout(() => {
+      // ECharts can natively target by name instead of dataIndex
+      chartComp.dispatchAction({ type: "highlight", seriesIndex: 0, name: name });
+      chartComp.dispatchAction({ type: "showTip", seriesIndex: 0, name: name });
+  }, 150);
 };
 
 document.addEventListener("DOMContentLoaded", initCharts);
