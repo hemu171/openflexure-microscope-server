@@ -66,12 +66,12 @@ class MockWorkflowSettingModel(BaseModel):
 
 
 def fake_active_scan_data():
-    """Fake scan data for and active scan.
+    """Fake scan data for an active scan.
 
     The start time is now. Final properties are not added.
     """
     return ActiveScanData(
-        schema_version=3,
+        scan_sub_schema_version=3,
         name="fake_scan_0001",
         starting_position={"x": 123, "y": 456, "z": 789},
         start_time=copy(MOCK_START_TIME),
@@ -85,6 +85,58 @@ def fake_active_scan_data():
             setting_3="three",
         ),
     )
+
+
+def test_schema_v2_passthrough():
+    """Check schema version 2 data is not modified by legacy coercion."""
+    data_dict = {
+        "schema_version": 2,
+        "name": "fake_scan_0001",
+        "starting_position": {"x": 123, "y": 456, "z": 789},
+        "start_time": copy(MOCK_START_TIME),
+        "stitch_automatically": True,
+        "save_resolution": (1000, 1000),
+        "stitching_settings": {
+            "correlation_resize": 0.25,
+            "overlap": 0.1,
+        },
+        "workflow": "Legacy",
+        "workflow_settings": {"overlap": 0.1},
+    }
+
+    scan_data = HistoricScanData(**data_dict)
+
+    # Ensure validator did not rewrite fields
+    assert scan_data.name == "fake_scan_0001"
+    assert scan_data.workflow == "Legacy"
+    assert scan_data.workflow_settings == {"overlap": 0.1}
+
+    assert scan_data.stitching_settings.correlation_resize == 0.25
+    assert scan_data.stitching_settings.overlap == 0.1
+
+
+def test_schema_v1_upgrade():
+    """Ensure v1 data is upgraded to v3 format."""
+    data_dict = {
+        "scan_name": "fake_scan_0001",
+        "starting_position": {"x": 123, "y": 456, "z": 789},
+        "start_time": copy(MOCK_START_TIME),
+        "overlap": 0.1,
+        "correlation_resize": 0.25,
+        "stitch_automatically": True,
+        "save_resolution": (1000, 1000),
+    }
+
+    scan_data = HistoricScanData(**data_dict)
+
+    # Check that legacy stitching settings were upgraded
+    assert scan_data.stitching_settings is not None
+    assert scan_data.stitching_settings.correlation_resize == 0.25
+    assert scan_data.stitching_settings.overlap == 0.1
+
+    # Check that legacy workflow was set correctly
+    assert scan_data.workflow == "Legacy"
+    assert scan_data.workflow_settings == {"overlap": 0.1}
 
 
 def assert_active_and_historic_data_equivalent(active_data, historic_data):
