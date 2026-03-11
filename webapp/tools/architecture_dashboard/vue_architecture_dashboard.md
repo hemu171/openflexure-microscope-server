@@ -1,5 +1,52 @@
 # Vue Architecture Dashboard
 
+## Usage
+
+### GITLAB Continuos Integration
+
+This Python script runs at Continuos Integration level automatically.
+The pipeline is specified at .gitlab-ci.yml as "vue-architecture-audit".
+
+This means pipeline script executes at project root, 
+and artifact (outputs) will have a life of 1 week in GitLab storage.
+
+```
+vue-architecture-audit: <- pipeline section name
+  stage: analysis
+  extends: 
+    - .python
+    - .rules_common
+  script:
+    # Execute the python script from the root
+    - python webapp/tools/architecture_dashboard/build_architecture_board.py <- this is the command.
+  artifacts:
+    name: "vue-architecture-${CI_COMMIT_REF_NAME}-${CI_COMMIT_SHORT_SHA}"
+    paths:
+      # Expose the generated directory
+      - webapp/tools/architecture_dashboard/dist_dashboard/
+    expire_in: 1 week
+    expose_as: "Architecture Dashboard"
+```
+
+
+### Run locally
+
+This is useful when writing code and debuging, during migration and Long-Term maintenance.
+
+From the RPi SSH or a local install setup for development run from the project root:
+
+```
+python webapp/tools/architecture_dashboard/build_architecture_board.py
+```
+
+#### Output:
+
+```
+2026-03-10 19:16:57 | INFO     | Running Analyzers...
+2026-03-10 19:16:57 | INFO     | Generating Dashboard files...
+2026-03-10 19:16:57 | INFO     | Success, artifacts generated at './webapp/tools/architecture_dashboard/dist/index.html' .
+```
+
 ## Purpose
 
 This dashboard is a tool for visualising the UI components, hierarchy, interaction, flow, and relationship. 
@@ -51,8 +98,8 @@ Previously the components were sorted from more to less connections clock-wise b
 
 These labels are meant to indicate a found insight to be used to change the name of the vue componeny following the identified naming convention.
 
-1. Ambiguous name
-2. Relocated from 'other'
+1. Ambiguous name: ⚠️
+2. Relocated from 'other': 🔄
 
 #### Interactive graph
 

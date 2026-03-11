@@ -8,9 +8,24 @@
 
 // POPULATE SIDEBARS
 function renderEventsSidebar() {
-  const list = document.getElementById("events-list");
-  let html = "";
-  ["emit", "on", "off"].forEach((action) => {
+  // 1. Events Sidebar
+  const list = document.getElementById('events-list');
+    
+    // --- NEW: Inject the Events Legend ---
+    let html = `
+    <div class="view-legend">
+        <h4>Graph Key</h4>
+        <div class="legend-grid">
+            <div class="legend-item"><span class="legend-node node-comp"></span> Component</div>
+            <div class="legend-item"><span class="legend-line line-write"></span> Emit (Fire)</div>
+            <div class="legend-item"><span class="legend-node node-event"></span> Event</div>
+            <div class="legend-item"><span class="legend-line line-on"></span> On (Listen)</div>
+            <div></div>
+            <div class="legend-item"><span class="legend-line line-off"></span> Off (Remove)</div>
+        </div>
+    </div>`;
+
+    ['emit', 'on', 'off'].forEach(action => {
     if (!DashboardData.eventLogs[action] || DashboardData.eventLogs[action].length === 0) return;
     html += `<div class="action-group"><h3>${action.toUpperCase()}</h3>`;
 
@@ -43,8 +58,21 @@ function renderEventsSidebar() {
 
 // Similar to events, we group store logs by item and then by file for better organization
 function renderStoreSidebar() {
-  const list = document.getElementById("store-list");
-  let html = "";
+  const list = document.getElementById('store-list');
+    
+    // --- NEW: Inject the Store Legend ---
+    let html = `
+    <div class="view-legend">
+        <h4>Graph Key</h4>
+        <div class="legend-grid">
+            <div class="legend-item"><span class="legend-node node-comp"></span> Component</div>
+            <div class="legend-item"><span class="legend-line line-write"></span> Write / Commit</div>
+            <div class="legend-item"><span class="legend-node node-store"></span> State / Getter</div>
+            <div class="legend-item"><span class="legend-line line-read"></span> Read State</div>
+        </div>
+    </div>`;
+
+    ['write', 'read'].forEach(action => {
   const groupedByItem = {};
 
   DashboardData.storeLogs.forEach((log) => {
@@ -66,6 +94,7 @@ function renderStoreSidebar() {
       });
       html += "</div>";
     });
+  });
   list.innerHTML = html;
 }
 
@@ -263,6 +292,99 @@ function initCharts() {
       bottom: 10,
       textStyle: { color: "#64748b" },
     },
+
+    graphic: {
+            elements: [
+                {
+                    type: 'group',
+                    left: 20,
+                    top: 20,
+children: [
+                        // Background Box
+                        {
+                            type: 'rect',
+                            z: 100,
+                            shape: { width: 230, height: 145, r: 6 },
+                            style: { fill: 'rgba(248, 250, 252, 0.95)', stroke: '#e2e8f0', lineWidth: 1 }
+                        },
+                        // Title
+                        {
+                            type: 'text',
+                            z: 101,
+                            left: 15,
+                            top: 15,
+                            style: { text: 'GRAPH KEY', font: 'bold 11px sans-serif', fill: '#94a3b8' }
+                        },
+                        // Row 1
+                        {
+                            type: 'circle',
+                            z: 101,
+                            left: 20, 
+                            top: 44,
+                            shape: { r: 5 },
+                            style: { fill: '#fff', stroke: '#94a3b8', lineWidth: 2 }
+                        },
+                        {
+                            type: 'text',
+                            z: 101,
+                            left: 40,
+                            top: 40,
+                            style: { text: 'Vue Component\n(Size = Connection Volume)', font: '11px sans-serif', fill: '#475569' }
+                        },
+
+                        // Row 2
+                        {
+                            type: 'rect',
+                            z: 101,
+                            left: 17, 
+                            top: 81,
+                            shape: { width: 16, height: 2 },
+                            style: { fill: '#cbd5e1' }
+                        },
+                        {
+                            type: 'text',
+                            z: 101,
+                            left: 40,
+                            top: 76,
+                            style: { text: 'Import / Dependency Link', font: '11px sans-serif', fill: '#475569' }
+                        },
+
+                        // Row 3
+                        {
+                            type: 'text',
+                            z: 101,
+                            left: 18,
+                            top: 96,
+                            style: { text: '⚠️', font: '11px sans-serif' }
+                        },
+                        {
+                            type: 'text',
+                            z: 101,
+                            left: 40,
+                            top: 96,
+                            style: { text: 'Ambiguous name', font: '11px sans-serif', fill: '#475569' }
+                        },
+
+                        // Row 4
+                        {
+                            type: 'text',
+                            z: 101,
+                            left: 18,
+                            top: 116,
+                            style: { text: '🔄', font: '11px sans-serif' }
+                        },
+                        {
+                            type: 'text',
+                            z: 101,
+                            left: 40,
+                            top: 116,
+                            style: { text: 'Auto-grouped by connections', font: '11px sans-serif', fill: '#475569' }
+                        }
+                    ]
+                }
+            ]
+        },
+
     series: [
       {
         type: "graph",
