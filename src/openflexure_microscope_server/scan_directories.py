@@ -33,7 +33,7 @@ IMG_DIR_NAME = "images"
 STITCH_REGEX = re.compile(r"stitched\.jpe?g$")
 IMAGE_REGEX = re.compile(r"-?[0-9]+_-?[0-9]+\.jpe?g$")
 
-SCAN_DATA_SCHEMA_VERSION = 2
+SCAN_DATA_SCHEMA_VERSION = 3
 
 
 class ScanUIInfo(DataRunUIInfo):
@@ -69,7 +69,7 @@ class BaseScanData(BaseDataRunMetadata):
 
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: int = SCAN_DATA_SCHEMA_VERSION
+    scan_sub_schema_version: Literal[3] = SCAN_DATA_SCHEMA_VERSION
 
     starting_position: Mapping[str, int]
     """The starting position in dictionary format."""
@@ -134,9 +134,11 @@ class HistoricScanData(BaseScanData):
     @model_validator(mode="before")
     @classmethod
     def coerce_legacy(cls, data: dict) -> dict:
-        """Coerce any scan data from before version 2 into the version 2 format."""
-        # For backwards compatibility: use "name" if only "scan_name" exists
-        if "name" not in data and "scan_name" in data:
+        """Coerce any scan data from before version 3 into the version 3 format."""
+        # For compatibility with versions 1 and 2: change "scan_name" to "name"
+        if "scan_name" in data:
+            if "name" in data:
+                raise ValueError('Cannot read scan data that contains both "name" and "scan_name"')
             data["name"] = data.pop("scan_name")
 
         # Before the current version no schema_version was set

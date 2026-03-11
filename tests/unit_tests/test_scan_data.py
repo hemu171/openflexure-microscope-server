@@ -71,7 +71,7 @@ def fake_active_scan_data():
     The start time is now. Final properties are not added.
     """
     return ActiveScanData(
-        schema_version=2,
+        schema_version=3,
         name="fake_scan_0001",
         starting_position={"x": 123, "y": 456, "z": 789},
         start_time=copy(MOCK_START_TIME),

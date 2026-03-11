@@ -123,7 +123,7 @@ class BaseDataRunMetadata(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: int = DATA_RUN_SCHEMA_VERSION
+    base_schema_version: Literal[1] = DATA_RUN_SCHEMA_VERSION
     name: str
     start_time: datetime
     duration: Optional[timedelta] = None
