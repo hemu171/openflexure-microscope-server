@@ -551,9 +551,9 @@ window.focusComplexity = (name) => {
   switchTab("complexity", true);
 
   setTimeout(() => {
-      // ECharts can natively target by name instead of dataIndex
-      chartComp.dispatchAction({ type: "highlight", seriesIndex: 0, name: name });
-      chartComp.dispatchAction({ type: "showTip", seriesIndex: 0, name: name });
+    // ECharts can natively target by name instead of dataIndex
+    chartComp.dispatchAction({ type: "highlight", seriesIndex: 0, name: name });
+    chartComp.dispatchAction({ type: "showTip", seriesIndex: 0, name: name });
   }, 150);
 };
 
