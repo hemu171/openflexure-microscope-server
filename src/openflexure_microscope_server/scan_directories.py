@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import re
-from typing import Mapping, Optional, Self
+from typing import Literal, Mapping, Optional, Self
 
 from pydantic import (
     ConfigDict,
@@ -33,7 +33,7 @@ IMG_DIR_NAME = "images"
 STITCH_REGEX = re.compile(r"stitched\.jpe?g$")
 IMAGE_REGEX = re.compile(r"-?[0-9]+_-?[0-9]+\.jpe?g$")
 
-SCAN_DATA_SCHEMA_VERSION = 3
+SCAN_DATA_SCHEMA_VERSION: Literal[3] = 3
 
 
 class ScanUIInfo(DataRunUIInfo):
@@ -101,9 +101,9 @@ class BaseScanData(BaseDataRunMetadata):
     @model_validator(mode="after")
     def validate_schema_version(self) -> Self:
         """Validate the schema version is as the current one."""
-        if self.schema_version != SCAN_DATA_SCHEMA_VERSION:
+        if self.scan_sub_schema_version != SCAN_DATA_SCHEMA_VERSION:
             raise ValueError(
-                f"Unsupported schema version {self.schema_version}, "
+                f"Unsupported schema version {self.scan_sub_schema_version}, "
                 f"expected {SCAN_DATA_SCHEMA_VERSION}"
             )
         return self
@@ -135,16 +135,24 @@ class HistoricScanData(BaseScanData):
     @classmethod
     def coerce_legacy(cls, data: dict) -> dict:
         """Coerce any scan data from before version 3 into the version 3 format."""
-        # For compatibility with versions 1 and 2: change "scan_name" to "name"
-        if "scan_name" in data:
-            if "name" in data:
-                raise ValueError('Cannot read scan data that contains both "name" and "scan_name"')
-            data["name"] = data.pop("scan_name")
-
-        # Before the current version no schema_version was set
-        if "schema_version" in data:
+        # Skip coercion for modern schema
+        if "base_schema_version" in data:
             return data
 
+        # Handle schema v2
+        if "schema_version" in data:
+            data.pop("schema_version")
+            return data
+
+        # Handle v1 rename
+        if "scan_name" in data:
+            if "name" in data:
+                raise ValueError(
+                    'Cannot read scan data that contains both "name" and "scan_name"'
+                )
+            data["name"] = data.pop("scan_name")
+
+        # Build stitching settings
         if "correlation_resize" in data and "overlap" in data:
             correlation_resize = data.pop("correlation_resize")
             # Note we don't pop overlap, as it is a setting for the legacy workflow as well

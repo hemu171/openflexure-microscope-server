@@ -12,7 +12,7 @@ import shutil
 import threading
 import zipfile
 from datetime import datetime, timedelta
-from typing import Generic, Optional, Self, TypeVar
+from typing import Generic, Literal, Optional, Self, TypeVar
 
 from pydantic import (
     BaseModel,
@@ -35,7 +35,7 @@ LOGGER = logging.getLogger(__name__)
 
 ZERO_PAD_DIGITS = 4
 
-DATA_RUN_SCHEMA_VERSION = 1
+DATA_RUN_SCHEMA_VERSION: Literal[1] = 1
 
 
 class NotEnoughFreeSpaceError(InvocationError):
@@ -105,7 +105,11 @@ class DataRunZipper:
 
 
 class DataRunUIInfo(BaseModel):
-    """Summary information for UI display of an data_run."""
+    """Summary information for UI display of a data_run.
+
+    This is the information needed by the front end to display
+    captured data.
+    """
 
     name: str
     created: float
@@ -116,17 +120,31 @@ class DataRunUIInfo(BaseModel):
 class BaseDataRunMetadata(BaseModel):
     """Base model for data_run metadata.
 
+    The metadata is anything describing the data_run,
+    such as the name, duration, start time, and when subclassing
+    any settings specific to the data run.
+
     In future, subclass this for:
     - TimelapseMetadata
-    - VideoData
+    - VideoMetadata
     """
 
     model_config = ConfigDict(extra="forbid")
 
     base_schema_version: Literal[1] = DATA_RUN_SCHEMA_VERSION
+    """The schema of the base metadata, ensuring backwards compatibility when this updates."""
+
     name: str
+    """The name of the data run.
+
+    This will either be set by the user, or automatically set based on the type of data run.
+    """
+
     start_time: datetime
+    """The start of the data run, as a datetime."""
+
     duration: Optional[timedelta] = None
+    """The duration of the data run, as a time delta."""
 
     @model_validator(mode="after")
     def validate_schema_version(self) -> Self:
@@ -135,9 +153,9 @@ class BaseDataRunMetadata(BaseModel):
         :return: Self if schema version is valid.
         :raises ValueError: If schema version does not match.
         """
-        if self.schema_version != DATA_RUN_SCHEMA_VERSION:
+        if self.base_schema_version != DATA_RUN_SCHEMA_VERSION:
             raise ValueError(
-                f"Unsupported schema version {self.schema_version}, "
+                f"Unsupported schema version {self.base_schema_version}, "
                 f"expected {DATA_RUN_SCHEMA_VERSION}"
             )
         return self
@@ -269,7 +287,7 @@ class DataRunDirectory(Generic[InfoT]):
             append=True,
         )
 
-    _data_zipper = None
+    _data_zipper: Optional[DataRunZipper] = None
 
     @property
     def data_zipper(self) -> DataRunZipper:
@@ -332,7 +350,7 @@ class DataRunDirectoryManager(Generic[InfoT]):
     """A class for managing interactions with data_run directories."""
 
     _default_dir_name = "data_run"
-    _data_dir_class: type[DataRunDirectory]
+    _data_dir_class: type[DataRunDirectory[InfoT]]
 
     def __init__(self, base_dir: str) -> None:
         """Initialise the directory manager.
@@ -407,7 +425,7 @@ class DataRunDirectoryManager(Generic[InfoT]):
         :return: _data_dir_class instance.
         """
         full_name = self._unique_name(name)
-        os.makedirs(self.path_for(full_name))
+        os.makedirs(self.path_for(full_name), exist_ok=False)
         return self._data_dir_class(full_name, self.base_dir)
 
     @requires_lock
