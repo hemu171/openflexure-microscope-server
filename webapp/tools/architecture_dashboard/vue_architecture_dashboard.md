@@ -2,9 +2,9 @@
 
 ## Usage
 
-### GITLAB Continuos Integration
+### GITLAB Continuous Integration
 
-This Python script runs at Continuos Integration level automatically.
+This Python script runs at Continuous Integration level automatically.
 The pipeline is specified at .gitlab-ci.yml as "vue-architecture-audit".
 
 This means pipeline script executes at project root, 
@@ -31,7 +31,7 @@ vue-architecture-audit: <- pipeline section name
 
 ### Run locally
 
-This is useful when writing code and debuging, during migration and Long-Term maintenance.
+This is useful when writing code and debugging, during migration and Long-Term maintenance.
 
 From the RPi SSH or a local install setup for development run from the project root:
 
