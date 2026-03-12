@@ -88,6 +88,7 @@ import powerContent from "./tabContentComponents/powerContent.vue";
 import scanListContent from "./tabContentComponents/scanListContent.vue";
 import settingsContent from "./tabContentComponents/settingsContent.vue";
 import slideScanContent from "./tabContentComponents/slideScanContent.vue";
+import timelapseContent from "./tabContentComponents/timelapseContent.vue";
 import viewContent from "./tabContentComponents/viewContent.vue";
 import { markRaw } from "vue";
 import { eventBus } from "../eventBus.js";
@@ -157,8 +158,15 @@ export default {
           requiredThings: ["smart_scan"],
         },
         {
+          id: "timelapse",
+          title: "Timelapse",
+          icon: "save_clock",
+          component: markRaw(timelapseContent),
+          requiredThings: ["timelapse"],
+        },
+        {
           id: "scan-list",
-          title: "Scan List",
+          title: "Gallery",
           icon: "photo_library",
           component: markRaw(scanListContent),
           requiredThings: ["smart_scan"],
