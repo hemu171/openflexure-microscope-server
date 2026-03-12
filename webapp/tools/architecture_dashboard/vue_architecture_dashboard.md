@@ -110,10 +110,47 @@ These labels are meant to indicate a found insight to be used to change the name
 
 ### Code Complexity
 
+This visualization provides a high-level overview of the maintainability and size of the Vue components using a Treemap chart. 
 
+#### Metrics
+1. **Size (Lines of Code):** The physical area/size of each block in the treemap represents the total Lines of Code (LOC) for that specific component. Larger blocks indicate larger files.
+2. **Color (Complexity Score):** The color gradient indicates the computed complexity score of the component. It scales from Green (low complexity/healthy) to Blue (moderate) to Red (high complexity/needs refactoring).
+
+#### Interactive graph
+1. Hover over any block to view a tooltip detailing the exact component name, LOC, and numeric complexity score.
+2. Use the sidebar to view a descending list of the most complex components.
+3. Clicking an item in the sidebar will automatically highlight the corresponding block in the Treemap.
 
 ### Events
 
+This is a force-directed network graph that visualizes the communication flow between components via custom events (the Event Bus or `$emit` / `$on` patterns).
+
+#### Nodes and Edges
+* **Component Nodes:** Represented as white rectangular boxes.
+* **Event Nodes:** Represented as purple elliptical nodes.
+* **Emit (Fire):** Solid indigo lines pointing from a component to an event, indicating the component triggers the event.
+* **On (Listen):** Solid lines pointing from an event to a component, indicating the component is listening for it.
+* **Off (Remove):** Dashed red lines indicating a component is actively destroying an event listener.
+
+#### Interactive graph
+1. **Sidebar Navigation:** Events are grouped by action (`EMIT`, `ON`, `OFF`). Clicking a specific log in the sidebar will smoothly pan and zoom the camera directly to those connected nodes.
+2. **Physics Engine:** Nodes can be dragged and rearranged organically.
+3. **Toggle Minor Events:** A checkbox above the graph allows you to show or hide "noisy" native events (like `click` or `input`), which are rendered as faint, transparent gray dashed lines to prevent graph clutter.
+
 ### Store
 
+This is a hub-and-spoke force-directed graph that maps how components interact with the centralized state management (Vuex / Pinia). Because store properties often act as massive hubs with dozens of components orbiting them, this graph utilizes a Barnes-Hut physics simulation to organically fan out the nodes and prevent overlapping.
+
+#### Nodes and Edges
+* **Component Nodes:** Represented as white rectangular boxes.
+* **Store Nodes:** Represented as large, green, pill-shaped hubs indicating a specific state property or getter.
+* **Write / Commit:** Solid indigo lines indicating a component mutates or writes to that state.
+* **Read State:** Dashed lines indicating a component consumes or watches that state.
+
+#### Interactive graph
+1. **Sidebar Navigation:** Operations are cleanly separated into `WRITE OPERATIONS` and `READ OPERATIONS`. Clicking an item will instantly target and zoom the graph to the specific component and store hub.
+2. **Physics Engine:** The Barnes-Hut solver automatically stabilizes the graph, but nodes can be dragged to manipulate the layout.
+
 ### Network API Map
+
+WIP
