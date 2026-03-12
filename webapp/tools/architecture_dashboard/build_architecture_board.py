@@ -18,7 +18,7 @@ import json
 import logging
 import os
 import shutil
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 # Import modular analyzers
 from analysers import complexity, dependencies, events, store
@@ -26,7 +26,45 @@ from analysers import complexity, dependencies, events, store
 # Configuration, note: these may break on CI for artifact generation. Adjust as needed.
 SEARCH_DIR = "./webapp/src"
 TEMPLATE_DIR = "./webapp/tools/architecture_dashboard/template"
-OUTPUT_DIR = "./webapp/tools/architecture_dashboard/dist"
+OUTPUT_DIR = "./apidocs/http/dist"
+
+# These keywords are used to assign an initial category based on filename patterns.
+# They were chosen based on the name conventions in the Open Flexure codebase,
+# and can be adjusted if needed.
+KEYWORDS = [
+    "content",
+    "control",
+    "task",
+    "setting",
+    "settings",
+    "step",
+    "display",
+    "viewer",
+    "button",
+    "buttons",
+]
+
+CATEGORY_SUFFIX_MAP = {
+    ("content",): 0,
+    ("control",): 1,
+    ("task",): 2,
+    ("setting", "settings"): 3,
+    ("step",): 4,
+    ("display",): 5,
+    ("viewer",): 6,
+    ("button", "buttons"): 7,
+}
+
+ALL_COMPONENTS = set()
+COMPLEXITY_DATA = []
+ALL_EVENTS = set()
+EVENT_EDGES = []
+EVENT_LOGS = defaultdict(list)
+ALL_STORE_ITEMS = set()
+STORE_EDGES = []
+STORE_LOGS = []
+DEPENDENCY_EDGES = []
+SORTED_CATEGORIES = []
 
 # logging configuration
 logging.basicConfig(
@@ -38,258 +76,206 @@ logging.basicConfig(
 logger = logging.getLogger("VueAnalyzer")
 
 
-# ruff: noqa: C901, PLR0912, PLR0915
-def build() -> None:
-    """Build the dashboard data and generate output files."""
-    logger.info("Running Analyzers...")
-
-    # Track Component Data
-    all_components = set()
-
-    # Track Event Data
-    all_events = set()
-    event_edges = []
-    event_logs = {"emit": [], "on": [], "off": []}
-
-    # Track Store Data
-    all_store_items = set()
-    store_edges = []
-    store_logs = []
-
-    # Track Dependency Data
-    dependency_edges = []
-
-    # Track Complexity Data
-    complexity_data = []
-
-    for root, _, files in os.walk(SEARCH_DIR):
-        for file in files:
-            if file.endswith((".vue", ".js")):
-                filepath = os.path.join(root, file)
-                clean_path = os.path.relpath(filepath, SEARCH_DIR).replace("\\", "/")
-                comp_name = os.path.basename(filepath).strip()
-                all_components.add(comp_name)
-
-                try:
-                    with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
-                        content = f.read()
-                        lines = content.split("\n")
-                except Exception:
-                    continue
-
-                # 1. Analyze Events
-                evt_found, evt_edges, evt_logs = events.analyse(
+def get_events(lines: list[str], comp_name: str, clean_path: str) -> None:
+    """Extract events emitted and listened to by the component, along with any relevant logs."""
+    evt_found, evt_edges, evt_logs = events.analyse(
                     lines, comp_name, clean_path
                 )
-                all_events.update(evt_found)
-                event_edges.extend(evt_edges)
-                for k, value in evt_logs.items():
-                    event_logs[k].extend(value)
+    ALL_EVENTS.update(evt_found)
+    EVENT_EDGES.extend(evt_edges)
+    for k, value in evt_logs.items():
+        EVENT_LOGS[k].extend(value)
 
-                # Analyze Store (State Map)
-                s_items, s_reads, s_writes, s_logs = store.analyse(
-                    lines, comp_name, clean_path
-                )
-                all_store_items.update(s_items)
-                store_logs.extend(s_logs)
-                for r in s_reads:
-                    store_edges.append(
-                        {
-                            "from": f"store_{r}",
-                            "to": f"comp_{comp_name}",
-                            "action": "read",
-                        }
-                    )
-                for w in s_writes:
-                    store_edges.append(
-                        {
-                            "from": f"comp_{comp_name}",
-                            "to": f"store_{w}",
-                            "action": "write",
-                        }
-                    )
 
-                # Analyze Dependencies (Circular Graph)
-                deps = dependencies.analyse(lines)
-                for d in deps:
-                    dependency_edges.append({"source": comp_name, "target": d})
+def get_store(lines: list[str], comp_name: str, clean_path: str) -> None:
+    """"Extract store items read and written by the component, along with any relevant logs."""
+    s_items, s_reads, s_writes, s_logs = store.analyse(
+    lines, comp_name, clean_path
+    )
+    ALL_STORE_ITEMS.update(s_items)
+    STORE_LOGS.extend(s_logs)
+    for r in s_reads:
+        STORE_EDGES.append(
+            {
+                "from": f"store_{r}",
+                "to": f"comp_{comp_name}",
+                "action": "read",
+            }
+        )
+    for w in s_writes:
+        STORE_EDGES.append(
+            {
+                "from": f"comp_{comp_name}",
+                "to": f"store_{w}",
+                "action": "write",
+            }
+        )
 
-                # 4. Analyze Complexity (Vue only)
-                if file.endswith(".vue"):
-                    loc = max(1, len(lines))
-                    stats = complexity.analyse(content, loc)
-                    complexity_data.append(
-                        {
-                            "name": clean_path,
-                            "short_name": file,
-                            "value": [loc, stats["score"], "tags"],
-                            "stats": stats,
-                        }
-                    )
 
-    # Prepare JS Data Payload
-    complexity_data.sort(key=lambda x: x["value"][1], reverse=True)
+def get_dependencies(lines: list[str], comp_name: str) -> None:
+    """Extract dependency edges for the component."""
+    d_edges = dependencies.analyse(lines)
+    for d in d_edges:
+        DEPENDENCY_EDGES.append(
+            {"source": comp_name, "target": d}
+        )
 
-    formatted_edges_evt = []
-    for c, e, a in event_edges:
-        formatted_edges_evt.append({"from": c, "to": e, "action": a})
+def get_complexity(lines: list[str], content: str, clean_path: str, file: str) -> dict:
+    """Extract complexity metrics for the component, such as lines of code and a computed complexity score."""
+    loc = max(1, len(lines))
+    stats = complexity.analyse(content, loc)
 
-    # Sort, Categorize, & Cluster Dependencies for the Circular Graph
+    c_data =  {
+            "name": clean_path,
+            "short_name": file,
+            "value": [loc, stats["score"], "tags"],
+            "stats": stats,
+        }
 
-    # Map all relationships for each component
+    if file.endswith(".vue"):
+        COMPLEXITY_DATA.append(c_data)
+
+# Define this outside the function so it only allocates once
+
+
+def get_initial_category(comp_name: str) -> tuple[int, bool]:
+    """Assign an initial category based on filename patterns."""
+    name_lower = comp_name.lower()
+    name_no_ext, ext = os.path.splitext(name_lower)
+
+    # 1. Ambiguity Check
+    found_keywords = [kw for kw in KEYWORDS if kw in name_no_ext]
+    normalized_kws = {kw.replace("settings", "setting") for kw in found_keywords}
+
+    # Use any() to collapse the for-loop into a single boolean evaluation
+    is_ambiguous = len(normalized_kws) > 1 or any(
+        name_no_ext.startswith(kw) and name_no_ext != kw for kw in found_keywords
+    )
+
+    # 2. Category Assignment
+    if ext == ".js":
+        return 8, is_ambiguous
+
+    # Loop through our map. .endswith() accepts tuples natively!
+    for suffixes, cat_idx in CATEGORY_SUFFIX_MAP.items():
+        if name_no_ext.endswith(suffixes):
+            return cat_idx, is_ambiguous
+
+    # Default fallback for 'Other'
+    return 9, is_ambiguous
+
+
+def sort_and_cluster_dependencies(dependency_edges: list) -> dict:
+    """Process dependency edges to assign categories, reintegrate 'Other' components, and compute inter-group weights."""
     neighbors = defaultdict(set)
-    for edge in dependency_edges:
-        neighbors[edge["source"]].add(edge["target"])
-        neighbors[edge["target"]].add(edge["source"])
-
-    connection_counts = {c: len(neighbors[c]) for c in all_components}
-
-    # These keywords are used to assign an initial category based on filename patterns.
-    # They were chosen based on the name conventions in the Open Flexure codebase,
-    # and can be adjusted if needed.
-    keywords = [
-        "content",
-        "control",
-        "task",
-        "setting",
-        "settings",
-        "step",
-        "display",
-        "viewer",
-        "button",
-        "buttons",
-    ]
-
-    def get_initial_category(comp_name: str) -> tuple[int, bool]:
-        """Assign an initial category based on filename patterns."""
-        name_lower = comp_name.lower()
-        name_no_ext, ext = os.path.splitext(name_lower)
-
-        found_keywords = [kw for kw in keywords if kw in name_no_ext]
-
-        normalized_kws = {kw.replace("settings", "setting") for kw in found_keywords}
-        is_ambiguous = len(normalized_kws) > 1
-
-        for kw in found_keywords:
-            if name_no_ext.startswith(kw) and name_no_ext != kw:
-                is_ambiguous = True
-
-        # categorize based on keywords, with a default of 'Other' (9).
-        # JS files get their own category (8) since they often contain mixed logic and are harder to categorize by name patterns.
-        # Adjust categories and keywords as needed for specific codebase and naming conventions.
-        cat_idx = 9  # Other
-        if ext == ".js":
-            cat_idx = 8
-        elif name_no_ext.endswith("content"):
-            cat_idx = 0
-        elif name_no_ext.endswith("control"):
-            cat_idx = 1
-        elif name_no_ext.endswith("task"):
-            cat_idx = 2
-        elif name_no_ext.endswith("setting") or name_no_ext.endswith("settings"):
-            cat_idx = 3
-        elif name_no_ext.endswith("step"):
-            cat_idx = 4
-        elif name_no_ext.endswith("display"):
-            cat_idx = 5
-        elif name_no_ext.endswith("viewer"):
-            cat_idx = 6
-        elif name_no_ext.endswith("button") or name_no_ext.endswith("buttons"):
-            cat_idx = 7
-
-        return cat_idx, is_ambiguous
-
-    # Pass 1: Assign initial categories based strictly on names
+    connection_counts = defaultdict(int)
     comp_info = {}
-    for c in all_components:
-        cat_idx, is_ambig = get_initial_category(c)
-        comp_info[c] = {"cat": cat_idx, "ambig": is_ambig, "reintegrated": False}
 
-    # Pass 2: Re-integrate highly connected "Other" components
-    for c in all_components:
-        # If it is in 'Other' and has MORE than 3 connections
-        # This moves all components with more than 3 connections out of 'Other',
-        #  which is a bit aggressive but helps clean up the graph. Adjust threshold as needed.
-        if comp_info[c]["cat"] == 9 and connection_counts[c] > 0:
-            neighbor_tallies = defaultdict(int)
+    # 1. Build initial graph mappings
+    for edge in dependency_edges:
+        source, target = edge["source"], edge["target"]
+        neighbors[source].add(target)
+        neighbors[target].add(source)
+        connection_counts[source] += 1
+        connection_counts[target] += 1
 
-            # Tally up the categories of all the files it talks to
-            for n in neighbors[c]:
-                n_cat = comp_info[n]["cat"]
-                # Try to pull it into a named group, skip 'Other' and 'JS'
-                if n_cat not in {8, 9}:
-                    neighbor_tallies[n_cat] += 1
+    # 2. Initial Category Assignment
+    for comp in neighbors:
+        cat_idx, is_ambig = get_initial_category(comp)
+        comp_info[comp] = {
+            "cat": cat_idx,
+            "ambig": is_ambig,
+            "reintegrated": False,
+        }
 
-            if neighbor_tallies:
-                # Find the category it interacts with the most and re-assign it
-                best_cat = max(neighbor_tallies, key=neighbor_tallies.get)
-                comp_info[c]["cat"] = best_cat
-                comp_info[c]["reintegrated"] = True
-
-    # Build the Group Matrix based on the finalized categories
+    other_cat_index = 9
     grouped_by_category = defaultdict(list)
-    for c in all_components:
-        grouped_by_category[comp_info[c]["cat"]].append(c)
+
+    # 3. Reintegrate 'Other' components & Group by category (Merged into one loop!)
+    for comp, info in comp_info.items():
+        if info["cat"] == other_cat_index:
+            # List comprehension to quickly grab valid neighbor categories
+            valid_n_cats = [
+                comp_info[n]["cat"]
+                for n in neighbors[comp]
+                if comp_info[n]["cat"] != other_cat_index
+            ]
+
+            # Use Counter to instantly find the most common category without manual loops
+            if valid_n_cats:
+                info["cat"] = Counter(valid_n_cats).most_common(1)[0][0]
+                info["reintegrated"] = True
+
+        # Immediately place the component into its final category group
+        grouped_by_category[info["cat"]].append(comp)
 
     inter_group_weights = defaultdict(lambda: defaultdict(int))
     group_total_weights = defaultdict(int)
 
+    # 4. Calculate Weights using the finalized categories
     for edge in dependency_edges:
-        src_cat = comp_info[edge["source"]]["cat"]
-        tgt_cat = comp_info[edge["target"]]["cat"]
+        s_cat = comp_info[edge["source"]]["cat"]
+        t_cat = comp_info[edge["target"]]["cat"]
 
-        group_total_weights[src_cat] += 1
-        group_total_weights[tgt_cat] += 1
+        if s_cat != t_cat:
+            inter_group_weights[s_cat][t_cat] += 1
+            inter_group_weights[t_cat][s_cat] += 1
 
-        if src_cat != tgt_cat:
-            inter_group_weights[src_cat][tgt_cat] += 1
-            inter_group_weights[tgt_cat][src_cat] += 1
+        group_total_weights[s_cat] += 1
+        group_total_weights[t_cat] += 1
 
-    # Apply Greedy Daisy-Chaining to Categories
-    all_active_cats = list(grouped_by_category.keys())
-    sorted_categories = []
+    return {
+        "edges": dependency_edges,
+        "neighbors": neighbors,
+        "connection_counts": connection_counts,
+        "comp_info": comp_info,
+        "grouped_by_category": grouped_by_category,
+        "group_total_weights": group_total_weights,
+        "inter_group_weights": inter_group_weights
+    }
 
-    if all_active_cats:
-        start_cat = max(all_active_cats, key=lambda c: group_total_weights[c])
-        sorted_categories.append(start_cat)
+def data_greedy_sorting(all_active_cats: list[int], circular_graph_data: dict) -> list:
+    """Apply a greedy daisy-chaining approach to sort categories and components for the circular graph visualization."""
+    if all_active_cats is not None:
+        start_cat = max(all_active_cats, key=lambda c: circular_graph_data["group_total_weights"][c])
+        SORTED_CATEGORIES.append(start_cat)
         unplaced = set(all_active_cats)
         unplaced.remove(start_cat)
 
         while unplaced:
-            current_cat = sorted_categories[-1]
+            current_cat = SORTED_CATEGORIES[-1]
             best_next = max(
                 unplaced,
                 key=lambda c: (
-                    inter_group_weights[current_cat][c],
-                    group_total_weights[c],
+                    circular_graph_data["inter_group_weights"][current_cat][c],
+                    circular_graph_data["group_total_weights"][c],
                 ),
             )
-            sorted_categories.append(best_next)
+            SORTED_CATEGORIES.append(best_next)
             unplaced.remove(best_next)
 
-    # Apply Greedy Clustering within each category
     sorted_dep_components = []
-    for cat_idx in sorted_categories:
-        unclustered = grouped_by_category[cat_idx]
+    for cat_idx in SORTED_CATEGORIES:
+        unclustered = circular_graph_data["grouped_by_category"][cat_idx]
         if not unclustered:
             continue
 
-        unclustered.sort(key=lambda x: connection_counts[x], reverse=True)
+        unclustered.sort(key=lambda x: circular_graph_data["connection_counts"][x], reverse=True)
         clustered = [unclustered.pop(0)]
 
         while unclustered:
             current_node = clustered[-1]
-            current_neighbors = neighbors[current_node]
+            current_neighbors = circular_graph_data["neighbors"][current_node]
 
             best_match_idx = 0
             max_shared_connections = -1
 
             for i, candidate in enumerate(unclustered):
-                shared = len(current_neighbors.intersection(neighbors[candidate]))
+                shared = len(current_neighbors.intersection(circular_graph_data["neighbors"][candidate]))
                 if shared > max_shared_connections or (
                     shared == max_shared_connections
-                    and connection_counts[candidate]
-                    > connection_counts[unclustered[best_match_idx]]
+                    and circular_graph_data["connection_counts"][candidate]
+                    > circular_graph_data["connection_counts"][unclustered[best_match_idx]]
                 ):
                     max_shared_connections = shared
                     best_match_idx = i
@@ -297,22 +283,20 @@ def build() -> None:
             clustered.append(unclustered.pop(best_match_idx))
 
         sorted_dep_components.extend(clustered)
+    return sorted_dep_components
 
-    # Format the Node Data with Flags
-    # These flags represent, if a component name is ambiguous (matches multiple categories),
-    # or was reintegrated from 'Other' based on its connections.
-    # This helps highlight potentially miscategorized files in the graph, and identify fixing on naming conventions.
-
+def format_circular_graph(circular_graph_data: dict, sorted_dep_components: list) -> None:
+    """Format the node data for the circular graph, applying flags for ambiguous and reintegrated components."""
     dep_nodes = []
     for c in sorted_dep_components:
-        info = comp_info[c]
-        size = min(10 + (connection_counts[c] * 1.5), 40)
+        info = circular_graph_data["comp_info"][c]
+        size = min(10 + (circular_graph_data["connection_counts"][c] * 1.5), 40)
 
         node_data = {
             "name": c,
             "symbolSize": size,
             "category": info["cat"],
-            "value": connection_counts[c],
+            "value": circular_graph_data["connection_counts"][c],
             "ambiguous": info["ambig"],
             "reintegrated": info["reintegrated"],
         }
@@ -327,36 +311,10 @@ def build() -> None:
             node_data["label"] = {"formatter": "{b} " + "".join(flags)}
 
         dep_nodes.append(node_data)
+    return dep_nodes
 
-    dashboard_data = {
-        "events": {
-            "nodes": {
-                "comp": [
-                    {"id": c, "label": c, "group": "comp"} for c in all_components
-                ],
-                "evt": [{"id": e, "label": e, "group": "event"} for e in all_events],
-            },
-            "edges": formatted_edges_evt,
-        },
-        "eventLogs": event_logs,
-        "store": {
-            "nodes": {
-                "store": [
-                    {"id": f"store_{i}", "label": i, "group": "store"}
-                    for i in all_store_items
-                ],
-                "comp": [
-                    {"id": f"comp_{c}", "label": c, "group": "comp"}
-                    for c in all_components
-                ],
-            },
-            "edges": store_edges,
-        },
-        "storeLogs": store_logs,
-        "dependencies": {"nodes": dep_nodes, "links": dependency_edges},
-        "complexity": complexity_data,
-    }
-
+def inject_output(dashboard_data: dict) -> None:
+    """Process output: copy template files and inject the generated data for use in the frontend visualizations."""
     # Output
     logger.info("Generating Dashboard files...")
     os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -376,6 +334,92 @@ def build() -> None:
         f.write(f"window.DashboardData = {json.dumps(dashboard_data)};")
 
     logger.info(f"Success, artifacts generated at '{OUTPUT_DIR}/index.html' .")
+
+
+def build() -> None:
+    """Build the dashboard data and generate output files."""
+    logger.info("Running Analyzers...")
+
+    for root, _, files in os.walk(SEARCH_DIR):
+        for file in files:
+            if file.endswith((".vue", ".js")):
+                filepath = os.path.join(root, file)
+                clean_path = os.path.relpath(filepath, SEARCH_DIR).replace("\\", "/")
+                comp_name = os.path.basename(filepath).strip()
+                ALL_COMPONENTS.add(comp_name)
+
+                try:
+                    with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+                        content = f.read()
+                        lines = content.split("\n")
+                except Exception:
+                    continue
+
+                # Analyse Events
+                get_events(lines, comp_name, clean_path)
+
+                # Analyze Store
+                get_store(lines, comp_name, clean_path)
+
+                # Analyze Dependencies (Circular Graph)
+                get_dependencies(lines, comp_name)
+
+                # Analyze Complexity (Vue only)
+                get_complexity(lines, content, clean_path, file)
+
+
+    COMPLEXITY_DATA.sort(key=lambda x: x["value"][1], reverse=True)
+
+    formatted_edges_evt = []
+    for c, e, a in EVENT_EDGES:
+        formatted_edges_evt.append({"from": c, "to": e, "action": a})
+
+    # Sort, Categorize, & Cluster Dependencies for the Circular Graph
+    circular_graph_data = sort_and_cluster_dependencies(DEPENDENCY_EDGES)
+    all_active_cats = list(circular_graph_data["grouped_by_category"].keys())
+
+    # Apply Greedy Daisy-Chaining to Categories
+    sorted_dep_components = data_greedy_sorting(all_active_cats, circular_graph_data)
+
+    # Format the Node Data with Flags
+    # These flags represent, if a component name is ambiguous (matches multiple categories),
+    # or was reintegrated from 'Other' based on its connections.
+    # This helps highlight potentially miscategorized files in the graph, and identify fixing on naming conventions.
+
+    dep_nodes = format_circular_graph(circular_graph_data, sorted_dep_components)
+
+    # Compile all data into a single structure for the dashboard
+    dashboard_data = {
+    "events": {
+        "nodes": {
+            "comp": [
+                {"id": c, "label": c, "group": "comp"} for c in ALL_COMPONENTS
+            ],
+            "evt": [{"id": e, "label": e, "group": "event"} for e in ALL_EVENTS],
+        },
+        "edges": formatted_edges_evt,
+    },
+    "eventLogs": EVENT_LOGS,
+    "store": {
+        "nodes": {
+            "store": [
+                {"id": f"store_{i}", "label": i, "group": "store"}
+                for i in ALL_STORE_ITEMS
+            ],
+            "comp": [
+                {"id": f"comp_{c}", "label": c, "group": "comp"}
+                for c in ALL_COMPONENTS
+            ],
+        },
+        "edges": STORE_EDGES,
+    },
+    "storeLogs": STORE_LOGS,
+    "dependencies": {"nodes": dep_nodes, "links": DEPENDENCY_EDGES},
+    "complexity": COMPLEXITY_DATA,
+    }
+
+    # Process output
+    inject_output(dashboard_data)
 
 
 if __name__ == "__main__":
