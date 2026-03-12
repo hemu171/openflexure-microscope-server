@@ -385,7 +385,7 @@ class SmartScanThing(OFMThing):
                 )
 
             self.ongoing_scan.save_scan_data(self._scan_data)
-            self._cam.start_streaming(main_resolution=(3280, 2464))
+            self._cam.start_streaming(main_resolution=(1640, 1232))
             workflow.pre_scan_routine(self._scan_data.workflow_settings)
 
             # If stitching settings are None then this type of scan can't be stitched
