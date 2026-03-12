@@ -265,7 +265,7 @@ class AcquisitionDirectory(Generic[DataT, InfoT]):
         :param final_version: Whether the zip is the final zip before download.
         :return: Path to the zip file.
         """
-        zip_fname = os.path.join(self.dir_path, "images.zip")
+        zip_fname = os.path.join(self.dir_path, f"{self.name}.zip")
 
         # Use noqa as converting this into a 1 liner is not more readable.
         if os.path.isfile(zip_fname):  # noqa: SIM108

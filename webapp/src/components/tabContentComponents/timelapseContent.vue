@@ -71,7 +71,7 @@
             action="download_zip"
             submit-label="Download ZIP"
             :can-terminate="false"
-            :submit-data="{ timelapse_name: lasttimelapseName }"
+            :submit-data="{ name: lasttimelapseName }"
             :button-primary="true"
             @response="downloadZipFile"
             @error="modalError"
@@ -162,7 +162,7 @@ export default {
       }
     },
     async downloadZipFile(response) {
-      const timelapse_name = response.input.timelapse_name;
+      const timelapse_name = response.input.name;
       const filename = `${timelapse_name}_images.zip`;
       const url = response.output.href;
       const link = document.createElement("a");

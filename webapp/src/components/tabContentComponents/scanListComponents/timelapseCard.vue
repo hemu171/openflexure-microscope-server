@@ -122,7 +122,7 @@ export default {
     },
 
     async downloadZipFile(response) {
-      const name = response.input.timelapse_name;
+      const name = response.input.name;
       const filename = `${name}_images.zip`;
       const url = response.output.href;
 

@@ -206,12 +206,13 @@ class TimeLapseThing(OFMThing):
                 "Autofocus range below 400 will disable autofocus; consider increasing it for reliable focus."
             )
             self.autofocus_dz = 0
-        autofocus_max_duration = self.autofocus_dz * 4 / 1000
-        if autofocus_max_duration >= self.dt:
-            self.logger.warning(
-                f"Autofocusing over {self.autofocus_dz} may take longer than {self.dt} seconds. "
-                f"Timelapse will run, but some delays may exceed {self.dt} seconds."
-            )
+        if self.autofocus_enabled:
+            autofocus_max_duration = self.autofocus_dz * 4 / 1000
+            if autofocus_max_duration >= self.dt:
+                self.logger.warning(
+                    f"Autofocusing over {self.autofocus_dz} may take longer than {self.dt} seconds. "
+                    f"Timelapse will run, but some delays may exceed {self.dt} seconds."
+                )
         return TimeLapseSettingsModel(
             dt=self.dt,
             total_duration=self.total_duration,
@@ -231,7 +232,7 @@ class TimeLapseThing(OFMThing):
         return TimelapseListInfo(timelapses=timelapse_infos, ongoing=ongoing_name)
 
     @lt.action
-    def run_timelapse(self, experiment_name: Optional[str]) -> None:
+    def run_timelapse(self, experiment_name: str = "") -> None:
         """Start a time-lapse acquisition.
 
         Acquires a run lock, creates a timelapse directory, stores it in
