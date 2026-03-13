@@ -86,7 +86,7 @@ def get_events(lines: list[str], comp_name: str, clean_path: str) -> None:
 
 
 def get_store(lines: list[str], comp_name: str, clean_path: str) -> None:
-    """ "Extract store items read and written by the component, along with any relevant logs."""
+    """Extract store items read and written by the component, along with any relevant logs."""
     s_items, s_reads, s_writes, s_logs = store.analyse(lines, comp_name, clean_path)
     ALL_STORE_ITEMS.update(s_items)
     STORE_LOGS.extend(s_logs)
