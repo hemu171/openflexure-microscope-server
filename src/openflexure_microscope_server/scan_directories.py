@@ -139,11 +139,6 @@ class HistoricScanData(BaseScanData):
         if "base_schema_version" in data:
             return data
 
-        # Handle schema v2
-        if "schema_version" in data:
-            data.pop("schema_version")
-            return data
-
         # Handle v1 rename
         if "scan_name" in data:
             if "name" in data:
@@ -151,6 +146,11 @@ class HistoricScanData(BaseScanData):
                     'Cannot read scan data that contains both "name" and "scan_name"'
                 )
             data["name"] = data.pop("scan_name")
+
+        # Handle schema v2
+        if "schema_version" in data:
+            data.pop("schema_version")
+            return data
 
         # Build stitching settings
         if "correlation_resize" in data and "overlap" in data:

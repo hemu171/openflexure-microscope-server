@@ -71,6 +71,7 @@ def fake_active_scan_data():
     The start time is now. Final properties are not added.
     """
     return ActiveScanData(
+        base_schema_version=1,
         scan_sub_schema_version=3,
         name="fake_scan_0001",
         starting_position={"x": 123, "y": 456, "z": 789},
@@ -91,7 +92,7 @@ def test_schema_v2_passthrough():
     """Check schema version 2 data is not modified by legacy coercion."""
     data_dict = {
         "schema_version": 2,
-        "name": "fake_scan_0001",
+        "scan_name": "fake_scan_0001",
         "starting_position": {"x": 123, "y": 456, "z": 789},
         "start_time": copy(MOCK_START_TIME),
         "stitch_automatically": True,
