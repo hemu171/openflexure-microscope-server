@@ -3,7 +3,7 @@
         "camera": {
             "class": "openflexure_microscope_server.things.camera.picamera:StreamingPiCamera2",
             "kwargs": {
-                "camera_board": "picamera_v2"
+                "camera_board": "picamera_hq"
             }
         },
         "stage": "openflexure_microscope_server.things.stage.sangaboard:SangaboardThing",
