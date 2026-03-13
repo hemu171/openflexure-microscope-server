@@ -78,9 +78,7 @@ logger = logging.getLogger("VueAnalyzer")
 
 def get_events(lines: list[str], comp_name: str, clean_path: str) -> None:
     """Extract events emitted and listened to by the component, along with any relevant logs."""
-    evt_found, evt_edges, evt_logs = events.analyse(
-                    lines, comp_name, clean_path
-                )
+    evt_found, evt_edges, evt_logs = events.analyse(lines, comp_name, clean_path)
     ALL_EVENTS.update(evt_found)
     EVENT_EDGES.extend(evt_edges)
     for k, value in evt_logs.items():
@@ -88,10 +86,8 @@ def get_events(lines: list[str], comp_name: str, clean_path: str) -> None:
 
 
 def get_store(lines: list[str], comp_name: str, clean_path: str) -> None:
-    """"Extract store items read and written by the component, along with any relevant logs."""
-    s_items, s_reads, s_writes, s_logs = store.analyse(
-    lines, comp_name, clean_path
-    )
+    """ "Extract store items read and written by the component, along with any relevant logs."""
+    s_items, s_reads, s_writes, s_logs = store.analyse(lines, comp_name, clean_path)
     ALL_STORE_ITEMS.update(s_items)
     STORE_LOGS.extend(s_logs)
     for r in s_reads:
@@ -116,24 +112,24 @@ def get_dependencies(lines: list[str], comp_name: str) -> None:
     """Extract dependency edges for the component."""
     d_edges = dependencies.analyse(lines)
     for d in d_edges:
-        DEPENDENCY_EDGES.append(
-            {"source": comp_name, "target": d}
-        )
+        DEPENDENCY_EDGES.append({"source": comp_name, "target": d})
+
 
 def get_complexity(lines: list[str], content: str, clean_path: str, file: str) -> dict:
     """Extract complexity metrics for the component, such as lines of code and a computed complexity score."""
     loc = max(1, len(lines))
     stats = complexity.analyse(content, loc)
 
-    c_data =  {
-            "name": clean_path,
-            "short_name": file,
-            "value": [loc, stats["score"], "tags"],
-            "stats": stats,
-        }
+    c_data = {
+        "name": clean_path,
+        "short_name": file,
+        "value": [loc, stats["score"], "tags"],
+        "stats": stats,
+    }
 
     if file.endswith(".vue"):
         COMPLEXITY_DATA.append(c_data)
+
 
 # Define this outside the function so it only allocates once
 
@@ -231,13 +227,16 @@ def sort_and_cluster_dependencies(dependency_edges: list) -> dict:
         "comp_info": comp_info,
         "grouped_by_category": grouped_by_category,
         "group_total_weights": group_total_weights,
-        "inter_group_weights": inter_group_weights
+        "inter_group_weights": inter_group_weights,
     }
+
 
 def data_greedy_sorting(all_active_cats: list[int], circular_graph_data: dict) -> list:
     """Apply a greedy daisy-chaining approach to sort categories and components for the circular graph visualization."""
     if all_active_cats is not None:
-        start_cat = max(all_active_cats, key=lambda c: circular_graph_data["group_total_weights"][c])
+        start_cat = max(
+            all_active_cats, key=lambda c: circular_graph_data["group_total_weights"][c]
+        )
         SORTED_CATEGORIES.append(start_cat)
         unplaced = set(all_active_cats)
         unplaced.remove(start_cat)
@@ -260,7 +259,9 @@ def data_greedy_sorting(all_active_cats: list[int], circular_graph_data: dict) -
         if not unclustered:
             continue
 
-        unclustered.sort(key=lambda x: circular_graph_data["connection_counts"][x], reverse=True)
+        unclustered.sort(
+            key=lambda x: circular_graph_data["connection_counts"][x], reverse=True
+        )
         clustered = [unclustered.pop(0)]
 
         while unclustered:
@@ -271,11 +272,17 @@ def data_greedy_sorting(all_active_cats: list[int], circular_graph_data: dict) -
             max_shared_connections = -1
 
             for i, candidate in enumerate(unclustered):
-                shared = len(current_neighbors.intersection(circular_graph_data["neighbors"][candidate]))
+                shared = len(
+                    current_neighbors.intersection(
+                        circular_graph_data["neighbors"][candidate]
+                    )
+                )
                 if shared > max_shared_connections or (
                     shared == max_shared_connections
                     and circular_graph_data["connection_counts"][candidate]
-                    > circular_graph_data["connection_counts"][unclustered[best_match_idx]]
+                    > circular_graph_data["connection_counts"][
+                        unclustered[best_match_idx]
+                    ]
                 ):
                     max_shared_connections = shared
                     best_match_idx = i
@@ -285,7 +292,10 @@ def data_greedy_sorting(all_active_cats: list[int], circular_graph_data: dict) -
         sorted_dep_components.extend(clustered)
     return sorted_dep_components
 
-def format_circular_graph(circular_graph_data: dict, sorted_dep_components: list) -> None:
+
+def format_circular_graph(
+    circular_graph_data: dict, sorted_dep_components: list
+) -> None:
     """Format the node data for the circular graph, applying flags for ambiguous and reintegrated components."""
     dep_nodes = []
     for c in sorted_dep_components:
@@ -312,6 +322,7 @@ def format_circular_graph(circular_graph_data: dict, sorted_dep_components: list
 
         dep_nodes.append(node_data)
     return dep_nodes
+
 
 def inject_output(dashboard_data: dict) -> None:
     """Process output: copy template files and inject the generated data for use in the frontend visualizations."""
@@ -367,7 +378,6 @@ def build() -> None:
                 # Analyze Complexity (Vue only)
                 get_complexity(lines, content, clean_path, file)
 
-
     COMPLEXITY_DATA.sort(key=lambda x: x["value"][1], reverse=True)
 
     formatted_edges_evt = []
@@ -390,32 +400,32 @@ def build() -> None:
 
     # Compile all data into a single structure for the dashboard
     dashboard_data = {
-    "events": {
-        "nodes": {
-            "comp": [
-                {"id": c, "label": c, "group": "comp"} for c in ALL_COMPONENTS
-            ],
-            "evt": [{"id": e, "label": e, "group": "event"} for e in ALL_EVENTS],
+        "events": {
+            "nodes": {
+                "comp": [
+                    {"id": c, "label": c, "group": "comp"} for c in ALL_COMPONENTS
+                ],
+                "evt": [{"id": e, "label": e, "group": "event"} for e in ALL_EVENTS],
+            },
+            "edges": formatted_edges_evt,
         },
-        "edges": formatted_edges_evt,
-    },
-    "eventLogs": EVENT_LOGS,
-    "store": {
-        "nodes": {
-            "store": [
-                {"id": f"store_{i}", "label": i, "group": "store"}
-                for i in ALL_STORE_ITEMS
-            ],
-            "comp": [
-                {"id": f"comp_{c}", "label": c, "group": "comp"}
-                for c in ALL_COMPONENTS
-            ],
+        "eventLogs": EVENT_LOGS,
+        "store": {
+            "nodes": {
+                "store": [
+                    {"id": f"store_{i}", "label": i, "group": "store"}
+                    for i in ALL_STORE_ITEMS
+                ],
+                "comp": [
+                    {"id": f"comp_{c}", "label": c, "group": "comp"}
+                    for c in ALL_COMPONENTS
+                ],
+            },
+            "edges": STORE_EDGES,
         },
-        "edges": STORE_EDGES,
-    },
-    "storeLogs": STORE_LOGS,
-    "dependencies": {"nodes": dep_nodes, "links": DEPENDENCY_EDGES},
-    "complexity": COMPLEXITY_DATA,
+        "storeLogs": STORE_LOGS,
+        "dependencies": {"nodes": dep_nodes, "links": DEPENDENCY_EDGES},
+        "complexity": COMPLEXITY_DATA,
     }
 
     # Process output
