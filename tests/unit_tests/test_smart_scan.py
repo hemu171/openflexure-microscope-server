@@ -30,7 +30,7 @@ from pydantic import BaseModel
 from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
-from openflexure_microscope_server.scan_directories import NotEnoughFreeSpaceError
+from openflexure_microscope_server.data_handling import NotEnoughFreeSpaceError
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
 from openflexure_microscope_server.things.smart_scan import (
@@ -105,7 +105,9 @@ def test_initial_properties(entered_smart_scan_thing):
     and return expected default values.
     """
     smart_scan_thing = entered_smart_scan_thing
-    assert smart_scan_thing._scan_dir_manager.base_dir == SCAN_DIR
+    assert os.path.normpath(
+        smart_scan_thing._scan_dir_manager.base_dir
+    ) == os.path.normpath(SCAN_DIR)
     assert smart_scan_thing.latest_scan_name is None
 
 
@@ -337,7 +339,7 @@ def _run_only_outer_scan(
 
     mocker.patch.object(smart_scan_thing, "_run_scan", side_effect=check_locked)
     mock_save_logs = mocker.patch(
-        "openflexure_microscope_server.scan_directories.save_invocation_logs"
+        "openflexure_microscope_server.data_handling.save_invocation_logs"
     )
 
     if adjust_initial_state is not None:
@@ -400,7 +402,7 @@ class MockWorkflowSettingModel(BaseModel):
 def _expected_scan_data():
     """Return the expected ActiveScanData object for a SmartScan with default properties."""
     expected_dict = {
-        "scan_name": MOCK_SCAN_NAME,
+        "name": MOCK_SCAN_NAME,
         "starting_position": MOCK_START_POS,
         "save_resolution": (1640, 1232),
         "stitch_automatically": True,
@@ -457,8 +459,8 @@ def test_save_final_scan_data(scan_thing_mocked_for_scan_data):
     scan_thing._save_final_scan_data("Mocked!")
     # _ongoing_scan is a mock so we can check that save_scan data was called and get
     # the value
-    scan_thing._ongoing_scan.save_scan_data.assert_called()
-    final_data = scan_thing._ongoing_scan.save_scan_data.call_args[0][0]
+    scan_thing._ongoing_scan.save_metadata.assert_called()
+    final_data = scan_thing._ongoing_scan.save_metadata.call_args[0][0]
     assert isinstance(final_data, ActiveScanData)
     assert final_data.scan_result == "Mocked!"
     assert final_data.image_count == 44
@@ -501,13 +503,13 @@ def check_run_scan(scan_thing, caplog, expected_exception=None):
     # The preview stitcher object should still exist. And images dir should be set.
     assert scan_thing._preview_stitcher.images_dir == MOCK_SCAN_DIR
 
-    final_scan_data = scan_thing._ongoing_scan.save_scan_data.call_args[0][0]
+    final_scan_data = scan_thing._ongoing_scan.save_metadata.call_args[0][0]
     calls = {
         "cam_start_streaming_calls": scan_thing._cam.start_streaming.call_count,
         "main_scan_loop_calls": scan_thing._main_scan_loop.call_count,
         "return_to_start_calls": scan_thing._return_to_starting_position.call_count,
         "perform_final_stitch_calls": scan_thing._perform_final_stitch.call_count,
-        "save_scan_data_calls": scan_thing._ongoing_scan.save_scan_data.call_count,
+        "self.save_metadata_calls": scan_thing._ongoing_scan.save_metadata.call_count,
     }
     return final_scan_data.scan_result, caplog.records, calls
 
@@ -524,7 +526,7 @@ def test_run_scan(scan_thing_mocked_for_run_scan, caplog):
         "main_scan_loop_calls": 1,
         "return_to_start_calls": 1,
         "perform_final_stitch_calls": 1,
-        "save_scan_data_calls": 2,
+        "self.save_metadata_calls": 2,
     }
     assert calls == expected_calls_numbers
 
@@ -549,7 +551,7 @@ def test_run_scan_err_in_main_loop(scan_thing_mocked_for_run_scan, caplog, mocke
         "main_scan_loop_calls": 1,
         "return_to_start_calls": 0,
         "perform_final_stitch_calls": 0,
-        "save_scan_data_calls": 2,
+        "self.save_metadata_calls": 2,
     }
     assert calls == expected_calls_numbers
 
@@ -574,7 +576,7 @@ def test_run_scan_cancelled(scan_thing_mocked_for_run_scan, caplog, mocker):
         "main_scan_loop_calls": 1,
         "return_to_start_calls": 1,
         "perform_final_stitch_calls": 1,
-        "save_scan_data_calls": 2,
+        "self.save_metadata_calls": 2,
     }
     assert calls == expected_calls_numbers
 
@@ -599,6 +601,6 @@ def test_run_scan_fill_disk(scan_thing_mocked_for_run_scan, caplog, mocker):
         "main_scan_loop_calls": 1,
         "return_to_start_calls": 0,
         "perform_final_stitch_calls": 0,
-        "save_scan_data_calls": 2,
+        "self.save_metadata_calls": 2,
     }
     assert calls == expected_calls_numbers
