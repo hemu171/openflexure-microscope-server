@@ -131,15 +131,12 @@ def get_complexity(lines: list[str], content: str, clean_path: str, file: str) -
         COMPLEXITY_DATA.append(c_data)
 
 
-# Define this outside the function so it only allocates once
-
-
 def get_initial_category(comp_name: str) -> tuple[int, bool]:
     """Assign an initial category based on filename patterns."""
     name_lower = comp_name.lower()
     name_no_ext, ext = os.path.splitext(name_lower)
 
-    # 1. Ambiguity Check
+    # Ambiguity Check
     found_keywords = [kw for kw in KEYWORDS if kw in name_no_ext]
     normalized_kws = {kw.replace("settings", "setting") for kw in found_keywords}
 
@@ -148,7 +145,7 @@ def get_initial_category(comp_name: str) -> tuple[int, bool]:
         name_no_ext.startswith(kw) and name_no_ext != kw for kw in found_keywords
     )
 
-    # 2. Category Assignment
+    # Category Assignment
     if ext == ".js":
         return 8, is_ambiguous
 
@@ -167,7 +164,7 @@ def sort_and_cluster_dependencies(dependency_edges: list) -> dict:
     connection_counts = defaultdict(int)
     comp_info = {}
 
-    # 1. Build initial graph mappings
+    # Build initial graph mappings
     for edge in dependency_edges:
         source, target = edge["source"], edge["target"]
         neighbors[source].add(target)
@@ -175,7 +172,7 @@ def sort_and_cluster_dependencies(dependency_edges: list) -> dict:
         connection_counts[source] += 1
         connection_counts[target] += 1
 
-    # 2. Initial Category Assignment
+    # Initial Category Assignment
     for comp in neighbors:
         cat_idx, is_ambig = get_initial_category(comp)
         comp_info[comp] = {
@@ -187,7 +184,7 @@ def sort_and_cluster_dependencies(dependency_edges: list) -> dict:
     other_cat_index = 9
     grouped_by_category = defaultdict(list)
 
-    # 3. Reintegrate 'Other' components & Group by category (Merged into one loop!)
+    # Reintegrate 'Other' components & Group by category (Merged into one loop!)
     for comp, info in comp_info.items():
         if info["cat"] == other_cat_index:
             # List comprehension to quickly grab valid neighbor categories
@@ -208,7 +205,7 @@ def sort_and_cluster_dependencies(dependency_edges: list) -> dict:
     inter_group_weights = defaultdict(lambda: defaultdict(int))
     group_total_weights = defaultdict(int)
 
-    # 4. Calculate Weights using the finalized categories
+    # Calculate Weights using the finalized categories
     for edge in dependency_edges:
         s_cat = comp_info[edge["source"]]["cat"]
         t_cat = comp_info[edge["target"]]["cat"]
@@ -231,65 +228,85 @@ def sort_and_cluster_dependencies(dependency_edges: list) -> dict:
     }
 
 
-def data_greedy_sorting(all_active_cats: list[int], circular_graph_data: dict) -> list:
-    """Apply a greedy daisy-chaining approach to sort categories and components for the circular graph visualization."""
-    if all_active_cats is not None:
-        start_cat = max(
-            all_active_cats, key=lambda c: circular_graph_data["group_total_weights"][c]
-        )
-        SORTED_CATEGORIES.append(start_cat)
-        unplaced = set(all_active_cats)
-        unplaced.remove(start_cat)
+def _sort_categories(all_active_cats: list[int], graph_data: dict) -> list[int]:
+    """Sort categories using a greedy daisy-chaining approach based on weights."""
+    if not all_active_cats:
+        return []
 
-        while unplaced:
-            current_cat = SORTED_CATEGORIES[-1]
-            best_next = max(
-                unplaced,
-                key=lambda c: (
-                    circular_graph_data["inter_group_weights"][current_cat][c],
-                    circular_graph_data["group_total_weights"][c],
-                ),
+    start_cat = max(
+        all_active_cats, key=lambda c: graph_data["group_total_weights"][c]
+    )
+    sorted_cats = [start_cat]
+    unplaced = set(all_active_cats)
+    unplaced.remove(start_cat)
+
+    while unplaced:
+        current_cat = sorted_cats[-1]
+        best_next = max(
+            unplaced,
+            key=lambda c: (
+                graph_data["inter_group_weights"][current_cat][c],
+                graph_data["group_total_weights"][c],
+            ),
+        )
+        sorted_cats.append(best_next)
+        unplaced.remove(best_next)
+
+    return sorted_cats
+
+
+def _sort_components_in_category(unclustered: list[str], graph_data: dict) -> list[str]:
+    """Sort components within a specific category based on shared connections."""
+    if not unclustered:
+        return []
+
+    unclustered.sort(
+        key=lambda x: graph_data["connection_counts"][x], reverse=True
+    )
+    clustered = [unclustered.pop(0)]
+
+    while unclustered:
+        current_node = clustered[-1]
+        current_neighbors = graph_data["neighbors"][current_node]
+
+        best_match_idx = 0
+        max_shared_connections = -1
+
+        for i, candidate in enumerate(unclustered):
+            shared = len(
+                current_neighbors.intersection(graph_data["neighbors"][candidate])
             )
-            SORTED_CATEGORIES.append(best_next)
-            unplaced.remove(best_next)
+            if shared > max_shared_connections or (
+                shared == max_shared_connections
+                and graph_data["connection_counts"][candidate]
+                > graph_data["connection_counts"][unclustered[best_match_idx]]
+            ):
+                max_shared_connections = shared
+                best_match_idx = i
+
+        clustered.append(unclustered.pop(best_match_idx))
+
+    return clustered
+
+
+def data_greedy_sorting(all_active_cats: list[int], circular_graph_data: dict) -> list:
+    """Apply a greedy daisy-chaining approach to sort categories and components."""
+    # Sort the categories
+    sorted_categories = _sort_categories(all_active_cats, circular_graph_data)
+
+    # Update global tracking if you still rely on SORTED_CATEGORIES globally
+    SORTED_CATEGORIES.clear()
+    SORTED_CATEGORIES.extend(sorted_categories)
 
     sorted_dep_components = []
-    for cat_idx in SORTED_CATEGORIES:
-        unclustered = circular_graph_data["grouped_by_category"][cat_idx]
-        if not unclustered:
-            continue
 
-        unclustered.sort(
-            key=lambda x: circular_graph_data["connection_counts"][x], reverse=True
-        )
-        clustered = [unclustered.pop(0)]
-
-        while unclustered:
-            current_node = clustered[-1]
-            current_neighbors = circular_graph_data["neighbors"][current_node]
-
-            best_match_idx = 0
-            max_shared_connections = -1
-
-            for i, candidate in enumerate(unclustered):
-                shared = len(
-                    current_neighbors.intersection(
-                        circular_graph_data["neighbors"][candidate]
-                    )
-                )
-                if shared > max_shared_connections or (
-                    shared == max_shared_connections
-                    and circular_graph_data["connection_counts"][candidate]
-                    > circular_graph_data["connection_counts"][
-                        unclustered[best_match_idx]
-                    ]
-                ):
-                    max_shared_connections = shared
-                    best_match_idx = i
-
-            clustered.append(unclustered.pop(best_match_idx))
-
+    # Sort the components inside each category
+    for cat_idx in sorted_categories:
+        # Pass a copy of the list [:] so we don't accidentally mutate the original graph data
+        unclustered = circular_graph_data["grouped_by_category"][cat_idx][:]
+        clustered = _sort_components_in_category(unclustered, circular_graph_data)
         sorted_dep_components.extend(clustered)
+
     return sorted_dep_components
 
 
@@ -347,6 +364,21 @@ def inject_output(dashboard_data: dict) -> None:
     logger.info(f"Success, artifacts generated at '{OUTPUT_DIR}/index.html' .")
 
 
+def add_markdown_docs() -> str:
+    """Read the markdown documentation file and return its contents as a string."""
+    docs_path = "webapp/tools/architecture_dashboard/vue_architecture_dashboard.md"
+
+    try:
+        with open(docs_path, "r", encoding="utf-8") as f:
+            documentation_md = f.read()
+        logger.info(f"Successfully loaded documentation markdown from '{docs_path}'.")
+    except Exception as e:
+        documentation_md = f"# Error Loading Docs\nCould not find `{docs_path}`.\n\nError: {e}"
+        logger.error(f"Error loading documentation markdown: {e}")
+
+    return documentation_md
+
+
 def build() -> None:
     """Build the dashboard data and generate output files."""
     logger.info("Running Analyzers...")
@@ -398,8 +430,11 @@ def build() -> None:
 
     dep_nodes = format_circular_graph(circular_graph_data, sorted_dep_components)
 
+    docs_text = add_markdown_docs()
+
     # Compile all data into a single structure for the dashboard
     dashboard_data = {
+        "documentation": docs_text,
         "events": {
             "nodes": {
                 "comp": [

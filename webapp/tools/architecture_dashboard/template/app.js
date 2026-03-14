@@ -4,14 +4,12 @@
 // project: The Open Flexure Microscope (https://openflexure.org/)
 
 /* eslint-env browser */
-/* global DashboardData, vis, echarts, switchTab */
+/* global DashboardData, vis, echarts, switchTab, marked */
 
 // POPULATE SIDEBARS
 function renderEventsSidebar() {
-  // 1. Events Sidebar
   const list = document.getElementById("events-list");
 
-  // --- NEW: Inject the Events Legend ---
   let html = `
     <div class="view-legend">
         <h4>Graph Key</h4>
@@ -60,7 +58,6 @@ function renderEventsSidebar() {
 function renderStoreSidebar() {
   const list = document.getElementById("store-list");
 
-  // --- NEW: Inject the Store Legend ---
   let html = `
     <div class="view-legend">
         <h4>Graph Key</h4>
@@ -152,8 +149,8 @@ function initCharts() {
   const mapNodes = (data) =>
     data.map((n) => ({
       ...n,
-      id: n.id || n.name, // <-- NEW: Explicitly tells Vis.js how to target the node
-      label: n.label || n.name, // <-- NEW: Ensures the text label always renders
+      id: n.id || n.name,
+      label: n.label || n.name,
       shape: theme[n.group].shape,
       borderWidth: 2,
       margin: 12,
@@ -428,7 +425,25 @@ function initCharts() {
         top: "10%",
         bottom: "15%",
 
-        data: DashboardData.dependencies.nodes,
+        data: DashboardData.dependencies.nodes.map((node) => {
+          const catNames = [
+            "Content",
+            "Control",
+            "Task",
+            "Setting",
+            "Step",
+            "Display",
+            "Viewer",
+            "Button",
+            "JS",
+            "Other",
+          ];
+          return {
+            ...node,
+            category: catNames[node.category],
+          };
+        }),
+
         links: DashboardData.dependencies.links,
         roam: true,
 
@@ -451,21 +466,32 @@ function initCharts() {
 
 // UI INTERACTIONS WITH FORCED REDRAWS
 window.switchTab = (id) => {
+  // Remove active state from everything
   document
     .querySelectorAll(".tab-btn, .network-container, .sidebar-panel")
     .forEach((el) => el.classList.remove("active"));
-  document.getElementById("btn-" + id).classList.add("active");
-  document.getElementById("view-" + id).classList.add("active");
 
+  // Add active state to the clicked button and view
+  const btn = document.getElementById("btn-" + id);
+  if (btn) btn.classList.add("active");
+
+  const view = document.getElementById("view-" + id);
+  if (view) view.classList.add("active");
+
+  // Handle Sidebar Visibility
   const side = document.getElementById("sidebar-container");
-  if (id === "circular") {
+
+  // Hide the sidebar for the Circular graph AND the new Docs view
+  if (id === "circular" || id === "docs") {
     side.style.display = "none";
   } else {
+    // Show the sidebar for Events, Store, and Complexity
     side.style.display = "flex";
-    document.getElementById("sidebar-" + id).classList.add("active");
+    const sidebarPanel = document.getElementById("sidebar-" + id);
+    if (sidebarPanel) sidebarPanel.classList.add("active");
   }
 
-  // Force redrawing of the canvas after DOM completes the display: block render
+  // Force redrawing of the canvases after CSS animation/display block finishes
   setTimeout(() => {
     if (id === "complexity" && chartComp) chartComp.resize();
     if (id === "circular" && chartCirc) chartCirc.resize();
@@ -484,10 +510,10 @@ window.focusEventGraph = (compName, evtName) => {
   switchTab("events", true); // Pass true to stop auto-fitting
 
   setTimeout(() => {
-    // 1. Get a list of every single valid ID currently drawn on the canvas
+    // Get a list of every single valid ID currently drawn on the canvas
     const validIds = Object.keys(netEvt.getPositions());
 
-    // 2. Check if the backend used the raw name or added a prefix
+    // Check if the backend used the raw name or added a prefix
     const cId = validIds.includes(compName)
       ? compName
       : validIds.includes(`comp_${compName}`)
@@ -499,7 +525,7 @@ window.focusEventGraph = (compName, evtName) => {
         ? `evt_${evtName}`
         : null;
 
-    // 3. Filter out any nulls so Vis.js never receives a bad ID
+    // Filter out any nulls so Vis.js never receives a bad ID
     const targetNodes = [cId, eId].filter(Boolean);
 
     if (targetNodes.length > 0) {
@@ -518,10 +544,10 @@ window.focusStoreGraph = (storeName, compName) => {
   switchTab("store", true);
 
   setTimeout(() => {
-    // 1. Get a list of every single valid ID currently drawn on the canvas
+    // Get a list of every single valid ID currently drawn on the canvas
     const validIds = Object.keys(netStr.getPositions());
 
-    // 2. Safely check for raw vs prefixed names
+    // Safely check for raw vs prefixed names
     const sId = validIds.includes(storeName)
       ? storeName
       : validIds.includes(`store_${storeName}`)
@@ -533,7 +559,7 @@ window.focusStoreGraph = (storeName, compName) => {
         ? `comp_${compName}`
         : null;
 
-    // 3. Filter out bad IDs to prevent the animation crash
+    // Filter out bad IDs to prevent the animation crash
     const targetNodes = [sId, cId].filter(Boolean);
 
     if (targetNodes.length > 0) {
@@ -561,4 +587,15 @@ document.addEventListener("DOMContentLoaded", initCharts);
 window.addEventListener("resize", () => {
   if (chartCirc) chartCirc.resize();
   if (chartComp) chartComp.resize();
+});
+
+// MARKDOWN DOCUMENTATION RENDERER
+document.addEventListener("DOMContentLoaded", () => {
+  const markdownContainer = document.getElementById("markdown-content");
+  if (markdownContainer) {
+    const mdText = window.DashboardData.documentation || "# No docs provided";
+    markdownContainer.innerHTML = marked.parse(mdText);
+  }
+
+  switchTab("docs");
 });

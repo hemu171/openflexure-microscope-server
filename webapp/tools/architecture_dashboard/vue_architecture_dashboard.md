@@ -1,4 +1,4 @@
-# Vue Architecture Dashboard
+# UI Architecture Dashboard
 
 ## Usage
 
