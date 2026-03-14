@@ -46,7 +46,9 @@ def _process_prog_events(
         evts.add(evt_name)
         if action in logs:
             edges.append((comp, evt_name, action))
-            logs[action].append({"comp": comp, "event": evt_name, "file": path, "line": line_num})
+            logs[action].append(
+                {"comp": comp, "event": evt_name, "file": path, "line": line_num}
+            )
 
 
 def _process_template_events(
@@ -58,7 +60,9 @@ def _process_template_events(
         if evt_name.lower() not in IGNORE_EVENTS:
             evts.add(evt_name)
             edges.append((comp, evt_name, "on"))
-            logs["on"].append({"comp": comp, "event": evt_name, "file": path, "line": line_num})
+            logs["on"].append(
+                {"comp": comp, "event": evt_name, "file": path, "line": line_num}
+            )
 
 
 def analyse(
@@ -71,10 +75,13 @@ def analyse(
     inside_define_emits = False
 
     for line_num, line in enumerate(lines, 1):
-
         # Hand off to our low-complexity external helpers
-        _process_prog_events(line, line_num, comp_name, clean_path, events_found, edges, logs)
-        _process_template_events(line, line_num, comp_name, clean_path, events_found, edges, logs)
+        _process_prog_events(
+            line, line_num, comp_name, clean_path, events_found, edges, logs
+        )
+        _process_template_events(
+            line, line_num, comp_name, clean_path, events_found, edges, logs
+        )
 
         # Vue 3 defineEmits Declarations (Handled locally)
         if "defineEmits" in line:
@@ -87,7 +94,12 @@ def analyse(
                     events_found.add(evt_name)
                     edges.append((comp_name, evt_name, "emit"))
                     logs["emit"].append(
-                        {"comp": comp_name, "event": evt_name, "file": clean_path, "line": line_num}
+                        {
+                            "comp": comp_name,
+                            "event": evt_name,
+                            "file": clean_path,
+                            "line": line_num,
+                        }
                     )
 
             # Turn off capture mode when the macro closes

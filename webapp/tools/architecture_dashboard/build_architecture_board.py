@@ -233,9 +233,7 @@ def _sort_categories(all_active_cats: list[int], graph_data: dict) -> list[int]:
     if not all_active_cats:
         return []
 
-    start_cat = max(
-        all_active_cats, key=lambda c: graph_data["group_total_weights"][c]
-    )
+    start_cat = max(all_active_cats, key=lambda c: graph_data["group_total_weights"][c])
     sorted_cats = [start_cat]
     unplaced = set(all_active_cats)
     unplaced.remove(start_cat)
@@ -260,9 +258,7 @@ def _sort_components_in_category(unclustered: list[str], graph_data: dict) -> li
     if not unclustered:
         return []
 
-    unclustered.sort(
-        key=lambda x: graph_data["connection_counts"][x], reverse=True
-    )
+    unclustered.sort(key=lambda x: graph_data["connection_counts"][x], reverse=True)
     clustered = [unclustered.pop(0)]
 
     while unclustered:
@@ -373,7 +369,9 @@ def add_markdown_docs() -> str:
             documentation_md = f.read()
         logger.info(f"Successfully loaded documentation markdown from '{docs_path}'.")
     except Exception as e:
-        documentation_md = f"# Error Loading Docs\nCould not find `{docs_path}`.\n\nError: {e}"
+        documentation_md = (
+            f"# Error Loading Docs\nCould not find `{docs_path}`.\n\nError: {e}"
+        )
         logger.error(f"Error loading documentation markdown: {e}")
 
     return documentation_md
