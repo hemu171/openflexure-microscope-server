@@ -113,6 +113,29 @@ mypy:
         coverage_format: cobertura
         path: mypy/cobertura.xml
 
+# non-blocking Python code complexity analysis with Radon, Xenon and Complexipy
+code_complexity:
+  stage: analysis
+  extends: .python
+  allow_failure: true
+  before_script:
+    - pip install radon complexipy
+  script:
+    # Complexipy: Regex for exclude, --max-complexity for threshold
+    - complexipy . --exclude "tests/.*" --max-complexity-allowed 15 --output complexity_report.json
+
+    # Radon: Glob for exclude
+    - radon cc . -a -nc --exclude "tests/**" > radon_cc_report.txt
+    - radon mi . --exclude "tests/**" > radon_mi_report.txt
+
+  artifacts:
+    when: always
+    paths:
+      - complexity_report.json
+      - radon_cc_report.txt
+      - radon_mi_report.txt
+    expire_in: 2 weeks
+
 # Python unit tests with PyTest
 # Only runs when a .py file is edited
 pytest:
