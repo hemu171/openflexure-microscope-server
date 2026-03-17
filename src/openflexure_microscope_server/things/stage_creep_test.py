@@ -2,7 +2,9 @@
 
 import json
 import os
+import socket
 import time
+from datetime import datetime
 from typing import Optional
 
 import numpy as np
@@ -41,6 +43,22 @@ def file_manager(path: str) -> int:
         os.makedirs(f"{path}/stageCreepTest_{index}")
 
     return index
+
+
+def _gather_scope_data(note: str, filepath: str) -> None:
+    """Collect and store microscope data in a JSON file.
+
+    :param note: Description of the test being carried out.
+    :param filepath: Directory where scope_data should be stored.
+    """
+    scope_data = {
+        "hostname": socket.gethostname(),
+        "date": datetime.today().strftime("%Y-%m-%d"),
+        "notes": note,
+    }
+
+    with open(f"{filepath}/scope_data.json", "w", encoding="utf-8") as f:
+        json.dump(scope_data, f, ensure_ascii=False, indent=4)
 
 
 class StageCreepThing(lt.Thing):
@@ -106,10 +124,7 @@ class StageCreepThing(lt.Thing):
 
     @lt.action
     def perform_creep_test(
-        self,
-        interval: int,
-        axis_time: int,
-        step_size: int,
+        self, interval: int, axis_time: int, step_size: int, note: str
     ) -> None:
         """Measure creep of the microscope after a given step size in all 4 directions.
 
@@ -159,5 +174,10 @@ class StageCreepThing(lt.Thing):
 
         with open(f"{data_path}_stageCreep.json", "w", encoding="utf-8") as f:
             json.dump(data_dict, f, ensure_ascii=False, indent=4)
+
+        self.logger.info("Gathering microscope information.")
+        _gather_scope_data(
+            note=note, filepath=f"{stage_creep_path}/stageCreepTest_{index}"
+        )
 
         self.logger.info("Stage creep test complete.")

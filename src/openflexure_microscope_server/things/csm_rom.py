@@ -12,6 +12,7 @@ from .autofocus import AutofocusThing
 from .camera import BaseCamera
 from .camera_stage_mapping import CameraStageMapper
 from .stage import BaseStage
+from .stage_creep_test import _gather_scope_data
 
 
 def construct_grid(
@@ -206,7 +207,7 @@ class CsmFlatThing(lt.Thing):
             data.stage_pos.append([position[0], position[1]])
 
     @lt.action
-    def csm_flatness_check(self, xy_steps: int, rom: int) -> None:
+    def csm_flatness_check(self, xy_steps: int, rom: int, note: str) -> None:
         """Measure CSM in multiple positions over the full range of motion.
 
         A spiral path is defined, an image is captured and saved, CSM is measured and then the stage moves to the next position.
@@ -225,6 +226,8 @@ class CsmFlatThing(lt.Thing):
 
         flat_spiral, start_pos = self.generate_spiral(rom=rom, xy_steps=xy_steps)
 
+        self.logger.info(f"Testing CSM at {len(flat_spiral)} positions.")
+
         for coords in flat_spiral:
             self.prep_position(position=coords, path=data_path)
             self.csm_check_and_save(position=coords, path=data_path, data=data)
@@ -242,5 +245,7 @@ class CsmFlatThing(lt.Thing):
 
         with open(f"{data_path}_flat.json", "w", encoding="utf-8") as f:
             json.dump(data_dict, f, ensure_ascii=False, indent=4)
+
+        _gather_scope_data(note=note, filepath=f"{csm_flat_path}/csmFlatTest_{index}")
 
         self.logger.info("Flatness test complete.")
