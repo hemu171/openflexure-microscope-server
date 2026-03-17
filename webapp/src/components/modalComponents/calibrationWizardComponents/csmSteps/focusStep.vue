@@ -12,7 +12,7 @@
 import stepTemplateWithStream from "../stepTemplateWithStream.vue";
 import stageControlButtons from "@/components/tabContentComponents/controlComponents/stageControlButtons.vue";
 export default {
-  name: "CameraMainCalibrationStep",
+  name: "CSMFocusStep",
 
   components: {
     stepTemplateWithStream,
