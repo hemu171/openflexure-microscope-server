@@ -20,29 +20,31 @@ from .camera_stage_mapping import CameraStageMapper
 from .stage import BaseStage
 
 
-def file_manager(path: str) -> int:
+def file_manager(path: str) -> str:
     """Check if relevant filepaths exist and creates them if they don't.
 
     This creates directories in a sequential way. For example, if stageCreepTest2 is
     the last directory created, it will create a new directory called stageCreepTest3.
 
     :param path: Directory path
-    :return: Next directory number.
+    :return: Filepath to save data to.
     """
+    hostname = socket.gethostname()
     if not os.path.exists(path):
         os.makedirs(path)
 
     if len(os.listdir(path)) == 0:
-        os.makedirs(f"{path}/stageCreepTest_0")
-        index = 0
+        return_path = f"{path}/stageCreepTest_{hostname}_0"
+        os.makedirs(return_path)
     else:
         folder_nums = []
         for folder_name in os.listdir(path):
-            folder_nums.append(int(folder_name.split("_")[1]))
+            folder_nums.append(int(folder_name.split("_")[-1]))
         index = max(folder_nums) + 1
-        os.makedirs(f"{path}/stageCreepTest_{index}")
+        return_path = f"{path}/stageCreepTest_{hostname}_{index}"
+        os.makedirs(return_path)
 
-    return index
+    return return_path
 
 
 def _gather_scope_data(note: str, filepath: str) -> None:
@@ -103,7 +105,7 @@ class StageCreepThing(lt.Thing):
         self._stage.move_relative(x=step_size["x"], y=step_size["y"])
         self._autofocus.looping_autofocus()
         starting_image = self._capture_image(
-            image_path=f"{path}_{time.time()}_start", save=True
+            image_path=f"{path}/img_{time.time()}_start", save=True
         )
         correlations = []
         timestamps = []
@@ -119,7 +121,7 @@ class StageCreepThing(lt.Thing):
             )
             correlations.append(list(offset))
             timestamps.append(time.time())
-        self._capture_image(image_path=f"{path}_{time.time()}_end", save=True)
+        self._capture_image(image_path=f"{path}/img_{time.time()}_end", save=True)
         return correlations, timestamps
 
     @lt.action
@@ -138,9 +140,10 @@ class StageCreepThing(lt.Thing):
 
         stage_creep_path = "/var/openflexure/stageCreep_test"
 
-        index = file_manager(path=stage_creep_path)
+        path = file_manager(path=stage_creep_path)
 
-        data_path = f"{stage_creep_path}/stageCreepTest_{index}/stageCreepTest{index}"
+        self.logger.info("Gathering microscope information.")
+        _gather_scope_data(note=note, filepath=path)
 
         data_dict = {}
 
@@ -158,7 +161,7 @@ class StageCreepThing(lt.Thing):
                     step_size=movement,
                     interval=interval,
                     axis_time=axis_time,
-                    path=data_path,
+                    path=path,
                 )
 
                 data_dict[key]["correlations"] = cors
@@ -172,12 +175,7 @@ class StageCreepThing(lt.Thing):
         data_dict["interval"] = interval
         data_dict["time"] = axis_time
 
-        with open(f"{data_path}_stageCreep.json", "w", encoding="utf-8") as f:
+        with open(f"{path}/stageCreepData.json", "w", encoding="utf-8") as f:
             json.dump(data_dict, f, ensure_ascii=False, indent=4)
-
-        self.logger.info("Gathering microscope information.")
-        _gather_scope_data(
-            note=note, filepath=f"{stage_creep_path}/stageCreepTest_{index}"
-        )
 
         self.logger.info("Stage creep test complete.")

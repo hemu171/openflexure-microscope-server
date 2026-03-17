@@ -1,7 +1,6 @@
 """Module for measuring the flatness of the CSM calibration over a given range of motion."""
 
 import json
-import os
 
 from typing_extensions import Literal
 
@@ -12,7 +11,7 @@ from .autofocus import AutofocusThing
 from .camera import BaseCamera
 from .camera_stage_mapping import CameraStageMapper
 from .stage import BaseStage
-from .stage_creep_test import _gather_scope_data
+from .stage_creep_test import _gather_scope_data, file_manager
 
 
 def construct_grid(
@@ -77,31 +76,6 @@ def construct_grid(
     return arr
 
 
-def file_manager(path: str) -> int:
-    """Check if relevant filepaths exist and creates them if they don't.
-
-    This creates directories in a sequential way. For example, if driftTest2 is
-    the last directory created, it will create a new directory called driftTest3.
-
-    :param path: Directory path
-    :return: Next directory number.
-    """
-    if not os.path.exists(path):
-        os.makedirs(path)
-
-    if len(os.listdir(path)) == 0:
-        os.makedirs(f"{path}/csmFlatTest_0")
-        index = 0
-    else:
-        folder_nums = []
-        for folder_name in os.listdir(path):
-            folder_nums.append(int(folder_name.split("_")[1]))
-        index = max(folder_nums) + 1
-        os.makedirs(f"{path}/csmFlatTest_{index}")
-
-    return index
-
-
 class CSMFlatTracker:
     """Class for tracking data collection."""
 
@@ -157,7 +131,7 @@ class CsmFlatThing(lt.Thing):
         self._stage.move_absolute(x=position[0], y=position[1])
         self._autofocus.looping_autofocus()
         self._cam.capture_and_save(
-            jpeg_path=f"{path}_{position[0]}_{position[1]}.jpeg"
+            jpeg_path=f"{path}/img_{position[0]}_{position[1]}.jpeg"
         )  # Image saved at each spiral position, named with spiral coords
 
     def csm_check_and_save(
@@ -189,7 +163,7 @@ class CsmFlatThing(lt.Thing):
                 }
         finally:
             with open(
-                f"{path}_csmData_{position[0]}_{position[1]}.json",
+                f"{path}/csmData_{position[0]}_{position[1]}.json",
                 "w",
                 encoding="utf-8",
             ) as f:
@@ -220,17 +194,17 @@ class CsmFlatThing(lt.Thing):
 
         csm_flat_path = "/var/openflexure/csmFlat_test"
 
-        index = file_manager(path=csm_flat_path)
+        path = file_manager(path=csm_flat_path)
 
-        data_path = f"{csm_flat_path}/csmFlatTest_{index}/csmFlatTest{index}"
+        _gather_scope_data(note=note, filepath=path)
 
         flat_spiral, start_pos = self.generate_spiral(rom=rom, xy_steps=xy_steps)
 
         self.logger.info(f"Testing CSM at {len(flat_spiral)} positions.")
 
         for coords in flat_spiral:
-            self.prep_position(position=coords, path=data_path)
-            self.csm_check_and_save(position=coords, path=data_path, data=data)
+            self.prep_position(position=coords, path=path)
+            self.csm_check_and_save(position=coords, path=path, data=data)
 
         self.logger.info("Returning to starting position")
         self._stage.move_absolute(x=start_pos[0], y=start_pos[1], z=start_pos[2])
@@ -243,9 +217,7 @@ class CsmFlatThing(lt.Thing):
             "xy_steps": xy_steps,
         }
 
-        with open(f"{data_path}_flat.json", "w", encoding="utf-8") as f:
+        with open(f"{path}/flatData.json", "w", encoding="utf-8") as f:
             json.dump(data_dict, f, ensure_ascii=False, indent=4)
-
-        _gather_scope_data(note=note, filepath=f"{csm_flat_path}/csmFlatTest_{index}")
 
         self.logger.info("Flatness test complete.")
