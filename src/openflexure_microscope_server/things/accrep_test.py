@@ -1,5 +1,6 @@
 """Module contains necessary functionality for measuring the accuracy and repeatability."""
 
+import json
 import random
 from typing import Literal, Mapping
 
@@ -9,13 +10,13 @@ from PIL import Image
 
 import labthings_fastapi as lt
 from camera_stage_mapping import fft_image_tracking
-from labthings_fastapi.types.numpy import DenumpifyingDict
 
 # Things
 from .autofocus import AutofocusThing
 from .camera import BaseCamera
 from .camera_stage_mapping import CameraStageMapper
 from .stage import BaseStage
+from .stage_creep_test import _gather_scope_data, file_manager
 
 
 def random_step(xrange: list[int], yrange: list[int]) -> dict[str, int]:
@@ -62,7 +63,7 @@ class AccRepTracker:
 
         :param pixel_diff: Pixel difference between two images.
         """
-        self.start_difs.append(pixel_diff)
+        self.start_difs.append(list(pixel_diff))
 
 
 def circle(radius: float, x: float) -> float:
@@ -150,6 +151,29 @@ def _compare_start_pos(
     data.save_start_diffs(offset)
 
 
+def _get_move(
+    move_mode: str,
+    x_size: int | None,
+    y_size: int | None,
+    step_size: str | None,
+    radius: float | None,
+) -> list[int]:
+    if move_mode == "fixed":
+        return [x_size, y_size]
+
+    if move_mode == "random_step":
+        if step_size == "small":
+            steps = random_step([300, 410], [250, 308])
+        else:
+            steps = random_step([1500, 2500], [1500, 2500])
+        return [steps["x"], steps["y"]]
+
+    if move_mode == "random_direction":
+        return circle_move(radius)
+
+    raise ValueError(f"Unknown move_mode: {move_mode}")
+
+
 def _backlash_dir(x_move: int, y_move: int) -> dict[str, float]:
     """Calculate the direction the stage needs to move to account for backlash.
 
@@ -209,7 +233,7 @@ class AccRepThing(lt.Thing):
         test_jpeg = self._cam.grab_jpeg()
         return np.array(Image.open(test_jpeg.open()))  # pyright: ignore[reportArgumentType]
 
-    def move_and_measure(
+    def move_and_image(
         self,
         x_move: int,
         y_move: int,
@@ -244,142 +268,91 @@ class AccRepThing(lt.Thing):
             fractional_threshold=0.1,
             pad=True,
         )
-        data.measure(self._stage.position, offset)
+        data.measure(self._stage.position, list(offset))
 
         return image1 if starter == 1 else image2
 
     @lt.action
-    def accrep_test_rand(
-        self,
-        repeats: int,
-        step_size: Literal["small", "big"],
-    ) -> None:
-        """Move the stage between the starting position and a randomly selected position.
-
-        The randomly selected position needs to be within the starting FOV.
-
-        :param repeats: The number of times repeatability is tested.
-        :param step_size: Defines whether it uses big step range or small step range.
-        :param autofocus: A direct_thing_client dependency for autofocus.
-        :param cam: A raw_thing_client depeendency for the camera.
-        :param stage: A direct_thing_client dependency for the microscope stage.
-        """
-        data = AccRepTracker()
-        if step_size == "small":
-            number_steps = random_step([300, 410], [250, 308])
-        else:
-            number_steps = random_step([1500, 2500], [1500, 2500])
-
-        self.prep_start(x_move=number_steps["x"], y_move=number_steps["y"])
-        self.logger.info(f"Starting position is {self._stage.position}")
-        self._autofocus.looping_autofocus(dz=800)
-        for _ in range(repeats):
-            start_img1 = self.move_and_measure(
-                x_move=number_steps["x"],
-                y_move=number_steps["y"],
-                data=data,
-                starter=1,
-                backlash=False,
-            )
-            start_img2 = self.move_and_measure(
-                x_move=-number_steps["x"],
-                y_move=-number_steps["y"],
-                data=data,
-                starter=2,
-                backlash=False,
-            )
-            _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
-
-        dataset = {
-            "stage_coords": data.stage_coords,
-            "pixels": data.pixels,
-            "start_difs": data.start_difs,
-        }
-
-        self.last_calibration = DenumpifyingDict(dataset).model_dump()
-
-    @lt.action
     def accrep_test(
         self,
+        note: str,
         repeats: int,
-        x_size: int,
-        y_size: int,
+        move_mode: Literal["fixed", "random_step", "random_direction"],
+        x_size: int | None = None,
+        y_size: int | None = None,
+        step_size: Literal["small", "big"] | None = None,
+        radius: float | None = None,
     ) -> None:
-        """Move the stage between the starting position and a chosen distance.
+        """Execute accuracy and repeatability test in a given mode.
 
-        The randomly selected position needs to be within the starting FOV.
+        Three modes have been defined: Fixed, random_step and random_direction.
 
+        Fixed: Move between two points with a given step size in x and y.
+        random_step: Move between two points with a random step size. Small or large must be specified.
+        random_direction: Move with constant magnitude in random directions, tracing out a circle.
+
+        :param note: Description of experiment.
         :param repeats: The number of times repeatability is tested.
-        :param x_size: Number of steps moved in x
-        :param y_size: Number of steps moved in y
-        :param autofocus: A direct_thing_client dependency for autofocus.
-        :param cam: A raw_thing_client depeendency for the camera.
-        :param stage: A direct_thing_client dependency for the microscope stage.
+        :param move_mode: Type of AccRep test to carry out.
+        :param x_size: Number of steps moved in x.
+        :param y_size: Number of steps moved in y.
+        :param step_size: Defines whether it uses big step range or small step range.
+        :param radius: Radius of circle when in random_direction mode.
         """
         data = AccRepTracker()
 
-        self.prep_start(x_move=x_size, y_move=y_size)
+        if move_mode in ["fixed", "random_step"]:
+            x_move, y_move = _get_move(move_mode, x_size, y_size, step_size, radius)
+            self.prep_start(x_move=x_move, y_move=y_move)
+
+        self.logger.info(f"Beginning AccRep test in {move_mode} mode.")
+
         self.logger.info(f"Starting position is {self._stage.position}")
+
+        accrep_path = "/var/openflexure/accrep_test"
+
+        path = file_manager(path=accrep_path, test_name="accrep_test")
+
+        self.logger.info("Gathering microscope information.")
+        _gather_scope_data(note=note, filepath=path)
+
         self._autofocus.looping_autofocus(dz=800)
+
         for _ in range(repeats):
-            start_img1 = self.move_and_measure(
-                x_move=x_size,
-                y_move=y_size,
+            x_move, y_move = _get_move(move_mode, x_size, y_size, step_size, radius)
+
+            backlash = move_mode == "random_direction"
+
+            start_img1 = self.move_and_image(
+                x_move=x_move,
+                y_move=y_move,
                 data=data,
                 starter=1,
-                backlash=False,
+                backlash=backlash,
             )
-            start_img2 = self.move_and_measure(
-                x_move=-x_size,
-                y_move=-y_size,
+            start_img2 = self.move_and_image(
+                x_move=-x_move,
+                y_move=-y_move,
                 data=data,
                 starter=2,
-                backlash=False,
+                backlash=backlash,
             )
+
             _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
 
         dataset = {
+            "move_mode": move_mode,
             "stage_coords": data.stage_coords,
             "pixels": data.pixels,
             "start_difs": data.start_difs,
-            "step_size": [x_size, y_size],
         }
 
-        self.last_calibration = DenumpifyingDict(dataset).model_dump()
+        if move_mode == "fixed":
+            dataset["step_size"] = [x_size, y_size]
+        elif move_mode == "random_direction":
+            dataset["radius"] = radius
 
-    @lt.action
-    def acc_rep_test_rand_dir(
-        self,
-        repeats: int,
-        radius: float,
-    ) -> None:
-        """Measure accuracy and repeatability with constant magnitude and random direction."""
-        data = AccRepTracker()
-        self.logger.info(f"Starting position is {self._stage.position}")
-        self._autofocus.looping_autofocus(dz=800)
-        for _ in range(repeats):
-            move = circle_move(radius)
-            start_img1 = self.move_and_measure(
-                x_move=move[0],
-                y_move=move[1],
-                data=data,
-                starter=1,
-                backlash=True,
-            )
-            start_img2 = self.move_and_measure(
-                x_move=-move[0],
-                y_move=-move[1],
-                data=data,
-                starter=2,
-                backlash=True,
-            )
-            _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
+        with open(f"{path}/accrep_data.json", "w", encoding="utf-8") as f:
+            json.dump(dataset, f, ensure_ascii=False, indent=4)
 
-        dataset = {
-            "stage_coords": data.stage_coords,
-            "pixels": data.pixels,
-            "start_difs": data.start_difs,
-            "radius": radius,
-        }
-
-        self.last_calibration = DenumpifyingDict(dataset).model_dump()
+        self.logger.info("Accuracy and Repeatability test complete.")
