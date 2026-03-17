@@ -1,8 +1,6 @@
 """Module contains the required functions and methods to carry out accuracy, repeatability and drift tests on the OFM stage."""
 
 import json
-import os
-import random
 import time
 from typing import Mapping, Optional
 
@@ -12,12 +10,12 @@ from PIL import Image
 
 import labthings_fastapi as lt
 from camera_stage_mapping import fft_image_tracking
-from labthings_fastapi.types.numpy import DenumpifyingDict
 
 from .autofocus import AutofocusThing
 from .camera import BaseCamera
 from .camera_stage_mapping import CameraStageMapper
 from .stage import BaseStage
+from .stage_creep_test import _gather_scope_data, file_manager
 
 
 class DriftTracker:
@@ -41,18 +39,6 @@ class DriftTracker:
         self.correlations = correlations if correlations is not None else []
 
 
-def _generate_random_step_sizes(xrange: list[int], yrange: list[int]) -> dict[str, int]:
-    """Generate a dictionary of step sizes within the FOV.
-
-    :param xrange: A list where the first index is the lowest of the range and the second index is the highest of the range for the x axis step size.
-    :param yrange: A list where the first index is the lowest of the range and the second index is the highest of the range for the y axis step size.
-    :return: A dictionary with keys 'x' and 'y' of randomly generated step sizes.
-    """
-    x_step = random.randrange(xrange[0], xrange[1]) * random.choice([1, -1])
-    y_step = random.randrange(yrange[0], yrange[1]) * random.choice([1, -1])
-    return {"x": x_step, "y": y_step}
-
-
 def save_data(data: DriftTracker, path: str) -> dict:
     """Organise data into a dictionary and save as a json file."""
     dataset = {
@@ -68,31 +54,6 @@ def save_data(data: DriftTracker, path: str) -> dict:
         json.dump(dataset, f, ensure_ascii=False, indent=4)
 
     return dataset
-
-
-def file_manager(path: str) -> int:
-    """Check if relevant filepaths exist and creates them if they don't.
-
-    This creates directories in a sequential way. For example, if driftTest2 is
-    the last directory created, it will create a new directory called driftTest3.
-
-    :param path: Directory path
-    :return: Next directory number.
-    """
-    if not os.path.exists(path):
-        os.makedirs(path)
-
-    if len(os.listdir(path)) == 0:
-        os.makedirs(f"{path}/driftTest_0")
-        index = 0
-    else:
-        folder_nums = []
-        for folder_name in os.listdir(path):
-            folder_nums.append(int(folder_name.split("_")[1]))
-        index = max(folder_nums) + 1
-        os.makedirs(f"{path}/driftTest_{index}")
-
-    return index
 
 
 class DriftThing(lt.Thing):
@@ -119,7 +80,7 @@ class DriftThing(lt.Thing):
         """
         test_jpeg = self._cam.grab_jpeg()
         if save:
-            test_jpeg.save(f"{image_path}start.jpeg")
+            test_jpeg.save(f"{image_path}.jpeg")
         return np.array(Image.open(test_jpeg.open()))  # pyright: ignore[reportArgumentType]
 
     def measure(
@@ -150,63 +111,9 @@ class DriftThing(lt.Thing):
 
         data.correlations.append([float(offset[0]), float(offset[1])])
 
-        save_data(data=data, path=f"{path}data.json")
+        save_data(data=data, path=f"{path}/drift_data.json")
 
         return data
-
-    @lt.action
-    def drift_measurement(
-        self,
-        initial_move: bool,
-        period: float,
-        interval: float,
-    ) -> None:
-        """Measure drift of the stage over a given time period.
-
-        :param initial_move: When `True`, measurement begins with an initial movement
-        in a random direction and magnitude.
-        :param period: Time(minutes) that the drift measurement runs for.
-        :param interval: Time(seconds) between images being captured.
-        """
-        data = DriftTracker(
-            initial_stage_pos=self._stage.position,
-            time_period=period,
-            interval=interval,
-        )
-
-        if initial_move:
-            self.logger.info("Making initial move")
-            step_size = _generate_random_step_sizes([1500, 2500], [1500, 2500])
-            self._stage.move_relative(x=step_size["x"], y=step_size["y"])
-            self._autofocus.looping_autofocus(dz=800)
-            data.new_stage_pos = self._stage.position
-
-        drift_path = "/var/openflexure/drift_test"
-
-        index = file_manager(path=drift_path)
-
-        image_path = f"{drift_path}/driftTest_{index}/drift_test{index}_"
-
-        t_end = time.time() + (60 * period)
-
-        starting_image = self._capture_image(save=True, image_path=image_path)
-
-        while time.time() < t_end:
-            self.measure(
-                data=data,
-                interval=interval,
-                starting_image=starting_image,
-                path=image_path,
-            )
-            self.logger.info("Measurement complete.")
-
-        self._cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
-
-        dataset = save_data(data=data, path=f"{image_path}data.json")
-
-        self.logger.info("Drift test complete!")
-
-        self.last_calibration = DenumpifyingDict(dataset).model_dump()
 
     @lt.action
     def drift_dir(
@@ -215,6 +122,7 @@ class DriftThing(lt.Thing):
         period: float,
         interval: float,
         track_capture: bool,
+        note: str,
         image_interval: int = 5,
     ) -> None:
         """Measure drift of the stage over a given time period with a chosen initial move.
@@ -240,13 +148,14 @@ class DriftThing(lt.Thing):
 
         drift_path = "/var/openflexure/drift_test"
 
-        index = file_manager(path=drift_path)
+        path = file_manager(path=drift_path, test_name="driftTest")
 
-        image_path = f"{drift_path}/driftTest_{index}/drift_test{index}_"
+        self.logger.info("Gathering microscope information.")
+        _gather_scope_data(note=note, filepath=path)
 
         t_end = time.time() + (60 * period)
 
-        starting_image = self._capture_image(save=True, image_path=image_path)
+        starting_image = self._capture_image(save=True, image_path=f"{path}/img_start")
 
         capture_count = 1
 
@@ -255,19 +164,15 @@ class DriftThing(lt.Thing):
                 data=data,
                 interval=interval,
                 starting_image=starting_image,
-                path=image_path,
+                path=path,
             )
             if track_capture and capture_count % image_interval == 0:
                 self._cam.capture_and_save(
-                    jpeg_path=f"{image_path}cor{str(capture_count)}.jpeg"
+                    jpeg_path=f"{path}/img_cor{str(capture_count)}.jpeg"
                 )
             capture_count += 1
             self.logger.info("Measurement complete.")
 
-        self._cam.capture_and_save(jpeg_path=f"{image_path}end.jpeg")
-
-        dataset = save_data(data=data, path=f"{image_path}data.json")
+        self._cam.capture_and_save(jpeg_path=f"{path}/img_end.jpeg")
 
         self.logger.info("Drift test complete!")
-
-        self.last_calibration = DenumpifyingDict(dataset).model_dump()

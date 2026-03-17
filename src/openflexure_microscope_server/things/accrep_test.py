@@ -15,8 +15,19 @@ from labthings_fastapi.types.numpy import DenumpifyingDict
 from .autofocus import AutofocusThing
 from .camera import BaseCamera
 from .camera_stage_mapping import CameraStageMapper
-from .drift_test import _generate_random_step_sizes as random_step
 from .stage import BaseStage
+
+
+def random_step(xrange: list[int], yrange: list[int]) -> dict[str, int]:
+    """Generate a dictionary of step sizes within the FOV.
+
+    :param xrange: A list where the first index is the lowest of the range and the second index is the highest of the range for the x axis step size.
+    :param yrange: A list where the first index is the lowest of the range and the second index is the highest of the range for the y axis step size.
+    :return: A dictionary with keys 'x' and 'y' of randomly generated step sizes.
+    """
+    x_step = random.randrange(xrange[0], xrange[1]) * random.choice([1, -1])
+    y_step = random.randrange(yrange[0], yrange[1]) * random.choice([1, -1])
+    return {"x": x_step, "y": y_step}
 
 
 class AccRepTracker:

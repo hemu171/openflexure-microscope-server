@@ -194,7 +194,7 @@ class CsmFlatThing(lt.Thing):
 
         csm_flat_path = "/var/openflexure/csmFlat_test"
 
-        path = file_manager(path=csm_flat_path)
+        path = file_manager(path=csm_flat_path, test_name="csmFlatTest")
 
         _gather_scope_data(note=note, filepath=path)
 

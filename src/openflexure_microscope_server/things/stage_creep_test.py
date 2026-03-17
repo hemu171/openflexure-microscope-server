@@ -20,7 +20,7 @@ from .camera_stage_mapping import CameraStageMapper
 from .stage import BaseStage
 
 
-def file_manager(path: str) -> str:
+def file_manager(path: str, test_name: str) -> str:
     """Check if relevant filepaths exist and creates them if they don't.
 
     This creates directories in a sequential way. For example, if stageCreepTest2 is
@@ -34,14 +34,14 @@ def file_manager(path: str) -> str:
         os.makedirs(path)
 
     if len(os.listdir(path)) == 0:
-        return_path = f"{path}/stageCreepTest_{hostname}_0"
+        return_path = f"{path}/{test_name}_{hostname}_0"
         os.makedirs(return_path)
     else:
         folder_nums = []
         for folder_name in os.listdir(path):
             folder_nums.append(int(folder_name.split("_")[-1]))
         index = max(folder_nums) + 1
-        return_path = f"{path}/stageCreepTest_{hostname}_{index}"
+        return_path = f"{path}/{test_name}_{hostname}_{index}"
         os.makedirs(return_path)
 
     return return_path
@@ -51,7 +51,7 @@ def _gather_scope_data(note: str, filepath: str) -> None:
     """Collect and store microscope data in a JSON file.
 
     :param note: Description of the test being carried out.
-    :param filepath: Directory where scope_data should be stored.
+    :param filepath: Directory where scope data should be stored.
     """
     scope_data = {
         "hostname": socket.gethostname(),
@@ -140,7 +140,7 @@ class StageCreepThing(lt.Thing):
 
         stage_creep_path = "/var/openflexure/stageCreep_test"
 
-        path = file_manager(path=stage_creep_path)
+        path = file_manager(path=stage_creep_path, test_name="stageCreepTest")
 
         self.logger.info("Gathering microscope information.")
         _gather_scope_data(note=note, filepath=path)
