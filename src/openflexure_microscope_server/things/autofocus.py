@@ -666,12 +666,13 @@ class AutofocusThing(lt.Thing):
                 )
 
                 if result == "success":
-                    sharpest_index = _get_capture_index_by_id(captures, capture_id)
-                    captures = self._ensure_post_peak_captures(
-                        captures,
-                        sharpest_index,
-                        stack_parameters,
-                    )
+                    if stack_parameters.extra_images_after_peak > 0:
+                        sharpest_index = _get_capture_index_by_id(captures, capture_id)
+                        captures = self._ensure_post_peak_captures(
+                            captures,
+                            sharpest_index,
+                            stack_parameters,
+                        )
                     return True, captures, capture_id
 
                 if result == "restart":
