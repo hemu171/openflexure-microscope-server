@@ -174,10 +174,11 @@ build:
     paths:
       - "src/openflexure_microscope_server/static/"
 
-# Only runs when a .py file is edited unless the commit branch is V3
+# Only runs when a .py, vue, javascript, file is edited unless the commit branch is V3
 build-docs:
   extends:
    - .python
+   - .javascript_webapp
    # Always build docs
    - .rules_common
   stage: build
