@@ -99,8 +99,24 @@ class SmartStackParams(StackParams):
     than too high and needing to autofocus and restart the stack
     """
 
+    extra_images_after_peak: int = 0
+    """
+    The number of extra images to capture after the symmetric stack is finished.
+    For example, if image 0 is the sharpest, this could be used to add images to
+    a smart stack, such that images -2, -1, 0, 1, 2, 3, 4, 5 are all captured.
+    Used by CChip scanning, which only needs images on or after the peak.
+    """
+
     max_attempts: int = 3
     """Maximum number of times to attempt fast stack"""
+
+    @field_validator("extra_images_after_peak")
+    @classmethod
+    def check_extra_images(cls, v: int) -> int:
+        """Check that extra_images_after_peak is not negative."""
+        if v < 0:
+            raise ValueError("extra_images_after_peak must be >= 0")
+        return v
 
     @field_validator("min_images_to_test")
     @classmethod
@@ -170,10 +186,11 @@ class SmartStackParams(StackParams):
     def slice_to_save(self, sharpest_index: int) -> slice:
         """Return the slice of images to save given the index of the sharpest image."""
         images_each_side = (self.images_to_save - 1) // 2
-        return slice(
-            max(sharpest_index - images_each_side, 0),
-            sharpest_index + images_each_side + 1,
-        )
+
+        start = max(sharpest_index - images_each_side, 0)
+        end = sharpest_index + images_each_side + 1 + self.extra_images_after_peak
+
+        return slice(start, end)
 
 
 @dataclass
@@ -649,6 +666,12 @@ class AutofocusThing(lt.Thing):
                 )
 
                 if result == "success":
+                    sharpest_index = _get_capture_index_by_id(captures, capture_id)
+                    captures = self._ensure_post_peak_captures(
+                        captures,
+                        sharpest_index,
+                        stack_parameters,
+                    )
                     return True, captures, capture_id
 
                 if result == "restart":
@@ -656,6 +679,35 @@ class AutofocusThing(lt.Thing):
                 # If reached here the result was "continue"
             self._stage.move_relative(z=stack_parameters.stack_dz)
         return False, captures, capture_id
+
+    def _ensure_post_peak_captures(
+        self,
+        captures: list[CaptureInfo],
+        sharpest_index: int,
+        stack_parameters: SmartStackParams,
+    ) -> list[CaptureInfo]:
+        """Ensure enough images exist after the peak for saving.
+
+        Captures additional images in +z until the required number of
+        post-peak images is available or max_images_to_test is reached.
+        """
+        required_after = (
+            stack_parameters.images_to_save - 1
+        ) // 2 + stack_parameters.extra_images_after_peak
+        self.logger.warning(required_after)
+
+        while len(captures) - sharpest_index - 1 < required_after:
+            if len(captures) >= stack_parameters.max_images_to_test:
+                break
+
+            time.sleep(stack_parameters.settling_time)
+            self._stage.move_relative(z=stack_parameters.stack_dz)
+            self.logger.warning(len(captures))
+            captures.append(
+                self.capture_stack_image(buffer_max=stack_parameters.min_images_to_test)
+            )
+
+        return captures
 
     def capture_stack_image(self, buffer_max: int) -> CaptureInfo:
         """Capture another image and return the capture information.

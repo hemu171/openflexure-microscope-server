@@ -32,7 +32,6 @@ from openflexure_microscope_server.things.autofocus import (
     AutofocusParams,
     AutofocusThing,
     SmartStackParams,
-    StackParams,
 )
 from openflexure_microscope_server.things.background_detect import (
     ChannelDeviationLUV,
@@ -817,7 +816,7 @@ class CChipScanSettingsModel(RegularGridSettingsModel):
     during a scan and serialised to disk.
     """
 
-    stack_params: StackParams
+    stack_params: SmartStackParams
 
 
 class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
@@ -849,10 +848,15 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
     y_count: int = lt.setting(default=7, readonly=False)
     """The number of rows in the scan."""
 
-    stack_images_to_save: int = lt.setting(default=9, readonly=False)
+    stack_images_to_save: int = lt.setting(default=1, readonly=False)
     """The number of images to save in a stack.
 
     Defaults to 1 unless you need to see either side of focus
+    """
+
+    extra_images_after_peak: int = lt.setting(default=0, ge=0, le=15)
+    """The number of images to append to the end of the smart stack, allowing
+    asymmetrical stacking for CChips.
     """
 
     stack_dz: int = lt.setting(default=500, readonly=False)
@@ -860,13 +864,16 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
 
     def create_stack_params(
         self,
-    ) -> StackParams:
+    ) -> SmartStackParams:
         """Set up the parameters used for all stacks in a scan.
 
         :returns: A StackSmartParams object with the required parameters.
         """
-        return StackParams(
-            stack_dz=self.stack_dz, images_to_save=self.stack_images_to_save
+        return SmartStackParams(
+            stack_dz=self.stack_dz,
+            images_to_save=self.stack_images_to_save,
+            min_images_to_test=7,
+            extra_images_after_peak=self.extra_images_after_peak,
         )
 
     def _build_scan_settings(self, base_kwargs: dict) -> CChipScanSettingsModel:
@@ -905,12 +912,14 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
         :return: (True, focus_height) where focus_height is the autofocus
             z-position and the height of the first image in the stack.
         """
-        # Perform autofocus
-        self._autofocus.fast_autofocus(dz=settings.autofocus_params.dz)
-        focus_height = self._stage.get_xyz_position()[2]
-        self._autofocus.run_basic_stack(settings.stack_params, settings.capture_params)
+        focus_height: Optional[int]
+        imaged, focus_height = self._autofocus.run_smart_stack(
+            settings.stack_params, settings.capture_params, settings.autofocus_params
+        )
+        if not imaged:
+            focus_height = None
 
-        return True, focus_height
+        return imaged, focus_height
 
     @lt.property
     def settings_ui(self) -> list[PropertyControl]:
@@ -925,5 +934,8 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
             ),
             property_control_for(
                 self, "stack_images_to_save", label="Images to save per xy site"
+            ),
+            property_control_for(
+                self, "extra_images_after_peak", label="Images to save after focus"
             ),
         ]
