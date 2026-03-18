@@ -11,6 +11,7 @@ import os
 import shlex
 import signal
 import subprocess
+import sys
 import threading
 from typing import IO, Optional
 
@@ -221,11 +222,13 @@ class PreviewStitcher(BaseStitcher):
             except lt.exceptions.InvocationCancelledError as e:
                 with self._popen_lock:
                     if self._popen_obj is not None:
-                        if IS_WINDOWS:
+                        # mypy requires the check to be here
+                        if sys.platform == "win32":
                             # Windows has no SIGKILL
                             self._popen_obj.kill()
                         else:
-                            self._popen_obj.send_signal(signal.SIGKILL)
+                            # ignore this line in mypy as mypy doesn't understand using the bool as a check
+                            self._popen_obj.send_signal(signal.SIGKILL)  # type: ignore[attr-defined]
                 raise (e)
 
 
