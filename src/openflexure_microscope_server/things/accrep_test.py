@@ -345,6 +345,7 @@ class AccRepThing(lt.Thing):
             "stage_coords": data.stage_coords,
             "pixels": data.pixels,
             "start_difs": data.start_difs,
+            "csm_matrix": self._csm.image_to_stage_displacement_matrix,
         }
 
         if move_mode == "fixed":
