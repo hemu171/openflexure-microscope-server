@@ -240,6 +240,7 @@ class AccRepThing(lt.Thing):
         data: AccRepTracker,
         starter: Literal[1, 2],
         backlash: bool,
+        move_mode: str,
     ) -> npt.ArrayLike:
         """Capture an image and move a given step size and capture a second image. Displacement in pixels between the two images is calculated.
 
@@ -252,10 +253,23 @@ class AccRepThing(lt.Thing):
         """
         image1 = self.capture_image()
         if backlash:
-            backlash_x, backlash_y = backlash_coords(x=x_move, y=y_move)
-            target_move = [backlash_x - x_move, backlash_y - y_move]
-            self._stage.move_relative(x=int(backlash_x), y=int(backlash_y))
-            self._stage.move_relative(x=int(-target_move[0]), y=int(-target_move[1]))
+            if move_mode == "random_direction":
+                backlash_x, backlash_y = backlash_coords(x=x_move, y=y_move)
+                target_move = [backlash_x - x_move, backlash_y - y_move]
+                self._stage.move_relative(x=int(backlash_x), y=int(backlash_y))
+                self._stage.move_relative(
+                    x=int(-target_move[0]), y=int(-target_move[1])
+                )
+            if move_mode in ["fixed", "random_step"]:
+                fixed_backlash_dir = _backlash_dir(x_move=x_move, y_move=y_move)
+                self._stage.move_relative(
+                    x=x_move + (fixed_backlash_dir["x"] * 200),
+                    y=y_move + (fixed_backlash_dir["y"] * 200),
+                )
+                self._stage.move_relative(
+                    x=(fixed_backlash_dir["x"] * 200 * -1),
+                    y=(fixed_backlash_dir["y"] * 200 * -1),
+                )
         else:
             self._stage.move_relative(x=x_move, y=y_move)
         if abs(x_move) > 1000 or abs(y_move) > 1000:
@@ -316,26 +330,26 @@ class AccRepThing(lt.Thing):
         self.logger.info("Gathering microscope information.")
         _gather_scope_data(note=note, filepath=path)
 
-        self._autofocus.looping_autofocus(dz=800)
+        self._autofocus.looping_autofocus(dz=1200)
 
         for _ in range(repeats):
             x_move, y_move = _get_move(move_mode, x_size, y_size, step_size, radius)
-
-            backlash = move_mode == "random_direction"
 
             start_img1 = self.move_and_image(
                 x_move=x_move,
                 y_move=y_move,
                 data=data,
                 starter=1,
-                backlash=backlash,
+                backlash=True,
+                move_mode=move_mode,
             )
             start_img2 = self.move_and_image(
                 x_move=-x_move,
                 y_move=-y_move,
                 data=data,
                 starter=2,
-                backlash=backlash,
+                backlash=True,
+                move_mode=move_mode,
             )
 
             _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
