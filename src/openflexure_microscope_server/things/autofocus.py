@@ -17,6 +17,7 @@ from typing import Literal, Mapping, Optional, Self, Sequence
 
 import numpy as np
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+from scipy.optimize import curve_fit
 
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
@@ -695,7 +696,6 @@ class AutofocusThing(lt.Thing):
         required_after = (
             stack_parameters.images_to_save - 1
         ) // 2 + stack_parameters.extra_images_after_peak
-        self.logger.warning(required_after)
 
         while len(captures) - sharpest_index - 1 < required_after:
             if len(captures) >= stack_parameters.max_images_to_test:
@@ -773,7 +773,7 @@ class AutofocusThing(lt.Thing):
             return "continue", capture_id
 
         try:
-            turning = _get_peak_turning_point(sharpnesses)
+            turning = _get_peak_gaussian(sharpnesses)
         except NotAPeakError:
             return "continue", capture_id
 
@@ -870,34 +870,58 @@ class NoFocusFoundError(lt.exceptions.InvocationError):
     """No focus found during looping Autofocus."""
 
 
-def _get_peak_turning_point(sharpnesses: np.ndarray) -> float:
+def _gaussian(
+    x: NDArray, amplitude: float, centre: float, sigma: float, baseline: float
+) -> NDArray:
+    """Return a Gaussian fit."""
+    return amplitude * np.exp(-((x - centre) ** 2) / (2 * sigma**2)) + baseline
+
+
+def _get_peak_gaussian(sharpnesses: np.ndarray) -> float:
     """Get the turning point for a sharpnesses in a z-stack.
 
     :param sharpnesses: A numpy array of sharpnesses
     :return: The x value of the turning point where x-axis is 0 to N-1 for the N
         sharpness values
 
-    :raise NotAPeakError: If the fit doesn't have a maximum within 95% confidence.
+    :raise NotAPeakError: If the fit doesn't succeed or fails various checks.
     """
-    # Fit the peak
-    x = range(len(sharpnesses))
-    coeffs, cov = np.polyfit(x, sharpnesses, deg=2, cov=True)
-    # a in the equation a*x^2 + bx + c
-    a = float(coeffs[0])
-    fit_func = np.poly1d(coeffs)
+    x = np.arange(len(sharpnesses))
 
-    # find the peaks's x-position
-    turning = float(fit_func.deriv().roots[0])
-    # sigma_a the standard error of a
-    sigma_a = float(np.sqrt(cov[0, 0]))
-    # Estimate the upper 95% confidence bound for the x^2 term
-    ci_high = a + 2 * sigma_a
-    # If the high 95% confindence interval of the peak is not negative then the
-    # fit isn't sure if this is a peak or a U shape, so we continue.
-    # -1e-9 is used to guard against weird effects for flat and straight data
-    if ci_high > -1e-9:
-        raise NotAPeakError("Not a peak to within 95% confidence.")
-    return turning
+    # Initial estimation of Gaussian parameters
+    amplitude_0 = np.max(sharpnesses) - np.min(sharpnesses)
+    turning_point_0 = np.argmax(sharpnesses)
+    sigma_0 = len(sharpnesses) / 4
+    baseline_0 = np.min(sharpnesses)
+
+    # Attempt a fit, raising an error if function can't be fitted
+    try:
+        popt, pcov = curve_fit(
+            _gaussian,
+            x,
+            sharpnesses,
+            p0=[amplitude_0, turning_point_0, sigma_0, baseline_0],
+            maxfev=10000,
+        )
+    except RuntimeError:
+        raise NotAPeakError("Gaussian fit failed.") from RuntimeError
+
+    amplitude, turning_point, sigma, baseline = popt
+
+    # A series of tests on the results, to ensure the right shape
+    if amplitude <= 0:
+        raise NotAPeakError("Not a peak (amplitude <= 0).")
+
+    if sigma <= 0:
+        raise NotAPeakError("Invalid Gaussian width.")
+
+    turning_point_std = np.sqrt(pcov[1, 1])  # variance of mu
+
+    # 95% confidence interval
+    if turning_point_std > 0.5:
+        raise NotAPeakError("Not confident in the Gaussian.")
+
+    return float(turning_point)
 
 
 def _count_turning_points(sharpnesses: np.ndarray) -> int:
