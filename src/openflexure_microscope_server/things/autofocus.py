@@ -17,6 +17,7 @@ from typing import Literal, Mapping, Optional, Self, Sequence
 
 import numpy as np
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+from scipy.optimize import curve_fit
 
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
@@ -99,8 +100,24 @@ class SmartStackParams(StackParams):
     than too high and needing to autofocus and restart the stack
     """
 
+    extra_images_after_peak: int = 0
+    """
+    The number of extra images to capture after the symmetric stack is finished.
+    For example, if image 0 is the sharpest, this could be used to add images to
+    a smart stack, such that images -2, -1, 0, 1, 2, 3, 4, 5 are all captured.
+    Used by CChip scanning, which only needs images on or after the peak.
+    """
+
     max_attempts: int = 3
     """Maximum number of times to attempt fast stack"""
+
+    @field_validator("extra_images_after_peak")
+    @classmethod
+    def check_extra_images(cls, v: int) -> int:
+        """Check that extra_images_after_peak is not negative."""
+        if v < 0:
+            raise ValueError("extra_images_after_peak must be >= 0")
+        return v
 
     @field_validator("min_images_to_test")
     @classmethod
@@ -170,10 +187,11 @@ class SmartStackParams(StackParams):
     def slice_to_save(self, sharpest_index: int) -> slice:
         """Return the slice of images to save given the index of the sharpest image."""
         images_each_side = (self.images_to_save - 1) // 2
-        return slice(
-            max(sharpest_index - images_each_side, 0),
-            sharpest_index + images_each_side + 1,
-        )
+
+        start = max(sharpest_index - images_each_side, 0)
+        end = sharpest_index + images_each_side + 1 + self.extra_images_after_peak
+
+        return slice(start, end)
 
 
 @dataclass
@@ -649,6 +667,13 @@ class AutofocusThing(lt.Thing):
                 )
 
                 if result == "success":
+                    if stack_parameters.extra_images_after_peak > 0:
+                        sharpest_index = _get_capture_index_by_id(captures, capture_id)
+                        captures = self._ensure_post_peak_captures(
+                            captures,
+                            sharpest_index,
+                            stack_parameters,
+                        )
                     return True, captures, capture_id
 
                 if result == "restart":
@@ -656,6 +681,34 @@ class AutofocusThing(lt.Thing):
                 # If reached here the result was "continue"
             self._stage.move_relative(z=stack_parameters.stack_dz)
         return False, captures, capture_id
+
+    def _ensure_post_peak_captures(
+        self,
+        captures: list[CaptureInfo],
+        sharpest_index: int,
+        stack_parameters: SmartStackParams,
+    ) -> list[CaptureInfo]:
+        """Ensure enough images exist after the peak for saving.
+
+        Captures additional images in +z until the required number of
+        post-peak images is available or max_images_to_test is reached.
+        """
+        required_after = (
+            stack_parameters.images_to_save - 1
+        ) // 2 + stack_parameters.extra_images_after_peak
+
+        while len(captures) - sharpest_index - 1 < required_after:
+            if len(captures) >= stack_parameters.max_images_to_test:
+                break
+
+            time.sleep(stack_parameters.settling_time)
+            self._stage.move_relative(z=stack_parameters.stack_dz)
+            self.logger.warning(len(captures))
+            captures.append(
+                self.capture_stack_image(buffer_max=stack_parameters.min_images_to_test)
+            )
+
+        return captures
 
     def capture_stack_image(self, buffer_max: int) -> CaptureInfo:
         """Capture another image and return the capture information.
@@ -720,7 +773,7 @@ class AutofocusThing(lt.Thing):
             return "continue", capture_id
 
         try:
-            turning = _get_peak_turning_point(sharpnesses)
+            turning = _get_peak_gaussian(sharpnesses)
         except NotAPeakError:
             return "continue", capture_id
 
@@ -817,34 +870,58 @@ class NoFocusFoundError(lt.exceptions.InvocationError):
     """No focus found during looping Autofocus."""
 
 
-def _get_peak_turning_point(sharpnesses: np.ndarray) -> float:
+def _gaussian(
+    x: NDArray, amplitude: float, centre: float, sigma: float, baseline: float
+) -> NDArray:
+    """Return a Gaussian fit."""
+    return amplitude * np.exp(-((x - centre) ** 2) / (2 * sigma**2)) + baseline
+
+
+def _get_peak_gaussian(sharpnesses: np.ndarray) -> float:
     """Get the turning point for a sharpnesses in a z-stack.
 
     :param sharpnesses: A numpy array of sharpnesses
     :return: The x value of the turning point where x-axis is 0 to N-1 for the N
         sharpness values
 
-    :raise NotAPeakError: If the fit doesn't have a maximum within 95% confidence.
+    :raise NotAPeakError: If the fit doesn't succeed or fails various checks.
     """
-    # Fit the peak
-    x = range(len(sharpnesses))
-    coeffs, cov = np.polyfit(x, sharpnesses, deg=2, cov=True)
-    # a in the equation a*x^2 + bx + c
-    a = float(coeffs[0])
-    fit_func = np.poly1d(coeffs)
+    x = np.arange(len(sharpnesses))
 
-    # find the peaks's x-position
-    turning = float(fit_func.deriv().roots[0])
-    # sigma_a the standard error of a
-    sigma_a = float(np.sqrt(cov[0, 0]))
-    # Estimate the upper 95% confidence bound for the x^2 term
-    ci_high = a + 2 * sigma_a
-    # If the high 95% confindence interval of the peak is not negative then the
-    # fit isn't sure if this is a peak or a U shape, so we continue.
-    # -1e-9 is used to guard against weird effects for flat and straight data
-    if ci_high > -1e-9:
-        raise NotAPeakError("Not a peak to within 95% confidence.")
-    return turning
+    # Initial estimation of Gaussian parameters
+    amplitude_0 = np.max(sharpnesses) - np.min(sharpnesses)
+    turning_point_0 = np.argmax(sharpnesses)
+    sigma_0 = len(sharpnesses) / 4
+    baseline_0 = np.min(sharpnesses)
+
+    # Attempt a fit, raising an error if function can't be fitted
+    try:
+        popt, pcov = curve_fit(
+            _gaussian,
+            x,
+            sharpnesses,
+            p0=[amplitude_0, turning_point_0, sigma_0, baseline_0],
+            maxfev=10000,
+        )
+    except RuntimeError:
+        raise NotAPeakError("Gaussian fit failed.") from RuntimeError
+
+    amplitude, turning_point, sigma, baseline = popt
+
+    # A series of tests on the results, to ensure the right shape
+    if amplitude <= 0:
+        raise NotAPeakError("Not a peak (amplitude <= 0).")
+
+    if sigma <= 0:
+        raise NotAPeakError("Invalid Gaussian width.")
+
+    turning_point_std = np.sqrt(pcov[1, 1])  # variance of mu
+
+    # 95% confidence interval
+    if turning_point_std > 0.5:
+        raise NotAPeakError("Not confident in the Gaussian.")
+
+    return float(turning_point)
 
 
 def _count_turning_points(sharpnesses: np.ndarray) -> int:
