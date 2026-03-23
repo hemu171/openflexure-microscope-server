@@ -100,7 +100,7 @@ class SmartStackParams(StackParams):
     than too high and needing to autofocus and restart the stack
     """
 
-    extra_images_after_peak: int = 0
+    extra_images_after_stack: int = 0
     """
     The number of extra images to capture after the symmetric stack is finished.
     For example, if image 0 is the sharpest, this could be used to add images to
@@ -111,12 +111,12 @@ class SmartStackParams(StackParams):
     max_attempts: int = 3
     """Maximum number of times to attempt fast stack"""
 
-    @field_validator("extra_images_after_peak")
+    @field_validator("extra_images_after_stack")
     @classmethod
     def check_extra_images(cls, v: int) -> int:
-        """Check that extra_images_after_peak is not negative."""
+        """Check that extra_images_after_stack is not negative."""
         if v < 0:
-            raise ValueError("extra_images_after_peak must be >= 0")
+            raise ValueError("extra_images_after_stack must be >= 0")
         return v
 
     @field_validator("min_images_to_test")
@@ -189,7 +189,7 @@ class SmartStackParams(StackParams):
         images_each_side = (self.images_to_save - 1) // 2
 
         start = max(sharpest_index - images_each_side, 0)
-        end = sharpest_index + images_each_side + 1 + self.extra_images_after_peak
+        end = sharpest_index + images_each_side + 1 + self.extra_images_after_stack
 
         return slice(start, end)
 
@@ -667,7 +667,7 @@ class AutofocusThing(lt.Thing):
                 )
 
                 if result == "success":
-                    if stack_parameters.extra_images_after_peak > 0:
+                    if stack_parameters.extra_images_after_stack > 0:
                         sharpest_index = _get_capture_index_by_id(captures, capture_id)
                         captures = self._ensure_post_peak_captures(
                             captures,
@@ -693,20 +693,26 @@ class AutofocusThing(lt.Thing):
         Captures additional images in +z until the required number of
         post-peak images is available or max_images_to_test is reached.
         """
-        required_after = (
+        # Compute how many post-peak images are needed
+        required_after_peak = (
             stack_parameters.images_to_save - 1
-        ) // 2 + stack_parameters.extra_images_after_peak
+        ) // 2 + stack_parameters.extra_images_after_stack
 
-        while len(captures) - sharpest_index - 1 < required_after:
-            if len(captures) >= stack_parameters.max_images_to_test:
-                break
+        # Already have after the peak
+        current_after = len(captures) - (sharpest_index + 1)
 
+        # Still need
+        captures_needed = max(0, required_after_peak - current_after)
+
+        while (
+            captures_needed > 0 and len(captures) < stack_parameters.max_images_to_test
+        ):
             time.sleep(stack_parameters.settling_time)
             self._stage.move_relative(z=stack_parameters.stack_dz)
-            self.logger.warning(len(captures))
             captures.append(
                 self.capture_stack_image(buffer_max=stack_parameters.min_images_to_test)
             )
+            captures_needed -= 1
 
         return captures
 

@@ -1015,3 +1015,92 @@ def test_invalid_capture_res_raises(bad_res, match_err):
     """Test basic stack raises expected error for invalid save resolutions."""
     with pytest.raises(ValueError, match=match_err):
         CaptureParams(images_dir="dummy", save_resolution=bad_res)
+
+@pytest.mark.parametrize(
+    ("images_to_save", "extra_images_after_stack", "sharpest_index", "min_images_to_test", "expected_extra"),
+    [
+        (1, 2, 0, 3, 0),   # 1 capture, 3 images tested, sharpest image is first. No extra images needed
+        (1, 2, 1, 3, 1),   # 1 capture, 3 images tested, sharpest image is second. One extra image needed
+        (1, 2, 2, 3, 2),   # 1 capture, 3 images tested, sharpest image is last. Full list of extra images needed
+        (3, 2, 1, 3, 2),   # all images in the stack are used, need to extend by all the extra images
+        (5, 1, 2, 7, 0),
+        (7, 2, 6, 7, 5),
+    ]
+)
+def test_adds_post_peak_images_combinations(
+    autofocus_thing, mocker,
+    images_to_save,
+    extra_images_after_stack,
+    sharpest_index,
+    min_images_to_test,
+    expected_extra
+):
+    """Ensure that different combinations of stack parameters extend the base stack if needed.
+
+    extra_images_after_stack may extend the base stack, although if enough images were tested,
+    the initial stack may have been enough.
+    """
+    stack_params = SmartStackParams(
+        stack_dz=10,
+        images_to_save=images_to_save,
+        min_images_to_test=min_images_to_test,
+        extra_images_after_stack=extra_images_after_stack
+    )
+
+    # Create initial captures
+    captures = [mock_capture(i, i) for i in range(min_images_to_test)]
+    initial_stack_count = len(captures)
+
+    # Counter for new capture IDs
+    new_capture_ids = iter(range(100, 200))
+
+    def fake_capture(*args, **kwargs):
+        cap_id = next(new_capture_ids)
+        return mock_capture(cap_id, 1)
+
+    autofocus_thing.capture_stack_image = mocker.Mock(side_effect=fake_capture)
+    autofocus_thing._stage.move_relative = mocker.Mock()
+
+    captures = autofocus_thing._ensure_post_peak_captures(
+        captures, sharpest_index, stack_params
+    )
+
+    # Assert that the result length increased by at least expected_extra
+    assert len(captures) == initial_stack_count + expected_extra, (
+        f"Expected {initial_stack_count + expected_extra} captures, got {len(captures)}"
+    )
+    assert autofocus_thing.capture_stack_image.call_count == expected_extra
+    assert autofocus_thing._stage.move_relative.call_count == expected_extra
+
+def test_stops_at_max_images(autofocus_thing, mocker):
+    """Ensure that extra images after stack can't exceed the max_images_to_test for safety of samples."""
+    stack_params = SmartStackParams(
+        stack_dz=10,
+        images_to_save=3,
+        min_images_to_test=3,
+        extra_images_after_stack=50,  # force over the limit
+    )
+
+    max_limit = 6
+
+    # Force a small max for the test
+    mocker.patch.object(
+        SmartStackParams,
+        "max_images_to_test",
+        new_callable=mocker.PropertyMock,
+        return_value=max_limit,
+    )
+
+    captures = [mock_capture(i, i) for i in range(5)]
+    sharpest_index = 3
+
+    autofocus_thing.capture_stack_image = mocker.Mock(
+        side_effect=lambda *a, **k: mock_capture(randint(100, 200), 1)
+    )
+    autofocus_thing._stage.move_relative = mocker.Mock()
+
+    captures = autofocus_thing._ensure_post_peak_captures(
+        captures, sharpest_index, stack_params
+    )
+
+    assert len(captures) == max_limit

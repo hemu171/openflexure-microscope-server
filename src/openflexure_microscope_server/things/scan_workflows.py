@@ -854,7 +854,7 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
     Defaults to 1 unless you need to see either side of focus
     """
 
-    extra_images_after_peak: int = lt.setting(default=0, ge=0, le=15)
+    extra_images_after_stack: int = lt.setting(default=0, ge=0, le=15)
     """The number of images to append to the end of the smart stack, allowing
     asymmetrical stacking for CChips.
     """
@@ -873,7 +873,7 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
             stack_dz=self.stack_dz,
             images_to_save=self.stack_images_to_save,
             min_images_to_test=7,
-            extra_images_after_peak=self.extra_images_after_peak,
+            extra_images_after_stack=self.extra_images_after_stack,
             check_turning_points=False,
         )
 
@@ -937,6 +937,6 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
                 self, "stack_images_to_save", label="Images to save per xy site"
             ),
             property_control_for(
-                self, "extra_images_after_peak", label="Images to save after focus"
+                self, "extra_images_after_stack", label="Images to save after focus"
             ),
         ]
