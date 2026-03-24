@@ -23,7 +23,7 @@ from openflexure_microscope_server.things.autofocus import (
     _count_turning_points,
     _get_capture_by_id,
     _get_capture_index_by_id,
-    _get_peak_turning_point,
+    _get_peak_gaussian,
 )
 from openflexure_microscope_server.things.camera import CaptureParams
 from openflexure_microscope_server.things.scan_workflows import HistoScanWorkflow
@@ -557,7 +557,7 @@ def test_check_stack_continues_if_no_tuning_point(autofocus_thing, mocker):
     """Check that continue is returned if no turning point is found."""
     # Mock to simulate not finding a peak
     mocker.patch(
-        "openflexure_microscope_server.things.autofocus._get_peak_turning_point",
+        "openflexure_microscope_server.things.autofocus._get_peak_gaussian",
         side_effect=NotAPeakError,
     )
     result = _run_check_stack_with_good_peak(autofocus_thing)
@@ -589,7 +589,7 @@ def test_check_stack_affected_by_turning_point_location(
     """Check that the turning point location affects the return as expected."""
     # Mock to give the turning point location specified
     mocker.patch(
-        "openflexure_microscope_server.things.autofocus._get_peak_turning_point",
+        "openflexure_microscope_server.things.autofocus._get_peak_gaussian",
         return_value=location,
     )
     result = _run_check_stack_with_good_peak(autofocus_thing)
@@ -600,7 +600,7 @@ def test_check_stack_affected_by_number_of_turning_points(autofocus_thing, mocke
     """Check that the turning point location affects the return as expected."""
     # Set the turning point to the centre
     mocker.patch(
-        "openflexure_microscope_server.things.autofocus._get_peak_turning_point",
+        "openflexure_microscope_server.things.autofocus._get_peak_gaussian",
         return_value=5,
     )
     mocker.patch(
@@ -624,23 +624,136 @@ def test_check_stack_affected_by_number_of_turning_points(autofocus_thing, mocke
     assert result == "success"
 
 
-def test_get_peak_turning_point():
-    """Check that the peak fitting returns expected value (or error)."""
-    with pytest.raises(NotAPeakError):
-        _get_peak_turning_point(np.ones(9))
+def test_get_gaussian_turning_point():
+    """Check that the gaussian fitting returns expected value (or error)."""
+    with pytest.raises(NotAPeakError, match="Not a peak"):
+        _get_peak_gaussian(np.ones(9))
 
     linear = np.arange(9)
     u_shape = 2 * (linear - 4) ** 2 + 17
     peak = -2 * (linear - 4) ** 2 + 55
+    gaussian = [30601, 34651, 61970, 37242, 30809, 29245, 28474, 27978]
 
-    with pytest.raises(NotAPeakError):
-        _get_peak_turning_point(linear)
+    with pytest.raises(NotAPeakError, match="Not confident"):
+        _get_peak_gaussian(linear)
 
-    with pytest.raises(NotAPeakError):
-        _get_peak_turning_point(u_shape)
+    with pytest.raises(NotAPeakError, match="Not confident"):
+        _get_peak_gaussian(u_shape)
 
     # Should be 4 to within a fitting error
-    assert abs(_get_peak_turning_point(peak) - 4) < 1e-7
+    assert abs(_get_peak_gaussian(peak) - 4) < 1e-7
+
+    # Gaussian peak is between the second and third point
+    assert 2 < _get_peak_gaussian(gaussian) < 3
+
+
+@pytest.mark.parametrize("n", range(5, 14))
+def test_negative_quadratic_accepted(n):
+    """Test that negative quadratics are accepted by the Gaussian fit with a sensible turning point."""
+    x = np.arange(n)
+    center = (n - 1) / 2
+
+    # Inverted parabola (clear peak)
+    data = -2 * (x - center) ** 2 + 50
+
+    peak = _get_peak_gaussian(data)
+
+    assert abs(peak - center) < 0.5
+
+
+@pytest.mark.parametrize("n", range(5, 14))
+def test_positive_quadratic_rejected(n):
+    """Test that positive quadratics are rejected by the Gaussian fit."""
+    x = np.arange(n)
+    center = (n - 1) / 2
+
+    data = 2 * (x - center) ** 2 + 10
+
+    with pytest.raises(
+        NotAPeakError, match="Invalid Gaussian width.|Not confident in the Gaussian"
+    ):
+        _get_peak_gaussian(data)
+
+
+def make_gaussian(n, center=None, sigma=None, amplitude=100, baseline=10):
+    """Return a Gaussian from input parameters, for testing."""
+    x = np.arange(n)
+    if center is None:
+        center = (n - 1) / 2
+    if sigma is None:
+        sigma = n / 6
+    return amplitude * np.exp(-((x - center) ** 2) / (2 * sigma**2)) + baseline
+
+
+@pytest.mark.parametrize("n", range(5, 14))
+def test_flat_rejected(n):
+    """Test that a list of equal values is rejected."""
+    data = np.ones(n)
+    with pytest.raises(NotAPeakError, match="peak"):
+        _get_peak_gaussian(data)
+
+
+@pytest.mark.parametrize("n", range(5, 14))
+def test_linear_rejected(n):
+    """Test that monotomically rising or falling data is rejected."""
+    data = np.arange(n)
+    with pytest.raises(NotAPeakError, match="Not confident in the Gaussian"):
+        _get_peak_gaussian(data)
+    data *= -1
+    with pytest.raises(NotAPeakError, match="Not confident in the Gaussian"):
+        _get_peak_gaussian(data)
+
+
+@pytest.mark.parametrize("n", range(5, 14))
+def test_clean_gaussian_peak(n):
+    """Test that Gaussians are accepted."""
+    center = (n - 1) / 2
+    data = make_gaussian(n, center=center)
+
+    peak = _get_peak_gaussian(data)
+
+    assert abs(peak - center) < 0.5
+
+
+@pytest.mark.parametrize("n", range(5, 14))
+def test_offset_gaussian_peak(n):
+    """Test that a Gaussian offset from the centre of the stack is accepted."""
+    center = (n - 1) / 2 + 0.7
+    data = make_gaussian(n, center=center)
+
+    peak = _get_peak_gaussian(data)
+
+    assert abs(peak - center) < 0.5
+
+
+@pytest.mark.parametrize("n", range(5, 14))
+def test_noisy_gaussian(n):
+    """Test that a Gaussian with random noise is accepted."""
+    rng = np.random.default_rng(0)
+    center = (n - 1) / 2
+    data = make_gaussian(n, center=center)
+
+    noise = rng.normal(0, 2, size=n)
+    data = data + noise
+
+    peak = _get_peak_gaussian(data)
+
+    assert abs(peak - center) < 1.0
+
+
+@pytest.mark.parametrize("n", range(5, 14))
+def test_peak_near_edge(n):
+    """Test that a Gaussian centred near the bottom of the range is accepted.
+
+    Note: future logic in stacking determines if the location of this turning point is acceptable.
+    """
+    center = 1.5  # near left edge
+    data = make_gaussian(n, center=center)
+
+    peak = _get_peak_gaussian(data)
+
+    assert 0 <= peak <= n - 1
+    assert abs(peak - center) < 1.0
 
 
 def test_count_turning_points():
@@ -902,3 +1015,92 @@ def test_invalid_capture_res_raises(bad_res, match_err):
     """Test basic stack raises expected error for invalid save resolutions."""
     with pytest.raises(ValueError, match=match_err):
         CaptureParams(images_dir="dummy", save_resolution=bad_res)
+
+@pytest.mark.parametrize(
+    ("images_to_save", "extra_images_after_stack", "sharpest_index", "min_images_to_test", "expected_extra"),
+    [
+        (1, 2, 0, 3, 0),   # 1 capture, 3 images tested, sharpest image is first. No extra images needed
+        (1, 2, 1, 3, 1),   # 1 capture, 3 images tested, sharpest image is second. One extra image needed
+        (1, 2, 2, 3, 2),   # 1 capture, 3 images tested, sharpest image is last. Full list of extra images needed
+        (3, 2, 1, 3, 2),   # all images in the stack are used, need to extend by all the extra images
+        (5, 1, 2, 7, 0),
+        (7, 2, 6, 7, 5),
+    ]
+)
+def test_adds_post_peak_images_combinations(
+    autofocus_thing, mocker,
+    images_to_save,
+    extra_images_after_stack,
+    sharpest_index,
+    min_images_to_test,
+    expected_extra
+):
+    """Ensure that different combinations of stack parameters extend the base stack if needed.
+
+    extra_images_after_stack may extend the base stack, although if enough images were tested,
+    the initial stack may have been enough.
+    """
+    stack_params = SmartStackParams(
+        stack_dz=10,
+        images_to_save=images_to_save,
+        min_images_to_test=min_images_to_test,
+        extra_images_after_stack=extra_images_after_stack
+    )
+
+    # Create initial captures
+    captures = [mock_capture(i, i) for i in range(min_images_to_test)]
+    initial_stack_count = len(captures)
+
+    # Counter for new capture IDs
+    new_capture_ids = iter(range(100, 200))
+
+    def fake_capture(*args, **kwargs):
+        cap_id = next(new_capture_ids)
+        return mock_capture(cap_id, 1)
+
+    autofocus_thing.capture_stack_image = mocker.Mock(side_effect=fake_capture)
+    autofocus_thing._stage.move_relative = mocker.Mock()
+
+    captures = autofocus_thing._ensure_post_peak_captures(
+        captures, sharpest_index, stack_params
+    )
+
+    # Assert that the result length increased by at least expected_extra
+    assert len(captures) == initial_stack_count + expected_extra, (
+        f"Expected {initial_stack_count + expected_extra} captures, got {len(captures)}"
+    )
+    assert autofocus_thing.capture_stack_image.call_count == expected_extra
+    assert autofocus_thing._stage.move_relative.call_count == expected_extra
+
+def test_stops_at_max_images(autofocus_thing, mocker):
+    """Ensure that extra images after stack can't exceed the max_images_to_test for safety of samples."""
+    stack_params = SmartStackParams(
+        stack_dz=10,
+        images_to_save=3,
+        min_images_to_test=3,
+        extra_images_after_stack=50,  # force over the limit
+    )
+
+    max_limit = 6
+
+    # Force a small max for the test
+    mocker.patch.object(
+        SmartStackParams,
+        "max_images_to_test",
+        new_callable=mocker.PropertyMock,
+        return_value=max_limit,
+    )
+
+    captures = [mock_capture(i, i) for i in range(5)]
+    sharpest_index = 3
+
+    autofocus_thing.capture_stack_image = mocker.Mock(
+        side_effect=lambda *a, **k: mock_capture(randint(100, 200), 1)
+    )
+    autofocus_thing._stage.move_relative = mocker.Mock()
+
+    captures = autofocus_thing._ensure_post_peak_captures(
+        captures, sharpest_index, stack_params
+    )
+
+    assert len(captures) == max_limit
