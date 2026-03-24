@@ -55,6 +55,14 @@ from openflexure_microscope_server.ui import (
 SettingModelType = TypeVar("SettingModelType", bound=BaseModel)
 
 
+class SmartStackCompatibleSettings(Protocol):
+    """A protocol for the minimum settings needed for smart stack to work."""
+
+    capture_params: CaptureParams
+    autofocus_params: AutofocusParams
+    smart_stack_params: SmartStackParams
+
+
 class ScanWorkflow(Generic[SettingModelType], lt.Thing):
     """A base class for all Scanworkflows.
 
@@ -168,6 +176,36 @@ class ScanWorkflow(Generic[SettingModelType], lt.Thing):
         )
 
         return True, focus_height
+
+    def _perform_smart_stack(
+        self, settings: SmartStackCompatibleSettings, xyz_pos: tuple[int, int, int]
+    ) -> tuple[bool, Optional[int]]:
+        """Perform acquisition a smart stack.
+
+        :param settings: The settings for this scan as a HistoScanSettingsModel
+        :param xyz_pos: The current position as a tuple or 3 ints.
+        :return: A tuple of whether an image was taken, and the z-position for focus.
+            If failed to find focus, returns for the focus z-position.
+        """
+        focus_height: Optional[int]
+        focused, focus_height = self._autofocus.run_smart_stack(
+            stack_parameters=settings.smart_stack_params,
+            capture_parameters=settings.capture_params,
+            autofocus_parameters=settings.autofocus_params,
+        )
+        # An image was captured if we are focussed or we are not skipping background.
+        imaged = focused or settings.smart_stack_params.save_on_failure
+
+        if not imaged:
+            msg = f"Stack failed at {xyz_pos}. Treating as background."
+            self.logger.info(msg)
+
+        # run_smart_stage always returns a focus height for the sharpest image even
+        # if it failed to find a good focus. Set to None if not focussed.
+        if not focused:
+            focus_height = None
+
+        return imaged, focus_height
 
     @lt.endpoint("get", "settings_ui", responses=UI_ELEMENT_RESPONSE)
     def settings_ui(self) -> UIElementList:
@@ -306,15 +344,7 @@ class RectGridWorkflow(
         return not self._csm.calibration_required
 
 
-class SmartStackCompatibleSettings(Protocol):
-    """A protocol for the minimum settings needed for smart stack to work."""
-
-    capture_params: CaptureParams
-    autofocus_params: AutofocusParams
-    smart_stack_params: SmartStackParams
-
-
-class SmartStackMixin(ScanWorkflow):
+class SmartStackMixin:
     """A mixin for scan workflows that use smart stacking."""
 
     stack_images_to_save: int = lt.setting(default=1, ge=1, le=9)
@@ -345,6 +375,16 @@ class SmartStackMixin(ScanWorkflow):
     * 200 for 20x
     """
 
+    @property
+    def as_workflow(self) -> ScanWorkflow:
+        """Return self with correct a ScanWorkflow type.
+
+        Check this object is ScanWorkflow with the mixin,
+        """
+        if not isinstance(self, ScanWorkflow):
+            raise TypeError("SmartStackMixin must be mixed into a ScanWorkflow")
+        return self
+
     def create_smart_stack_params(self, save_on_failure: bool) -> SmartStackParams:
         """Set up the parameters used for all smart stacks in a scan.
 
@@ -354,7 +394,7 @@ class SmartStackMixin(ScanWorkflow):
         min_images_to_test = self.stack_min_images_to_test
         if min_images_to_test % 2 == 0:
             min_images_to_test += 1
-            self.logger.warning(
+            self.as_workflow.logger.warning(
                 "Minimum number of images to test should be odd, setting to "
                 f"{min_images_to_test}."
             )
@@ -365,14 +405,14 @@ class SmartStackMixin(ScanWorkflow):
         # min_images_to_save
         images_to_save = self.stack_images_to_save
         if images_to_save > min_images_to_test:
-            self.logger.warning(
+            self.as_workflow.logger.warning(
                 f"Cannot save {images_to_save} images as this above the minimum "
                 f"number to test. Setting images to save to {MAX_TEST_IMAGE_COUNT}."
             )
             images_to_save = min_images_to_test
         elif images_to_save % 2 == 0:
             images_to_save += 1
-            self.logger.warning(
+            self.as_workflow.logger.warning(
                 f"Images to save should be odd, setting to {images_to_save}."
             )
         # Set the Thing property to the coerced value
@@ -389,45 +429,19 @@ class SmartStackMixin(ScanWorkflow):
         """Return smart stack property controls for the UI."""
         return [
             property_control_for(
-                self, "stack_images_to_save", label="Images in Stack to Save"
+                self.as_workflow,
+                "stack_images_to_save",
+                label="Images in Stack to Save",
             ),
             property_control_for(
-                self,
+                self.as_workflow,
                 "stack_min_images_to_test",
                 label="Minimum number of images to test for focus",
             ),
-            property_control_for(self, "stack_dz", label="Stack dz (steps)", step=5),
+            property_control_for(
+                self.as_workflow, "stack_dz", label="Stack dz (steps)", step=5
+            ),
         ]
-
-    def _perform_smart_stack(
-        self, settings: SmartStackCompatibleSettings, xyz_pos: tuple[int, int, int]
-    ) -> tuple[bool, Optional[int]]:
-        """Perform acquisition a smart stack.
-
-        :param settings: The settings for this scan as a HistoScanSettingsModel
-        :param xyz_pos: The current position as a tuple or 3 ints.
-        :return: A tuple of whether an image was taken, and the z-position for focus.
-            If failed to find focus, returns for the focus z-position.
-        """
-        focus_height: Optional[int]
-        focused, focus_height = self._autofocus.run_smart_stack(
-            stack_parameters=settings.smart_stack_params,
-            capture_parameters=settings.capture_params,
-            autofocus_parameters=settings.autofocus_params,
-        )
-        # An image was captured if we are focussed or we are not skipping background.
-        imaged = focused or settings.smart_stack_params.save_on_failure
-
-        if not imaged:
-            msg = f"Stack failed at {xyz_pos}. Treating as background."
-            self.logger.info(msg)
-
-        # run_smart_stage always returns a focus height for the sharpest image even
-        # if it failed to find a good focus. Set to None if not focussed.
-        if not focused:
-            focus_height = None
-
-        return imaged, focus_height
 
 
 class HistoScanSettingsModel(RectGridSettingsModel):
@@ -867,6 +881,7 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
         readonly=True,
     )
     _grid_style: Literal["snake"] = "snake"
+    _planner_cls = RegularGridPlanner
     _settings_model = CChipScanSettingsModel
 
     overlap: float = lt.setting(default=0.1, ge=0.1, le=0.7)
