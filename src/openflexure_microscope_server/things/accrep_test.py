@@ -203,7 +203,7 @@ class AccRepThing(lt.Thing):
         """Initialise test functions."""
         super().__init__(thing_server_interface)
 
-    def prep_start(self, x_move: int, y_move: int) -> None:
+    def prep_start(self, x_move: int, y_move: int) -> list[int]:
         """Prep the stage to move in the direction chosen.
 
         To avoid backlash caused by any previous movements, move the stage
@@ -222,8 +222,11 @@ class AccRepThing(lt.Thing):
         else:
             x_factor = x_move / abs(x_move)
             y_factor = y_move / abs(y_move)
-        for i in [200, -400, 200]:
+        move_factors = []
+        for i in [-200, 200]:
             self._stage.move_relative(x=int(i * x_factor), y=int(i * y_factor))
+            move_factors.append([int(i * x_factor), int(i * y_factor)])
+        return move_factors[1]
 
     def capture_image(self) -> npt.ArrayLike:
         """Capture an image using the microscope.
@@ -240,6 +243,7 @@ class AccRepThing(lt.Thing):
         data: AccRepTracker,
         starter: Literal[1, 2],
         backlash: bool,
+        backlash_steps: list[int],
         move_mode: str,
     ) -> npt.ArrayLike:
         """Capture an image and move a given step size and capture a second image. Displacement in pixels between the two images is calculated.
@@ -254,12 +258,10 @@ class AccRepThing(lt.Thing):
         image1 = self.capture_image()
         if backlash:
             if move_mode == "random_direction":
-                backlash_x, backlash_y = backlash_coords(x=x_move, y=y_move)
-                target_move = [backlash_x - x_move, backlash_y - y_move]
-                self._stage.move_relative(x=int(backlash_x), y=int(backlash_y))
                 self._stage.move_relative(
-                    x=int(-target_move[0]), y=int(-target_move[1])
+                    x=x_move - backlash_steps[0], y=y_move - backlash_steps[1]
                 )
+                self._stage.move_relative(x=backlash_steps[0], y=backlash_steps[1])
             if move_mode in ["fixed", "random_step"]:
                 fixed_backlash_dir = _backlash_dir(x_move=x_move, y_move=y_move)
                 self._stage.move_relative(
@@ -315,10 +317,6 @@ class AccRepThing(lt.Thing):
         """
         data = AccRepTracker()
 
-        if move_mode in ["fixed", "random_step"]:
-            x_move, y_move = _get_move(move_mode, x_size, y_size, step_size, radius)
-            self.prep_start(x_move=x_move, y_move=y_move)
-
         self.logger.info(f"Beginning AccRep test in {move_mode} mode.")
 
         self.logger.info(f"Starting position is {self._stage.position}")
@@ -334,6 +332,7 @@ class AccRepThing(lt.Thing):
 
         for _ in range(repeats):
             x_move, y_move = _get_move(move_mode, x_size, y_size, step_size, radius)
+            move_factors = self.prep_start(x_move=x_move, y_move=y_move)
 
             start_img1 = self.move_and_image(
                 x_move=x_move,
@@ -341,6 +340,7 @@ class AccRepThing(lt.Thing):
                 data=data,
                 starter=1,
                 backlash=True,
+                backlash_steps=move_factors,
                 move_mode=move_mode,
             )
             start_img2 = self.move_and_image(
@@ -349,6 +349,7 @@ class AccRepThing(lt.Thing):
                 data=data,
                 starter=2,
                 backlash=True,
+                backlash_steps=move_factors,
                 move_mode=move_mode,
             )
 
