@@ -18,3 +18,7 @@ Note: If you are using Windows, we advise running this command in PowerShell.
 If it doesn't work this, might be a permission issue on managed machines,
 in which case try executing the command in a CMD terminal.
 """
+
+import labthings_fastapi as lt
+
+lt.FEATURE_FLAGS.validate_properties_on_set = True
