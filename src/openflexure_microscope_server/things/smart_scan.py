@@ -376,8 +376,8 @@ class SmartScanThing(OFMThing):
         scan should be stitched and whether  the microscope should return to the
         starting x,y,z position.
         """
-        last_brightness=None
-        brightness_threshold=5
+        last_green = None
+        green_threshold = 3
         for x in range(1000):
             try:
                 self._scan_data = self._collect_scan_data(workflow)
@@ -390,39 +390,7 @@ class SmartScanThing(OFMThing):
 
                 self.ongoing_scan.save_scan_data(self._scan_data)
                 self._cam.start_streaming(main_resolution=(3280, 2464))
-            #     workflow.pre_scan_routine(self._scan_data.workflow_settings)
-
-            #     # If stitching settings are None then this type of scan can't be stitched
-            #     if self.scan_data.stitching_settings is not None:
-            #         # Settings exist, so create preview stitcher
-            #         stitching_settings = self.scan_data.stitching_settings
-            #         self._preview_stitcher = stitching.PreviewStitcher(
-            #             images_dir,
-            #             overlap=stitching_settings.overlap,
-            #             correlation_resize=stitching_settings.correlation_resize,
-            #         )
-
-            #     # This is the main loop of the scan!
-            #     self._main_scan_loop(workflow)
-            #     self._save_final_scan_data(scan_result="success")
-
-            # except lt.exceptions.InvocationCancelledError:
-            #     self.logger.info("Stopping scan because it was cancelled.")
-            #     self._save_final_scan_data(scan_result="cancelled by user")
-            # except Exception as e:
-            #     err_name = type(e).__name__
-            #     if self._scan_data is not None:
-            #         self._save_final_scan_data(scan_result=f"{err_name}: {e}")
-            #     self.logger.error(
-            #         f"The scan stopped because of an error: {e}",
-            #         exc_info=e,
-            #     )
-            #     raise e
             finally:
-                # Don't set Preview Stitcher to None yet. It is used by
-                # _perform_final_stitch, which may also be run after this function completes
-                # if it ended due to an exception.
-
                 # Start streaming in the default resolution again as soon as possible
                 self._cam.start_streaming()
 
@@ -431,18 +399,17 @@ class SmartScanThing(OFMThing):
             self._return_to_starting_position()
             self._perform_final_stitch()
 
-
             frame_array = self._cam.grab_as_array(stream_name="lores")
-            avg_brightness = np.mean(frame_array)
-            self.logger.info(f"Iter {x}: avg_brightness={avg_brightness:.1f}")
+            avg_green = np.mean(frame_array[..., 1])  # Index 1 = green channel in RGB/BGR
+            self.logger.info(f"Iter {x}: avg_green={avg_green:.1f}")
             del frame_array
 
-            if last_brightness is not None:
-                delta = abs(avg_brightness - last_brightness)
-                if delta > brightness_threshold:
-                    self.logger.info(f"Stopping: brightness changed by {delta:.1f}")
+            if last_green is not None:
+                delta = abs(avg_green - last_green)
+                if delta > green_threshold:
+                    self.logger.info(f"Stopping: green channel changed by {delta:.1f}")
                     break
-            last_brightness = avg_brightness
+            last_green = avg_green
 
     @_scan_running
     def _main_scan_loop(self, workflow: ScanWorkflow) -> None:
