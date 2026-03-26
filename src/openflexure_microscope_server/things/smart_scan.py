@@ -27,6 +27,7 @@ from typing import (
 
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
+import numpy as np
 from pydantic import BaseModel, PlainSerializer
 
 import labthings_fastapi as lt
@@ -375,57 +376,73 @@ class SmartScanThing(OFMThing):
         scan should be stitched and whether  the microscope should return to the
         starting x,y,z position.
         """
-        try:
-            self._scan_data = self._collect_scan_data(workflow)
-            images_dir = self.ongoing_scan.images_dir
-            # Type narrowing
-            if images_dir is None:
-                raise RuntimeError(
-                    "Couldn't run scan, images directory was not created."
+        last_brightness=None
+        brightness_threshold=5
+        for x in range(1000):
+            try:
+                self._scan_data = self._collect_scan_data(workflow)
+                images_dir = self.ongoing_scan.images_dir
+                # Type narrowing
+                if images_dir is None:
+                    raise RuntimeError(
+                        "Couldn't run scan, images directory was not created."
+                    )
+
+                self.ongoing_scan.save_scan_data(self._scan_data)
+                self._cam.start_streaming(main_resolution=(3280, 2464))
+                workflow.pre_scan_routine(self._scan_data.workflow_settings)
+
+                # If stitching settings are None then this type of scan can't be stitched
+                if self.scan_data.stitching_settings is not None:
+                    # Settings exist, so create preview stitcher
+                    stitching_settings = self.scan_data.stitching_settings
+                    self._preview_stitcher = stitching.PreviewStitcher(
+                        images_dir,
+                        overlap=stitching_settings.overlap,
+                        correlation_resize=stitching_settings.correlation_resize,
+                    )
+
+                # This is the main loop of the scan!
+                self._main_scan_loop(workflow)
+                self._save_final_scan_data(scan_result="success")
+
+            except lt.exceptions.InvocationCancelledError:
+                self.logger.info("Stopping scan because it was cancelled.")
+                self._save_final_scan_data(scan_result="cancelled by user")
+            except Exception as e:
+                err_name = type(e).__name__
+                if self._scan_data is not None:
+                    self._save_final_scan_data(scan_result=f"{err_name}: {e}")
+                self.logger.error(
+                    f"The scan stopped because of an error: {e}",
+                    exc_info=e,
                 )
+                raise e
+            finally:
+                # Don't set Preview Stitcher to None yet. It is used by
+                # _perform_final_stitch, which may also be run after this function completes
+                # if it ended due to an exception.
 
-            self.ongoing_scan.save_scan_data(self._scan_data)
-            self._cam.start_streaming(main_resolution=(3280, 2464))
-            workflow.pre_scan_routine(self._scan_data.workflow_settings)
+                # Start streaming in the default resolution again as soon as possible
+                self._cam.start_streaming()
 
-            # If stitching settings are None then this type of scan can't be stitched
-            if self.scan_data.stitching_settings is not None:
-                # Settings exist, so create preview stitcher
-                stitching_settings = self.scan_data.stitching_settings
-                self._preview_stitcher = stitching.PreviewStitcher(
-                    images_dir,
-                    overlap=stitching_settings.overlap,
-                    correlation_resize=stitching_settings.correlation_resize,
-                )
+            # This is what happens if the scan completes successfully or the
+            # user cancels it.
+            self._return_to_starting_position()
+            self._perform_final_stitch()
 
-            # This is the main loop of the scan!
-            self._main_scan_loop(workflow)
-            self._save_final_scan_data(scan_result="success")
 
-        except lt.exceptions.InvocationCancelledError:
-            self.logger.info("Stopping scan because it was cancelled.")
-            self._save_final_scan_data(scan_result="cancelled by user")
-        except Exception as e:
-            err_name = type(e).__name__
-            if self._scan_data is not None:
-                self._save_final_scan_data(scan_result=f"{err_name}: {e}")
-            self.logger.error(
-                f"The scan stopped because of an error: {e}",
-                exc_info=e,
-            )
-            raise e
-        finally:
-            # Don't set Preview Stitcher to None yet. It is used by
-            # _perform_final_stitch, which may also be run after this function completes
-            # if it ended due to an exception.
+            frame_array = self._cam.grab_as_array(stream_name="lores")
+            avg_brightness = np.mean(frame_array)
+            self.logger.info(f"Iter {x}: avg_brightness={avg_brightness:.1f}")
+            del frame_array
 
-            # Start streaming in the default resolution again as soon as possible
-            self._cam.start_streaming()
-
-        # This is what happens if the scan completes successfully or the
-        # user cancels it.
-        self._return_to_starting_position()
-        self._perform_final_stitch()
+            if last_brightness is not None:
+                delta = abs(avg_brightness - last_brightness)
+                if delta > brightness_threshold:
+                    self.logger.info(f"Stopping: brightness changed by {delta:.1f}")
+                    break
+            last_brightness = avg_brightness
 
     @_scan_running
     def _main_scan_loop(self, workflow: ScanWorkflow) -> None:
