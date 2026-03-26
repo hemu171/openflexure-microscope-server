@@ -390,34 +390,34 @@ class SmartScanThing(OFMThing):
 
                 self.ongoing_scan.save_scan_data(self._scan_data)
                 self._cam.start_streaming(main_resolution=(3280, 2464))
-                workflow.pre_scan_routine(self._scan_data.workflow_settings)
+            #     workflow.pre_scan_routine(self._scan_data.workflow_settings)
 
-                # If stitching settings are None then this type of scan can't be stitched
-                if self.scan_data.stitching_settings is not None:
-                    # Settings exist, so create preview stitcher
-                    stitching_settings = self.scan_data.stitching_settings
-                    self._preview_stitcher = stitching.PreviewStitcher(
-                        images_dir,
-                        overlap=stitching_settings.overlap,
-                        correlation_resize=stitching_settings.correlation_resize,
-                    )
+            #     # If stitching settings are None then this type of scan can't be stitched
+            #     if self.scan_data.stitching_settings is not None:
+            #         # Settings exist, so create preview stitcher
+            #         stitching_settings = self.scan_data.stitching_settings
+            #         self._preview_stitcher = stitching.PreviewStitcher(
+            #             images_dir,
+            #             overlap=stitching_settings.overlap,
+            #             correlation_resize=stitching_settings.correlation_resize,
+            #         )
 
-                # This is the main loop of the scan!
-                self._main_scan_loop(workflow)
-                self._save_final_scan_data(scan_result="success")
+            #     # This is the main loop of the scan!
+            #     self._main_scan_loop(workflow)
+            #     self._save_final_scan_data(scan_result="success")
 
-            except lt.exceptions.InvocationCancelledError:
-                self.logger.info("Stopping scan because it was cancelled.")
-                self._save_final_scan_data(scan_result="cancelled by user")
-            except Exception as e:
-                err_name = type(e).__name__
-                if self._scan_data is not None:
-                    self._save_final_scan_data(scan_result=f"{err_name}: {e}")
-                self.logger.error(
-                    f"The scan stopped because of an error: {e}",
-                    exc_info=e,
-                )
-                raise e
+            # except lt.exceptions.InvocationCancelledError:
+            #     self.logger.info("Stopping scan because it was cancelled.")
+            #     self._save_final_scan_data(scan_result="cancelled by user")
+            # except Exception as e:
+            #     err_name = type(e).__name__
+            #     if self._scan_data is not None:
+            #         self._save_final_scan_data(scan_result=f"{err_name}: {e}")
+            #     self.logger.error(
+            #         f"The scan stopped because of an error: {e}",
+            #         exc_info=e,
+            #     )
+            #     raise e
             finally:
                 # Don't set Preview Stitcher to None yet. It is used by
                 # _perform_final_stitch, which may also be run after this function completes
