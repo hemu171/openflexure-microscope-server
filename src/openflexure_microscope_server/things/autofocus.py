@@ -17,6 +17,7 @@ from typing import Literal, Mapping, Optional, Self, Sequence
 
 import numpy as np
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+from scipy.optimize import curve_fit
 
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
@@ -595,6 +596,7 @@ class AutofocusThing(lt.Thing):
         self,
         stack_parameters: SmartStackParams,
         check_turning_points: bool,
+        method: str = "quadratic",
     ) -> tuple[bool, list[CaptureInfo], int]:
         """Capture a series of images checking that sharpest image central.
 
@@ -645,7 +647,9 @@ class AutofocusThing(lt.Thing):
             # If the number of images is enough to test, test them
             if len(captures) >= stack_parameters.min_images_to_test:
                 result, capture_id = self.check_stack_result(
-                    captures[ims_to_check], check_turning_points=check_turning_points
+                    captures[ims_to_check],
+                    check_turning_points=check_turning_points,
+                    method=method,
                 )
 
                 if result == "success":
@@ -679,8 +683,11 @@ class AutofocusThing(lt.Thing):
     # Silence too many returns in this situation as refactoring to reduce returns is
     # unlikely to improve readability. This function is basically a complex switch
     # statement, having an explicit return after each option is clear.
-    def check_stack_result(  # noqa: PLR0911
-        self, captures: list[CaptureInfo], check_turning_points: bool
+    def check_stack_result(  # noqa: C901, PLR0911
+        self,
+        captures: list[CaptureInfo],
+        check_turning_points: bool,
+        method: str = "quadratic",
     ) -> tuple[Literal["success", "continue", "restart"], int]:
         """Check if the sharpest image in a list of captures is central enough.
 
@@ -720,7 +727,10 @@ class AutofocusThing(lt.Thing):
             return "continue", capture_id
 
         try:
-            turning = _get_peak_turning_point(sharpnesses)
+            if method == "quadratic":
+                turning = _get_peak_turning_point(sharpnesses)
+            else:
+                turning = _get_peak_gaussian(sharpnesses)
         except NotAPeakError:
             return "continue", capture_id
 
@@ -856,3 +866,57 @@ def _count_turning_points(sharpnesses: np.ndarray) -> int:
     d_sharpnesses = d_sharpnesses[prominent]
     # count the sign changes
     return int(np.sum(d_sharpnesses[1:] * d_sharpnesses[:-1] < 0))
+
+
+def _gaussian(
+    x: NDArray, amplitude: float, centre: float, sigma: float, baseline: float
+) -> NDArray:
+    """Return a Gaussian fit."""
+    return amplitude * np.exp(-((x - centre) ** 2) / (2 * sigma**2)) + baseline
+
+
+def _get_peak_gaussian(sharpnesses: np.ndarray) -> float:
+    """Get the turning point for a sharpnesses in a z-stack.
+
+    :param sharpnesses: A numpy array of sharpnesses
+    :return: The x value of the turning point where x-axis is 0 to N-1 for the N
+        sharpness values
+
+    :raise NotAPeakError: If the fit doesn't succeed or fails various checks.
+    """
+    x = np.arange(len(sharpnesses))
+
+    # Initial estimation of Gaussian parameters
+    amplitude_0 = np.max(sharpnesses) - np.min(sharpnesses)
+    turning_point_0 = np.argmax(sharpnesses)
+    sigma_0 = len(sharpnesses) / 4
+    baseline_0 = np.min(sharpnesses)
+
+    # Attempt a fit, raising an error if function can't be fitted
+    try:
+        popt, pcov = curve_fit(
+            _gaussian,
+            x,
+            sharpnesses,
+            p0=[amplitude_0, turning_point_0, sigma_0, baseline_0],
+            maxfev=10000,
+        )
+    except RuntimeError:
+        raise NotAPeakError("Gaussian fit failed.") from RuntimeError
+
+    amplitude, turning_point, sigma, baseline = popt
+
+    # A series of tests on the results, to ensure the right shape
+    if amplitude <= 0:
+        raise NotAPeakError("Not a peak (amplitude <= 0).")
+
+    if sigma <= 0:
+        raise NotAPeakError("Invalid Gaussian width.")
+
+    turning_point_std = np.sqrt(pcov[1, 1])  # variance of mu
+
+    # 95% confidence interval
+    if turning_point_std > 0.5:
+        raise NotAPeakError("Not confident in the Gaussian.")
+
+    return float(turning_point)
