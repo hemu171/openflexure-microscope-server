@@ -75,6 +75,9 @@ export default {
       if (!this.timelapseData.thumbnail) {
         return "/titleiconpink.svg";
       }
+      if (this.timelapseData.thumbnail.includes("thumbnail")) {
+        return `${this.$store.getters.baseUri}/data/video_recorder/${this.timelapseData.name}/${this.timelapseData.thumbnail}`;
+      }
       return `${this.$store.getters.baseUri}/data/timelapse/${this.timelapseData.name}/${this.timelapseData.thumbnail}`;
     },
   },

@@ -23,7 +23,8 @@
         "timelapse": "openflexure_microscope_server.things.timelapse:TimeLapseThing",
         "stage_measure": "openflexure_microscope_server.things.stage_measure:RangeofMotionThing",
         "bg_color_channels_luv": "openflexure_microscope_server.things.background_detect:ColourChannelDetectLUV",
-        "bg_channel_deviations_luv": "openflexure_microscope_server.things.background_detect:ChannelDeviationLUV"
+        "bg_channel_deviations_luv": "openflexure_microscope_server.things.background_detect:ChannelDeviationLUV",
+        "video_recorder": "openflexure_microscope_server.things.video:VideoThing" 
     },
     "settings_folder": "/var/openflexure/settings/",
     "application_config": {

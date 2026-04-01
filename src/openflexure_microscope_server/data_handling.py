@@ -115,7 +115,7 @@ class BaseAcquisitionData(BaseModel):
         return value
 
     @field_serializer("duration")
-    def serialize_timedelta(self, value: Optional[timedelta]) -> str:
+    def serialize_timedelta(self, value: Optional[timedelta|float]) -> str:
         """Serialise timedelta to Hrs:Min:Sec format.
 
         :param value: Timedelta to serialise.
@@ -123,7 +123,7 @@ class BaseAcquisitionData(BaseModel):
         """
         if value is None:
             return "Unknown"
-        total_secs = int(value.total_seconds())
+        total_secs = value if isinstance(value, float) else int(value.total_seconds())
         hrs = total_secs // 3600
         mins = (total_secs % 3600) // 60
         secs = total_secs % 60

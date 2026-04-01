@@ -29,8 +29,8 @@ from typing import Annotated, Any, Iterator, Literal, Mapping, Optional, Self
 
 import numpy as np
 from picamera2 import Picamera2
-from picamera2.encoders import MJPEGEncoder
-from picamera2.outputs import Output
+from picamera2.encoders import H264Encoder, MJPEGEncoder
+from picamera2.outputs import FileOutput, Output
 from PIL import Image
 from pydantic import BaseModel, BeforeValidator
 
@@ -513,6 +513,22 @@ class StreamingPiCamera2(BaseCamera):
 
             # Adding a sleep to prevent camera getting confused by rapid commands
             time.sleep(self._sensor_info.short_pause)
+
+    @lt.action
+    def record_video(
+            self,
+            filename: str,
+            duration: float) -> str:
+    
+        with self._streaming_picamera(pause_stream=False) as cam:
+            encoder = H264Encoder(100_000_000)
+
+            # Attach encoder to existing pipeline
+            cam.start_encoder(encoder, filename+".h264", name="main")
+            time.sleep(duration)
+            cam.stop_encoder(encoder)
+
+        return filename
 
     @lt.action
     def discard_frames(self) -> None:

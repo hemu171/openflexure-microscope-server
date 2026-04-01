@@ -84,9 +84,16 @@
           />
 
           <timelapse-card
-            v-else
+            v-else-if="item.type === 'timelapse'"
             :timelapse-data="item"
             :timelapses-uri="timelapsesUri"
+            @update-requested="updateGallery"
+          />
+
+          <timelapse-card
+            v-else
+            :timelapse-data="item"
+            :timelapses-uri="videoUri"
             @update-requested="updateGallery"
           />
         </div>
@@ -127,6 +134,7 @@ export default {
     return {
       scans: [],
       timelapses: [],
+      videos: [],
       ongoing: null,
       selectedScan: null,
       galleryMode: "all",
@@ -142,6 +150,9 @@ export default {
     timelapsesUri() {
       return this.thingPropertyUrl("timelapse", "timelapses");
     },
+    videoUri() {
+      return this.thingPropertyUrl("video_recorder", "videos");
+    },
     galleryItems() {
       if (this.galleryMode === "scans") {
         return this.scans;
@@ -150,7 +161,7 @@ export default {
         return this.timelapses;
       }
       // "all"
-      return [...this.scans, ...this.timelapses].sort((a, b) => b.modified - a.modified);
+      return [...this.scans, ...this.timelapses, ...this.videos].sort((a, b) => b.modified - a.modified);
     },
     galleryEmpty() {
       return this.galleryItems.length === 0;
@@ -254,10 +265,20 @@ export default {
         timelapses.sort((a, b) => b.modified - a.modified);
         this.timelapses = timelapses;
         this.ongoing = timelapseInfo.ongoing;
+        const videoInfo = await this.readThingProperty("video_recorder", "videos");
+        const videos = videoInfo.videos || [];
+        videos.forEach((tl, index) => {
+          tl.type = "video";
+          tl.id = tl.name || `video_${index}`;
+        });
+        videos.sort((a, b) => b.modified - a.modified);
+        this.videos = videos;
+        this.ongoing = timelapseInfo.ongoing;
       } catch (err) {
         console.error("Failed to update gallery", err);
         this.scans = [];
         this.timelapses = [];
+        this.videos = [];
       }
     },
     isOngoing(name) {

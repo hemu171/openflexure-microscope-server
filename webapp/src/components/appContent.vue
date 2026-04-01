@@ -90,6 +90,7 @@ import scanListContent from "./tabContentComponents/scanListContent.vue";
 import settingsContent from "./tabContentComponents/settingsContent.vue";
 import slideScanContent from "./tabContentComponents/slideScanContent.vue";
 import timelapseContent from "./tabContentComponents/timelapseContent.vue";
+import videoContent from "./tabContentComponents/videoContent.vue";
 import viewContent from "./tabContentComponents/viewContent.vue";
 import { markRaw } from "vue";
 import { eventBus } from "../eventBus.js";
@@ -173,6 +174,13 @@ export default {
           icon: "save_clock",
           component: markRaw(timelapseContent),
           requiredThings: ["timelapse"],
+        },
+        {
+          id: "video",
+          title: "Video",
+          icon: "video_camera_back_add",
+          component: markRaw(videoContent),
+          requiredThings: ["video_recorder"],
         },
         {
           id: "scan-list",
