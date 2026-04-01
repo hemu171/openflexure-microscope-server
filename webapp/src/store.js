@@ -10,7 +10,7 @@ function getOriginFromLocation() {
   if (origin) {
     return origin;
   } else {
-    return url.origin;
+    return `${url.origin}/api/v3`;
   }
 }
 
@@ -69,7 +69,7 @@ export default createStore({
     appTheme: "system",
     disableStream: false,
     // The origin to use if overriding with dev tools
-    overrideOrigin: "http://microscope.local:5000",
+    overrideOrigin: "http://microscope.local:5000/api/v3",
     // The step sizes for navigation via control pane/keys presses
     navigationStepSize: {
       x: 200,
