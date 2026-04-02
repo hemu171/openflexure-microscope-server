@@ -453,7 +453,10 @@ class StreamingPiCamera2(BaseCamera):
         """
         # Crop the camera stream to 2800 pixels, centred on the sensor
         controls = self._get_persistent_controls()
-        controls["ScalerCrop"] = [628, 120, 2800, 2800]
+        self._sensor_mode = {
+            "output_size": (4056, 3040),
+            "bit_depth": 12,
+        }
         # Buffer count can't be negative, zero, or too high.
         if buffer_count < 1 or buffer_count > 8:
             # 8 is slightly arbitrary. 6 is the PiCamera default for video
@@ -476,6 +479,9 @@ class StreamingPiCamera2(BaseCamera):
                 )
                 stream_config["buffer_count"] = buffer_count
                 picam.configure(stream_config)
+                picam.set_controls({
+                    "ScalerCrop": [628, 120, 2800, 2800]
+                })
                 LOGGER.info("Starting picamera MJPEG stream...")
                 stream_name = "lores" if main_resolution[0] > 1280 else "main"
                 picam.start_recording(
