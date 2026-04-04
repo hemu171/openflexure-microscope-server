@@ -330,9 +330,11 @@ class AccRepThing(lt.Thing):
 
         self._autofocus.looping_autofocus(dz=1200)
 
-        for _ in range(repeats):
+        for num_repeat in range(repeats):
             x_move, y_move = _get_move(move_mode, x_size, y_size, step_size, radius)
-            move_factors = self.prep_start(x_move=x_move, y_move=y_move)
+            if num_repeat == 0 and move_mode == "fixed" or move_mode != "fixed":
+                self.logger.info("Prepping start.")
+                move_factors = self.prep_start(x_move=x_move, y_move=y_move)
 
             start_img1 = self.move_and_image(
                 x_move=x_move,
