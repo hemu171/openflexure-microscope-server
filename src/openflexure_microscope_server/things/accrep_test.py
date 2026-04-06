@@ -223,7 +223,7 @@ class AccRepThing(lt.Thing):
             x_factor = x_move / abs(x_move)
             y_factor = y_move / abs(y_move)
         move_factors = []
-        for i in [-200, 200]:
+        for i in [-250, 250]:
             self._stage.move_relative(x=int(i * x_factor), y=int(i * y_factor))
             move_factors.append([int(i * x_factor), int(i * y_factor)])
         return move_factors[1]
@@ -244,7 +244,6 @@ class AccRepThing(lt.Thing):
         starter: Literal[1, 2],
         backlash: bool,
         backlash_steps: list[int],
-        move_mode: str,
     ) -> npt.ArrayLike:
         """Capture an image and move a given step size and capture a second image. Displacement in pixels between the two images is calculated.
 
@@ -253,25 +252,15 @@ class AccRepThing(lt.Thing):
         :param data: A class object for tracking data.
         :param starter: Specifies whether the first or second image is the starting position.
         :param backlash: If true, the move will account for backlash.
+        :param backlash_steps: X and Y steps taken to account for backlash.
         :return: The image of the starting position. This is specified by starter param.
         """
         image1 = self.capture_image()
         if backlash:
-            if move_mode == "random_direction":
-                self._stage.move_relative(
-                    x=x_move - backlash_steps[0], y=y_move - backlash_steps[1]
-                )
-                self._stage.move_relative(x=backlash_steps[0], y=backlash_steps[1])
-            if move_mode in ["fixed", "random_step"]:
-                fixed_backlash_dir = _backlash_dir(x_move=x_move, y_move=y_move)
-                self._stage.move_relative(
-                    x=x_move + (fixed_backlash_dir["x"] * 200),
-                    y=y_move + (fixed_backlash_dir["y"] * 200),
-                )
-                self._stage.move_relative(
-                    x=(fixed_backlash_dir["x"] * 200 * -1),
-                    y=(fixed_backlash_dir["y"] * 200 * -1),
-                )
+            self._stage.move_relative(
+                x=x_move - backlash_steps[0], y=y_move - backlash_steps[1]
+            )
+            self._stage.move_relative(x=backlash_steps[0], y=backlash_steps[1])
         else:
             self._stage.move_relative(x=x_move, y=y_move)
         if abs(x_move) > 1000 or abs(y_move) > 1000:
