@@ -1,6 +1,7 @@
 """Module contains the required functions and methods to carry out accuracy, repeatability and drift tests on the OFM stage."""
 
 import json
+import os
 import time
 from typing import Mapping, Optional
 
@@ -26,6 +27,7 @@ class DriftTracker:
         initial_stage_pos: Mapping[str, int],
         time_period: int | float,
         interval: int | float,
+        image_interval: int | float,
         timestamps: Optional[list[float]] = None,
         new_stage_pos: Mapping[str, int] | None = None,
         correlations: Optional[list[list[float]]] = None,
@@ -35,6 +37,7 @@ class DriftTracker:
         self.new_stage_pos = new_stage_pos
         self.time_period = time_period
         self.interval = interval
+        self.image_interval = image_interval
         self.timestamps = timestamps if timestamps is not None else []
         self.correlations = correlations if correlations is not None else []
 
@@ -48,6 +51,7 @@ def save_data(data: DriftTracker, path: str) -> dict:
         "interval": data.interval,
         "timestamps": data.timestamps,
         "correlations": data.correlations,
+        "image_interval": data.image_interval,
     }
 
     with open(path, "w", encoding="utf-8") as f:
@@ -137,6 +141,7 @@ class DriftThing(lt.Thing):
             initial_stage_pos=self._stage.position,
             time_period=period,
             interval=interval,
+            image_interval=image_interval,
         )
 
         self.logger.info(
@@ -149,6 +154,9 @@ class DriftThing(lt.Thing):
         drift_path = "/var/openflexure/drift_test"
 
         path = file_manager(path=drift_path, test_name="driftTest")
+
+        if not os.path.exists(f"{path}/tracked_images"):
+            os.makedirs(f"{path}/tracked_images")
 
         self.logger.info("Gathering microscope information.")
         _gather_scope_data(note=note, filepath=path)
@@ -168,7 +176,7 @@ class DriftThing(lt.Thing):
             )
             if track_capture and capture_count % image_interval == 0:
                 self._cam.capture_and_save(
-                    jpeg_path=f"{path}/img_cor{str(capture_count)}.jpeg"
+                    jpeg_path=f"{path}/tracked_images/img_cor{str(capture_count)}.jpeg"
                 )
             capture_count += 1
             self.logger.info("Measurement complete.")
