@@ -501,7 +501,6 @@ class RangeofMotionThing(lt.Thing):
                 abs_min_offset=abs_min_offset,
             )
             parasitic_motion = _parasitic_motion_detected(movement, offset)
-            self.logger.info(f"Offset measured as {int(offset[axis])}")
             self._rom_data.record_movement(self._stage.position, offset)
 
             if abs(offset[axis]) < abs_min_offset or parasitic_motion:
@@ -530,7 +529,7 @@ class RangeofMotionThing(lt.Thing):
             fov_perc=SMALL_STEP, axis=axis, direction=-direction
         )
 
-        max_moves = int(1.5 * BIG_STEP / SMALL_STEP)
+        max_moves = int(2 * BIG_STEP / SMALL_STEP)
         # minimum number of pixels for motion to be detected as reliable
         motion_minimum = abs(movement[axis] * DETECT_MOTION_TOL)
 
@@ -577,12 +576,40 @@ class RangeofMotionThing(lt.Thing):
 
         # Take image before move
         before_img = self._cam.grab_as_array()
-        # Move and autofocus if required
+
+        # Determine movement axis
+        axis = _axis_from_movement_dict(movement)
+
+        if len(self._rom_data.stage_coords) >= 3:
+            try:
+                # Convert movement to stage coordinates
+                stage_movement = self._csm.convert_image_to_stage_coordinates(
+                    **movement
+                )
+
+                z_disp = self._rom_data.predict_z_displacement(
+                    axis=axis,
+                    stage_movement=stage_movement,
+                    stage_position=self._stage.position,
+                )
+
+                # Apply Z correction first
+                self._stage.move_relative(z=z_disp)
+
+            except Exception as e:
+                self.logger.warning(f"Z prediction failed, skipping correction: {e}")
+
+        # Always perform XY move
         self._csm.move_in_image_coordinates(**movement)
+
+        # Autofocus if required
         if perform_autofocus:
             self._autofocus.looping_autofocus(dz=800)
+
         # Take image and calculate offset
         offset = self._offset_from(before_img)
+        log_offset = {k: round(v) for k, v in offset.items()}
+        self.logger.info(f"Offset: {log_offset}, Movement: {movement}")
 
         if max_autofocus_repeats > 0:
             axis = _axis_from_movement_dict(movement)
@@ -596,6 +623,8 @@ class RangeofMotionThing(lt.Thing):
                 self._autofocus.looping_autofocus(dz=800)
                 # Re-take image and calculate offset
                 offset = self._offset_from(before_img)
+                log_offset = {k: round(v) for k, v in offset.items()}
+                self.logger.info(f"Offset: {log_offset}, Movement: {movement}")
                 parasitic_motion = _parasitic_motion_detected(movement, offset)
                 if af_repeats >= max_autofocus_repeats:
                     # break if the maximum number of tries are exceeded.
