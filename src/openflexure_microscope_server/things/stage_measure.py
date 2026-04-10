@@ -16,7 +16,7 @@ this is 10% of the expected motion is the measured axis.
 import time
 from copy import copy
 from threading import Lock
-from typing import Any, Literal, Mapping, Optional, overload
+from typing import Any, Literal, Mapping, Optional
 
 import numpy as np
 
@@ -36,6 +36,10 @@ BIG_STEP = 200
 
 PARASITIC_MOTION_TOL = 0.1
 DETECT_MOTION_TOL = 0.65
+# DETECT_MOTION_TOL is the lower limit for correlations to be successful
+DETECT_MOTION_LIMIT = 2
+# DETECT_MOTION_LIMIT is the upper limit for correlations to be successful
+# It is the factor to multiply DETECT_MOTION_TOL by to find the upper limit
 
 
 class RomDataTracker:
@@ -501,12 +505,16 @@ class RangeofMotionThing(lt.Thing):
                 abs_min_offset=abs_min_offset,
             )
             parasitic_motion = _parasitic_motion_detected(movement, offset)
-            self.logger.info(f"Offset measured as {int(offset[axis])}")
             self._rom_data.record_movement(self._stage.position, offset)
 
-            if abs(offset[axis]) < abs_min_offset or parasitic_motion:
-                # If the offset is below the abs min offset, or significant
-                # parasitic motion is detected then the edge has been found.
+            if (
+                abs(offset[axis]) < abs_min_offset
+                or abs(offset[axis]) > abs_min_offset * DETECT_MOTION_LIMIT
+                or parasitic_motion
+            ):
+                # If the offset is below the abs min offset, above the min offset
+                # * DETECT_MOTION_LIMIT, or significant parasitic motion is detected,
+                # then the edge has been found.
                 self.logger.info("Edge has been found.")
                 return False
         # If we reached here the stage is still moving fine
@@ -530,7 +538,7 @@ class RangeofMotionThing(lt.Thing):
             fov_perc=SMALL_STEP, axis=axis, direction=-direction
         )
 
-        max_moves = int(1.5 * BIG_STEP / SMALL_STEP)
+        max_moves = int(2 * BIG_STEP / SMALL_STEP)
         # minimum number of pixels for motion to be detected as reliable
         motion_minimum = abs(movement[axis] * DETECT_MOTION_TOL)
 
@@ -544,7 +552,6 @@ class RangeofMotionThing(lt.Thing):
                 movement=movement, perform_autofocus=run_autofocus
             )
 
-            self.logger.info(f"Offset measured as {int(abs(offset[axis]))}")
             if abs(offset[axis]) > motion_minimum:
                 self.logger.info("Motion detected.")
                 return
@@ -577,18 +584,50 @@ class RangeofMotionThing(lt.Thing):
 
         # Take image before move
         before_img = self._cam.grab_as_array()
-        # Move and autofocus if required
+
+        # Determine movement axis
+        axis = _axis_from_movement_dict(movement)
+
+        if len(self._rom_data.stage_coords) >= 3:
+            try:
+                # Convert movement to stage coordinates
+                stage_movement = self._csm.convert_image_to_stage_coordinates(
+                    **movement
+                )
+
+                z_disp = self._rom_data.predict_z_displacement(
+                    axis=axis,
+                    stage_movement=stage_movement,
+                    stage_position=self._stage.position,
+                )
+
+                # Apply Z correction first
+                self._stage.move_relative(z=z_disp)
+
+            except Exception as e:
+                self.logger.warning(f"Z prediction failed, skipping correction: {e}")
+
+        # Always perform XY move
         self._csm.move_in_image_coordinates(**movement)
+
+        # Autofocus if required
         if perform_autofocus:
             self._autofocus.looping_autofocus(dz=800)
+
         # Take image and calculate offset
         offset = self._offset_from(before_img)
+        log_offset = {k: round(v) for k, v in offset.items()}
+        self.logger.info(f"Offset: {log_offset}, Movement: {movement}")
 
         if max_autofocus_repeats > 0:
             axis = _axis_from_movement_dict(movement)
             af_repeats = 0
             parasitic_motion = _parasitic_motion_detected(movement, offset)
-            while abs(offset[axis]) < abs_min_offset or parasitic_motion:
+            while (
+                abs(offset[axis]) < abs_min_offset
+                or abs(offset[axis]) > DETECT_MOTION_LIMIT * abs_min_offset
+                or parasitic_motion
+            ):
                 af_repeats += 1
                 self.logger.info(
                     f"Motion not detected. Refocusing to check. Attempt {af_repeats}/3."
@@ -596,6 +635,8 @@ class RangeofMotionThing(lt.Thing):
                 self._autofocus.looping_autofocus(dz=800)
                 # Re-take image and calculate offset
                 offset = self._offset_from(before_img)
+                log_offset = {k: round(v) for k, v in offset.items()}
+                self.logger.info(f"Offset: {log_offset}, Movement: {movement}")
                 parasitic_motion = _parasitic_motion_detected(movement, offset)
                 if af_repeats >= max_autofocus_repeats:
                     # break if the maximum number of tries are exceeded.
@@ -626,44 +667,19 @@ class RangeofMotionThing(lt.Thing):
         return {"x": offset[1], "y": offset[0]}
 
 
-# The number of return arguments depends on if return_other is True or False
-# let MyPy know with overloads typed to Literal[False] and Literal[True].
-@overload
-def _axis_from_movement_dict(
-    movement: Mapping[str, float], return_other: Literal[False]
-) -> str: ...
-@overload
-def _axis_from_movement_dict(
-    movement: Mapping[str, float], return_other: Literal[True]
-) -> tuple[str, str]: ...
-
-
-# Overload the case where return_other is not specified, this is needed
-# because MyPy doesn't see that return other's default is `False` and use
-# the `Literal[False]` overload.
-@overload
-def _axis_from_movement_dict(movement: Mapping[str, float]) -> str: ...
-
-
 # Finally The function.
-def _axis_from_movement_dict(
-    movement: Mapping[str, float], return_other: bool = False
-) -> str | tuple[str, str]:
+def _axis_from_movement_dict(movement: Mapping[str, float]) -> Literal["x", "y"]:
     """Return the axis that a given movement dictionary moves in.
 
     For example: ``_axis_from_movement_dict({"x": 10, "y":0})`` will return ``x``.
 
     :param movement: The movement dictionary.
-    :param return_other: If True return a tuple with the first value being the movement
-        axis and the second being the other axis. Default is False
-    :return: The movement axis (and optionally the other axis) as strings.
+    :return: The movement axis as string.
     """
     # Not exclusive or, this errors if both axes are zero or neither axes are zero.
     if not ((movement["x"] == 0) ^ (movement["y"] == 0)):
         raise ValueError("Either x or y movement should be zero, but not both.")
 
-    if return_other:
-        return ("y", "x") if movement["x"] == 0 else ("x", "y")
     return "y" if movement["x"] == 0 else "x"
 
 
@@ -677,7 +693,8 @@ def _parasitic_motion_detected(
     :return: True if too much parasitic motion is detects. False if movement is as
         expected.
     """
-    movement_axis, other_axis = _axis_from_movement_dict(movement, return_other=True)
+    movement_axis = _axis_from_movement_dict(movement)
+    other_axis = "y" if movement_axis == "x" else "x"
     parasitic_motion = abs(offset[other_axis])
     max_parasitic_motion = abs(movement[movement_axis] * PARASITIC_MOTION_TOL)
     return parasitic_motion > max_parasitic_motion
