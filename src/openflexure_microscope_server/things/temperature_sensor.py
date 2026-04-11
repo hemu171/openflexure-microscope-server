@@ -1,5 +1,7 @@
 """Thing for interfaceing with MCP9808 temperature sensors."""
 
+import json
+import time
 from types import TracebackType
 from typing import Optional, Type
 
@@ -8,6 +10,8 @@ import busio
 from adafruit_mcp9808 import MCP9808
 
 import labthings_fastapi as lt
+
+from .stage_creep_test import file_manager
 
 
 class TemperatureSensors(lt.Thing):
@@ -55,3 +59,42 @@ class TemperatureSensors(lt.Thing):
         temps_list = [sensor.temperature for sensor in self.sensors]
         self.logger.info(f"Current temperature(s): {temps_list}")
         return temps_list
+
+    def get_cpu_temp(self) -> float:
+        """Return the CPU temperature from a Raspberry Pi."""
+        with open("/sys/class/thermal/thermal_zone0/temp", "r") as f:
+            temp = float(f.read()) / 1000  # convert millidegree to degree
+        self.logger.info(temp)
+        return temp
+
+    @lt.action
+    def monitor_temperature(self, duration: int, interval: int) -> None:
+        """Monitor and save temperature readings over a given duration at a regular interval.
+
+        This uses external MCP9808 sensors and the CPU temperature from a Raspberry Pi.
+
+        :param duration: Time in minutes that the temperature is monitored.
+        :param interval: Time in seconds between temperature readings.
+        """
+        save_path = file_manager(
+            path="/var/openflexure/temp_monitoring", test_name="tempMonitor"
+        )
+        temp_list = []
+        cpu_temps = []
+        timestamps = []
+        t_end = time.time() + (60 * duration)
+        while time.time() < t_end:
+            temp_list.append(self.read_sensors())
+            cpu_temps.append(self.get_cpu_temp())
+            timestamps.append(time.time())
+            time.sleep(interval)
+
+        temp_data = {}
+        temp_data["temperatures"] = temp_list
+        temp_data["cpu_temps"] = cpu_temps
+        temp_data["timestamps"] = timestamps
+        temp_data["duration"] = duration
+        temp_data["interval"] = interval
+
+        with open(f"{save_path}/TempMonitorData.json", "w", encoding="utf-8") as f:
+            json.dump(temp_data, f, ensure_ascii=False, indent=4)
