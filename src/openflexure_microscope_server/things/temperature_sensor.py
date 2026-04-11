@@ -54,17 +54,24 @@ class TemperatureSensors(lt.Thing):
         pass
 
     @lt.action
-    def read_sensors(self) -> list[float]:
-        """Return temperature from each connected sensor."""
+    def read_sensors(self, measure_cpu: bool) -> tuple[list[float], float]:
+        """Return temperature from each connected sensor.
+
+        :param measure_cpu: If true, the CPU temperature is saved. Otherwise, CPU temperature is saved as 0.
+        :return: Temperatures measured from external sensors and optionally the CPU temperature.
+        """
         temps_list = [sensor.temperature for sensor in self.sensors]
+        cpu_temp = 0
+        if measure_cpu:
+            cpu_temp = self.get_cpu_temp()
         self.logger.info(f"Current temperature(s): {temps_list}")
-        return temps_list
+        return temps_list, cpu_temp
 
     def get_cpu_temp(self) -> float:
         """Return the CPU temperature from a Raspberry Pi."""
         with open("/sys/class/thermal/thermal_zone0/temp", "r") as f:
             temp = float(f.read()) / 1000  # convert millidegree to degree
-        self.logger.info(temp)
+        self.logger.info(f"CPU Temperature: {temp}")
         return temp
 
     @lt.action
@@ -84,8 +91,9 @@ class TemperatureSensors(lt.Thing):
         timestamps = []
         t_end = time.time() + (60 * duration)
         while time.time() < t_end:
-            temp_list.append(self.read_sensors())
-            cpu_temps.append(self.get_cpu_temp())
+            measurement = self.read_sensors(measure_cpu=True)
+            temp_list.append(measurement[0])
+            cpu_temps.append(measurement[1])
             timestamps.append(time.time())
             time.sleep(interval)
 
