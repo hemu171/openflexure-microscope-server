@@ -91,7 +91,13 @@ class StageCreepThing(lt.Thing):
         return np.array(Image.open(test_jpeg.open()))
 
     def creep_test_axis(
-        self, step_size: dict[str, int], interval: int, axis_time: int, path: str
+        self,
+        step_size: dict[str, int],
+        interval: int,
+        axis_time: int,
+        path: str,
+        track_capture: bool,
+        image_interval: int,
     ) -> tuple[list[float], list[float]]:
         """Measure the stage creep in a single axis.
 
@@ -107,8 +113,11 @@ class StageCreepThing(lt.Thing):
         starting_image = self._capture_image(
             image_path=f"{path}/img_{time.time()}_start", save=True
         )
+        if track_capture:
+            os.makedirs(f"{path}/tracked_images/x_{step_size['x']}_y_{step_size['y']}")
         correlations = []
         timestamps = []
+        capture_count = 1
         while time.time() < t_end:
             time.sleep(interval)
             image2 = self._capture_image()
@@ -121,12 +130,22 @@ class StageCreepThing(lt.Thing):
             )
             correlations.append(list(offset))
             timestamps.append(time.time())
+            if track_capture and capture_count % image_interval == 0:
+                self._cam.capture_and_save(
+                    jpeg_path=f"{path}/tracked_images/x_{step_size['x']}_y_{step_size['y']}/img_cor{str(capture_count)}.jpeg"
+                )
+            capture_count += 1
         self._capture_image(image_path=f"{path}/img_{time.time()}_end", save=True)
         return correlations, timestamps
 
     @lt.action
     def perform_creep_test(
-        self, interval: int, axis_time: int, step_size: int, note: str
+        self,
+        interval: int,
+        axis_time: int,
+        step_size: int,
+        note: str,
+        image_interval: int = 5,
     ) -> None:
         """Measure creep of the microscope after a given step size in all 4 directions.
 
@@ -141,6 +160,9 @@ class StageCreepThing(lt.Thing):
         stage_creep_path = "/var/openflexure/stageCreep_test"
 
         path = file_manager(path=stage_creep_path, test_name="stageCreepTest")
+
+        if not os.path.exists(f"{path}/tracked_images"):
+            os.makedirs(f"{path}/tracked_images")
 
         self.logger.info("Gathering microscope information.")
         _gather_scope_data(note=note, filepath=path)
@@ -162,6 +184,8 @@ class StageCreepThing(lt.Thing):
                     interval=interval,
                     axis_time=axis_time,
                     path=path,
+                    track_capture=True,
+                    image_interval=image_interval,
                 )
 
                 data_dict[key]["correlations"] = cors
@@ -174,6 +198,7 @@ class StageCreepThing(lt.Thing):
         data_dict["step_size"] = step_size
         data_dict["interval"] = interval
         data_dict["time"] = axis_time
+        data_dict["image_interval"] = image_interval
 
         with open(f"{path}/stageCreepData.json", "w", encoding="utf-8") as f:
             json.dump(data_dict, f, ensure_ascii=False, indent=4)
