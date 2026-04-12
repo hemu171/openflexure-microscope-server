@@ -332,7 +332,6 @@ class AccRepThing(lt.Thing):
                 starter=1,
                 backlash=True,
                 backlash_steps=move_factors,
-                move_mode=move_mode,
             )
             start_img2 = self.move_and_image(
                 x_move=-x_move,
@@ -341,7 +340,6 @@ class AccRepThing(lt.Thing):
                 starter=2,
                 backlash=True,
                 backlash_steps=move_factors,
-                move_mode=move_mode,
             )
 
             _compare_start_pos(image1=start_img1, image2=start_img2, data=data)
