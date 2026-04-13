@@ -1016,24 +1016,56 @@ def test_invalid_capture_res_raises(bad_res, match_err):
     with pytest.raises(ValueError, match=match_err):
         CaptureParams(images_dir="dummy", save_resolution=bad_res)
 
+
 @pytest.mark.parametrize(
-    ("images_to_save", "extra_images_after_stack", "sharpest_index", "min_images_to_test", "expected_extra"),
+    (
+        "images_to_save",
+        "extra_images_after_stack",
+        "sharpest_index",
+        "min_images_to_test",
+        "expected_extra",
+    ),
     [
-        (1, 2, 0, 3, 0),   # 1 capture, 3 images tested, sharpest image is first. No extra images needed
-        (1, 2, 1, 3, 1),   # 1 capture, 3 images tested, sharpest image is second. One extra image needed
-        (1, 2, 2, 3, 2),   # 1 capture, 3 images tested, sharpest image is last. Full list of extra images needed
-        (3, 2, 1, 3, 2),   # all images in the stack are used, need to extend by all the extra images
+        (
+            1,
+            2,
+            0,
+            3,
+            0,
+        ),  # 1 capture, 3 images tested, sharpest image is first. No extra images needed
+        (
+            1,
+            2,
+            1,
+            3,
+            1,
+        ),  # 1 capture, 3 images tested, sharpest image is second. One extra image needed
+        (
+            1,
+            2,
+            2,
+            3,
+            2,
+        ),  # 1 capture, 3 images tested, sharpest image is last. Full list of extra images needed
+        (
+            3,
+            2,
+            1,
+            3,
+            2,
+        ),  # all images in the stack are used, need to extend by all the extra images
         (5, 1, 2, 7, 0),
         (7, 2, 6, 7, 5),
-    ]
+    ],
 )
 def test_adds_post_peak_images_combinations(
-    autofocus_thing, mocker,
+    autofocus_thing,
+    mocker,
     images_to_save,
     extra_images_after_stack,
     sharpest_index,
     min_images_to_test,
-    expected_extra
+    expected_extra,
 ):
     """Ensure that different combinations of stack parameters extend the base stack if needed.
 
@@ -1044,7 +1076,7 @@ def test_adds_post_peak_images_combinations(
         stack_dz=10,
         images_to_save=images_to_save,
         min_images_to_test=min_images_to_test,
-        extra_images_after_stack=extra_images_after_stack
+        extra_images_after_stack=extra_images_after_stack,
     )
 
     # Create initial captures
@@ -1054,7 +1086,7 @@ def test_adds_post_peak_images_combinations(
     # Counter for new capture IDs
     new_capture_ids = iter(range(100, 200))
 
-    def fake_capture(*args, **kwargs):
+    def fake_capture(*args, **kwargs):  # noqa: ARG001
         cap_id = next(new_capture_ids)
         return mock_capture(cap_id, 1)
 
@@ -1071,6 +1103,7 @@ def test_adds_post_peak_images_combinations(
     )
     assert autofocus_thing.capture_stack_image.call_count == expected_extra
     assert autofocus_thing._stage.move_relative.call_count == expected_extra
+
 
 def test_stops_at_max_images(autofocus_thing, mocker):
     """Ensure that extra images after stack can't exceed the max_images_to_test for safety of samples."""
@@ -1095,7 +1128,7 @@ def test_stops_at_max_images(autofocus_thing, mocker):
     sharpest_index = 3
 
     autofocus_thing.capture_stack_image = mocker.Mock(
-        side_effect=lambda *a, **k: mock_capture(randint(100, 200), 1)
+        side_effect=lambda *_a, **_k: mock_capture(randint(100, 200), 1)
     )
     autofocus_thing._stage.move_relative = mocker.Mock()
 

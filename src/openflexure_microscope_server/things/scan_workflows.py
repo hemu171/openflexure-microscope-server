@@ -875,7 +875,7 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
             min_images_to_test=7,
             extra_images_after_stack=self.extra_images_after_stack,
             check_turning_points=False,
-            img_undershoot=1
+            img_undershoot=1,
         )
 
     def _build_scan_settings(self, base_kwargs: dict) -> CChipScanSettingsModel:
