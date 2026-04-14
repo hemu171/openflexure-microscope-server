@@ -351,11 +351,10 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
 
     # Stacking settings
 
-    stack_images_to_save: int = lt.setting(default=1, ge=1, le=9)
-    """The number of images to save in a stack.
-
-    Defaults to 1 unless you need to see either side of focus
-    """
+    images_before_focus: int = lt.setting(default=0, ge=0, readonly=False)
+    """The number of images before the focus to save."""
+    images_after_focus: int = lt.setting(default=0, ge=0, readonly=False)
+    """The number of images after the focus to save."""
 
     stack_min_images_to_test: int = lt.setting(
         default=9, ge=MIN_TEST_IMAGE_COUNT, le=MAX_TEST_IMAGE_COUNT
@@ -463,26 +462,10 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
         # Set the Thing property to the coerced value
         self.stack_min_images_to_test = min_images_to_test
 
-        # Coerce the images to save parameter to be odd, and less than
-        # min_images_to_save
-        images_to_save = self.stack_images_to_save
-        if images_to_save > min_images_to_test:
-            self.logger.warning(
-                f"Cannot save {images_to_save} images as this above the minimum "
-                f"number to test. Setting images to save to {MAX_TEST_IMAGE_COUNT}."
-            )
-            images_to_save = min_images_to_test
-        elif images_to_save % 2 == 0:
-            images_to_save += 1
-            self.logger.warning(
-                f"Images to save should be odd, setting to {images_to_save}."
-            )
-        # Set the Thing property to the coerced value
-        self.stack_images_to_save = images_to_save
-
         return SmartStackParams(
             stack_dz=self.stack_dz,
-            images_to_save=self.stack_images_to_save,
+            images_before_focus=self.images_before_focus,
+            images_after_focus=self.images_after_focus,
             min_images_to_test=self.stack_min_images_to_test,
             save_on_failure=not self.skip_background,
         )
@@ -594,9 +577,6 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
                     self, "overlap", label="Image Overlap (0.1-0.7)", step=0.05
                 ),
                 property_control_for(
-                    self, "stack_images_to_save", label="Images in Stack to Save"
-                ),
-                property_control_for(
                     self,
                     "stack_min_images_to_test",
                     label="Minimum number of images to test for focus",
@@ -609,6 +589,12 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel]):
                 ),
                 property_control_for(
                     self, "max_range", label="Maximum Distance (steps)", step=1000
+                ),
+                property_control_for(
+                    self, "images_before_focus", label="Images to save before focus"
+                ),
+                property_control_for(
+                    self, "images_after_focus", label="Images to save after focus"
                 ),
                 property_control_for(
                     self, "skip_background", label="Detect and Skip Empty Fields"
@@ -848,16 +834,10 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
     y_count: int = lt.setting(default=7, readonly=False)
     """The number of rows in the scan."""
 
-    stack_images_to_save: int = lt.setting(default=1, readonly=False)
-    """The number of images to save in a stack.
-
-    Defaults to 1 unless you need to see either side of focus
-    """
-
-    extra_images_after_stack: int = lt.setting(default=0, ge=0, le=15)
-    """The number of images to append to the end of the smart stack, allowing
-    asymmetrical stacking for CChips.
-    """
+    images_before_focus: int = lt.setting(default=0, ge=0, readonly=False)
+    """The number of images before the focus to save."""
+    images_after_focus: int = lt.setting(default=0, ge=0, readonly=False)
+    """The number of images after the focus to save."""
 
     stack_dz: int = lt.setting(default=500, readonly=False)
     """Distance in steps between images in a z-stack."""
@@ -871,9 +851,9 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
         """
         return SmartStackParams(
             stack_dz=self.stack_dz,
-            images_to_save=self.stack_images_to_save,
+            images_before_focus=self.images_before_focus,
+            images_after_focus=self.images_after_focus,
             min_images_to_test=7,
-            extra_images_after_stack=self.extra_images_after_stack,
             check_turning_points=False,
             img_undershoot=1,
         )
@@ -935,9 +915,9 @@ class CChipWorkflow(RegularGridWorkflow[CChipScanSettingsModel]):
                 self, "stack_dz", label="Distance in z between images in stack (steps)"
             ),
             property_control_for(
-                self, "stack_images_to_save", label="Images to save per xy site"
+                self, "images_before_focus", label="Images to save before focus"
             ),
             property_control_for(
-                self, "extra_images_after_stack", label="Images to save after focus"
+                self, "images_after_focus", label="Images to save after focus"
             ),
         ]

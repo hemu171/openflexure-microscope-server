@@ -11,6 +11,7 @@ import enum
 import logging
 import os
 import time
+from collections import deque
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Literal, Mapping, Optional, Self, Sequence
@@ -60,7 +61,9 @@ class StackParams(BaseModel):
     """A class for holding stack parameters, and returning computed ones."""
 
     stack_dz: int
-    images_to_save: int = Field(gt=0)
+
+    images_before_focus: int = Field(ge=0)
+    images_after_focus: int = Field(ge=0)
 
     # Using docstrings under variables as this is how pdoc would expect
     # attributed to be documented
@@ -70,6 +73,12 @@ class StackParams(BaseModel):
 
     origin: StackOrigin = StackOrigin.START
     """Where the stack is positioned relative to the current z position."""
+
+    @computed_field
+    @property
+    def total_images(self) -> int:
+        """The total number of images to save in the stack."""
+        return self.images_before_focus + self.images_after_focus + 1
 
 
 class SmartStackParams(StackParams):
@@ -100,24 +109,8 @@ class SmartStackParams(StackParams):
     than too high and needing to autofocus and restart the stack
     """
 
-    extra_images_after_stack: int = 0
-    """
-    The number of extra images to capture after the symmetric stack is finished.
-    For example, if image 0 is the sharpest, this could be used to add images to
-    a smart stack, such that images -2, -1, 0, 1, 2, 3, 4, 5 are all captured.
-    Used by CChip scanning, which only needs images on or after the peak.
-    """
-
     max_attempts: int = 3
     """Maximum number of times to attempt fast stack"""
-
-    @field_validator("extra_images_after_stack")
-    @classmethod
-    def check_extra_images(cls, v: int) -> int:
-        """Check that extra_images_after_stack is not negative."""
-        if v < 0:
-            raise ValueError("extra_images_after_stack must be >= 0")
-        return v
 
     @field_validator("min_images_to_test")
     @classmethod
@@ -138,19 +131,14 @@ class SmartStackParams(StackParams):
             )
         return min_images_to_test
 
-    @field_validator("images_to_save")
-    @classmethod
-    def check_images_to_save(cls, images_to_save: int) -> int:
-        """Verify that the images to save parameter is positive and odd."""
-        if images_to_save % 2 == 0 or images_to_save <= 0:
-            raise ValueError("Images to save must be positive and odd")
-        return images_to_save
-
     @model_validator(mode="after")
     def check_image_limits(self) -> "SmartStackParams":
         """Ensure the number of images to save isn't more than the minimum tested."""
-        if self.images_to_save > self.min_images_to_test:
+        total = self.total_images
+
+        if total > self.min_images_to_test:
             raise ValueError("Can't save more images than the minimum number tested.")
+
         return self
 
     # Note MyPy doesn't support decorating properties. See MyPy Pull #16571 and issue #14461.
@@ -186,10 +174,8 @@ class SmartStackParams(StackParams):
 
     def slice_to_save(self, sharpest_index: int) -> slice:
         """Return the slice of images to save given the index of the sharpest image."""
-        images_each_side = (self.images_to_save - 1) // 2
-
-        start = max(sharpest_index - images_each_side, 0)
-        end = sharpest_index + images_each_side + 1 + self.extra_images_after_stack
+        start = max(sharpest_index - self.images_before_focus, 0)
+        end = sharpest_index + self.images_after_focus + 1
 
         return slice(start, end)
 
@@ -550,7 +536,9 @@ class AutofocusThing(lt.Thing):
             except NoFocusFoundError:
                 break
 
-        # Save stack_parameters.image_to_save images centred on the sharpest capture.
+        # Save images relative to the sharpest focus:
+        # images_before_focus below focus
+        # images_after_focus above focus
         # If the smart_stack failed the exact number of images saved may not be
         # stack_parameters.image_to_save
         if success or stack_parameters.save_on_failure:
@@ -645,76 +633,54 @@ class AutofocusThing(lt.Thing):
             backlash_compensation=BacklashCompensation.Z_ONLY,
         )
 
-        captures: list[CaptureInfo] = []
-        # Always check for focus using the the last `min_images_to_test` in the
-        # stack so check is fair
-        ims_to_check = slice(-stack_parameters.min_images_to_test, None)
+        # Copy the settings from input parameters
+        total = stack_parameters.total_images
+        min_test = stack_parameters.min_images_to_test
+        before = stack_parameters.images_before_focus
+        after = stack_parameters.images_after_focus
 
-        # If the sharpest image isn't found within the maximum number of images
-        # end the loop and return False indicating the stack failed.
-        while len(captures) < stack_parameters.max_images_to_test:
+        # Buffer max is the most images needed to be held in memory
+        buffer_max = max(total, min_test)
+        captures = deque(maxlen=buffer_max)
+
+        def last_n() -> list:
+            return list(captures)[-min_test:]
+
+        while True:
             time.sleep(stack_parameters.settling_time)
 
             # Append a new image to the stack
-            captures.append(
-                self.capture_stack_image(buffer_max=stack_parameters.min_images_to_test)
+            captures.append(self.capture_stack_image(buffer_max=buffer_max))
+
+            # Continue capturing until enough images have been captured to begn testing
+            if len(captures) < min_test:
+                self._stage.move_relative(z=stack_parameters.stack_dz)
+                continue
+
+            result, sharpest_id = self.check_stack_result(
+                last_n(),
+                check_turning_points=check_turning_points,
             )
 
-            # If the number of images is enough to test, test them
-            if len(captures) >= stack_parameters.min_images_to_test:
-                result, capture_id = self.check_stack_result(
-                    captures[ims_to_check], check_turning_points=check_turning_points
-                )
+            if result == "restart":
+                return False, list(captures), sharpest_id
 
-                if result == "success":
-                    if stack_parameters.extra_images_after_stack > 0:
-                        sharpest_index = _get_capture_index_by_id(captures, capture_id)
-                        captures = self._ensure_post_peak_captures(
-                            captures,
-                            sharpest_index,
-                            stack_parameters,
-                        )
-                    return True, captures, capture_id
+            if result == "continue":
+                self._stage.move_relative(z=stack_parameters.stack_dz)
+                continue
 
-                if result == "restart":
-                    return False, captures, capture_id
-                # If reached here the result was "continue"
-            self._stage.move_relative(z=stack_parameters.stack_dz)
-        return False, captures, capture_id
+            # Only possible result at this point is "success"
+            sharpest_index = _get_capture_index_by_id(list(captures), sharpest_id)
 
-    def _ensure_post_peak_captures(
-        self,
-        captures: list[CaptureInfo],
-        sharpest_index: int,
-        stack_parameters: SmartStackParams,
-    ) -> list[CaptureInfo]:
-        """Ensure enough images exist after the peak for saving.
+            # Check if enough images before and after the peak have been captured
+            have_before = sharpest_index >= before
+            have_after = (len(captures) - sharpest_index - 1) >= after
 
-        Captures additional images in +z until the required number of
-        post-peak images is available or max_images_to_test is reached.
-        """
-        # Compute how many post-peak images are needed
-        required_after_peak = (
-            stack_parameters.images_to_save - 1
-        ) // 2 + stack_parameters.extra_images_after_stack
+            if not (have_before and have_after):
+                self._stage.move_relative(z=stack_parameters.stack_dz)
+                continue
 
-        # Already have after the peak
-        current_after = len(captures) - (sharpest_index + 1)
-
-        # Still need
-        captures_needed = max(0, required_after_peak - current_after)
-
-        while (
-            captures_needed > 0 and len(captures) < stack_parameters.max_images_to_test
-        ):
-            time.sleep(stack_parameters.settling_time)
-            self._stage.move_relative(z=stack_parameters.stack_dz)
-            captures.append(
-                self.capture_stack_image(buffer_max=stack_parameters.min_images_to_test)
-            )
-            captures_needed -= 1
-
-        return captures
+            return True, list(captures), sharpest_id
 
     def capture_stack_image(self, buffer_max: int) -> CaptureInfo:
         """Capture another image and return the capture information.
@@ -825,11 +791,14 @@ class AutofocusThing(lt.Thing):
         captures: list[CaptureInfo] = []
         z_positions: list[int] = []
 
-        total_range = stack_parameters.stack_dz * (stack_parameters.images_to_save - 1)
+        total_images = stack_parameters.total_images
+        total_range = stack_parameters.stack_dz * (total_images - 1)
 
         # Determine starting offset based on stack origin
         if stack_parameters.origin == StackOrigin.CENTER:
-            target_offset = -total_range // 2
+            target_offset = (
+                -stack_parameters.images_before_focus * stack_parameters.stack_dz
+            )
         elif stack_parameters.origin == StackOrigin.END:
             target_offset = -total_range
         else:
@@ -838,17 +807,15 @@ class AutofocusThing(lt.Thing):
             self._stage.move_relative(z=target_offset)
 
         # Capture images_to_save images
-        for move_count in range(stack_parameters.images_to_save):
+        for move_count in range(total_images):
             time.sleep(stack_parameters.settling_time)
 
-            capture = self.capture_stack_image(
-                buffer_max=stack_parameters.images_to_save
-            )
+            capture = self.capture_stack_image(buffer_max=total_images)
             captures.append(capture)
             z_positions.append(capture.position["z"])
 
             # Only move stage if not on the last image
-            if move_count < stack_parameters.images_to_save - 1:
+            if move_count < total_images - 1:
                 self._stage.move_relative(z=stack_parameters.stack_dz)
 
         # Save all captures
