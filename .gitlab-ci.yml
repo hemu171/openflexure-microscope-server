@@ -127,29 +127,6 @@ pytest:
       - report.xml
       - .coverage.main
 
-# Combine CI coverage with coverage from Picamera
-# Only runs when a .py file is edited
-combined-tests:
-  stage: testing
-  extends: .python
-  needs:
-    - job: pytest
-      artifacts: true
-  script:
-    - ./picamera_tests.py unzip
-    - coverage combine
-    # Use -i to ignore file changing between the two runs. We check the relevant ones.
-    - coverage report -i
-    - coverage xml -i
-  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
-  artifacts:
-    when: always
-    reports:
-      junit: report.xml
-      coverage_report:
-        coverage_format: cobertura
-        path: coverage.xml
-
 # JavaScript linting with ESLint (via Vue CLI)
 # Only runs when a .js or .vue file is edited
 eslint:

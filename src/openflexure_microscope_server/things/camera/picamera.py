@@ -431,7 +431,7 @@ class StreamingPiCamera2(BaseCamera):
 
     @lt.action
     def start_streaming(
-        self, main_resolution: tuple[int, int] = (820, 616), buffer_count: int = 6
+        self, main_resolution: tuple[int, int] = (700, 700), buffer_count: int = 6
     ) -> None:
         """Start the MJPEG stream. This is where persistent controls are sent to camera.
 
@@ -451,7 +451,12 @@ class StreamingPiCamera2(BaseCamera):
         buffer_count: the number of frames to hold in the buffer. Higher uses more memory,
         lower may cause dropped frames. Value must be between 1 and 8, Defaults to 6.
         """
+        # Crop the camera stream to 2800 pixels, centred on the sensor
         controls = self._get_persistent_controls()
+        self._sensor_mode = {
+            "output_size": (4056, 3040),
+            "bit_depth": 12,
+        }
         # Buffer count can't be negative, zero, or too high.
         if buffer_count < 1 or buffer_count > 8:
             # 8 is slightly arbitrary. 6 is the PiCamera default for video
@@ -468,12 +473,13 @@ class StreamingPiCamera2(BaseCamera):
                     picam.stop_encoder()  # make sure there are no other encoders going
                 stream_config = picam.create_video_configuration(
                     main={"size": main_resolution},
-                    lores={"size": (320, 240), "format": "YUV420"},
+                    lores={"size": (350, 350), "format": "YUV420"},
                     sensor=self._sensor_mode,
                     controls=controls,
                 )
                 stream_config["buffer_count"] = buffer_count
                 picam.configure(stream_config)
+                picam.set_controls({"ScalerCrop": [628, 120, 2800, 2800]})
                 LOGGER.info("Starting picamera MJPEG stream...")
                 stream_name = "lores" if main_resolution[0] > 1280 else "main"
                 picam.start_recording(
