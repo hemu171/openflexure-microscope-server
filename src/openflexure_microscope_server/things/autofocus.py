@@ -92,7 +92,7 @@ class SmartStackParams(StackParams):
     for focus before assuming the focus was passed, and restarting the stack
     """
 
-    img_undershoot: int = 5
+    img_undershoot: int = 2
     """
     How far below (in factors of stack_dz) the estimated optimal starting position to
     begin the stack. Better to start slightly too low and require many images, rather

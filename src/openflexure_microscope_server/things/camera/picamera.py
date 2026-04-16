@@ -479,9 +479,7 @@ class StreamingPiCamera2(BaseCamera):
                 )
                 stream_config["buffer_count"] = buffer_count
                 picam.configure(stream_config)
-                picam.set_controls({
-                    "ScalerCrop": [628, 120, 2800, 2800]
-                })
+                picam.set_controls({"ScalerCrop": [628, 120, 2800, 2800]})
                 LOGGER.info("Starting picamera MJPEG stream...")
                 stream_name = "lores" if main_resolution[0] > 1280 else "main"
                 picam.start_recording(
