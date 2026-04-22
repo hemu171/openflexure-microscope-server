@@ -59,10 +59,11 @@ def test_grab_jpeg(test_env):
     assert image.size == (820, 616)
 
 
-def test_capture_jpeg_metadata(test_env):
+@pytest.mark.parametrize("fmt", ["jpeg", "png"])
+def test_capture_and_metadata(test_env, fmt):
     """Check that the position is encoded into the image metadata."""
     camera = test_env.get_thing_client("camera")
-    blob = camera.capture_jpeg()
+    blob = getattr(camera, f"capture_{fmt}")()
     image = Image.open(blob.open())
     exif_dict = piexif.load(image.info["exif"])
     encoded_metadata = exif_dict["Exif"][piexif.ExifIFD.UserComment]
@@ -70,6 +71,10 @@ def test_capture_jpeg_metadata(test_env):
     assert "position" in metadata["stage"]
     assert metadata["stage"]["position"] == {"x": 0, "y": 0, "z": 0}
     assert image.size == (820, 616)
+
+
+def test_capture_png(test_env):
+    """Check that a PNG image may be captured."""
 
 
 def test_stage(test_env):
