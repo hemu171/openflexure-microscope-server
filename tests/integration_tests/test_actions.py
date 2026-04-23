@@ -73,10 +73,6 @@ def test_capture_and_metadata(test_env, fmt):
     assert image.size == (820, 616)
 
 
-def test_capture_png(test_env):
-    """Check that a PNG image may be captured."""
-
-
 def test_stage(test_env):
     """Test moving the stage forwards and backwards."""
     stage = test_env.get_thing_client("stage")
