@@ -20,13 +20,17 @@ import copy
 import json
 import logging
 import os
+import re
 import tempfile
 import time
 from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
 from threading import RLock
 from types import TracebackType
 from typing import Annotated, Any, Iterator, Literal, Mapping, Optional, Self
 
+import cv2
 import numpy as np
 from picamera2 import Picamera2
 from picamera2.encoders import MJPEGEncoder
@@ -57,6 +61,10 @@ SUPPORTED_CAMS_SENSOR_INFO = {
     "picamera_hq": recalibrate_utils.IMX477_SENSOR_INFO,
 }
 
+BASE_DIR = Path(__file__).resolve().parent
+
+with open(BASE_DIR / "gamma_curves.json", "r") as f:
+    GAMMA_CURVES = json.load(f)
 
 class PicameraModelError(RuntimeError):
     """There is a problem Picamera sensor model set by the configuration."""
@@ -872,6 +880,77 @@ class StreamingPiCamera2(BaseCamera):
             ),
         ]
 
+    def get_next_gamma_sweep_dir(self, base_dir: str) -> str:
+        os.makedirs(base_dir, exist_ok=True)
+
+        pattern = re.compile(r"gamma_sweep_(\d+)$")
+
+        max_idx = -1
+        for name in os.listdir(base_dir):
+            match = pattern.match(name)
+            if match:
+                max_idx = max(max_idx, int(match.group(1)))
+
+        next_idx = max_idx + 1
+        run_dir = os.path.join(base_dir, f"gamma_sweep_{next_idx}")
+
+        os.makedirs(run_dir, exist_ok=False)
+        return run_dir
+
+    @lt.action
+    def set_gamma_curve_shape(
+        self,
+        curve: list[int],
+    ) -> None:
+        """Set ISP gamma curve as raw control-point list.
+
+        Expected format:
+            [x0, y0, x1, y1, x2, y2, ...]
+        """
+        with self._streaming_picamera(pause_stream=True) as cam:
+            self.tuning = tf_utils.set_gamma_curve(self.tuning, curve)
+            self._initialise_picamera()
+            time.sleep(self._sensor_info.short_pause)
+        self.start_streaming(main_resolution=(3280, 2464))
+
+    @lt.action
+    def capture_gamma_sweep_to_disk(
+        self,
+        base_dir: str = "/tmp/gamma_sweeps",
+        stream_name: str = "main",
+    ) -> list[str]:
+        """Apply multiple gamma curves and capture images to disk."""
+        run_dir = self.get_next_gamma_sweep_dir(base_dir)
+
+        saved_files = []
+
+        for name, curve in GAMMA_CURVES.items():
+            self.set_gamma_curve_shape(curve)
+            time.sleep(0.3)
+            img = self.capture_image(stream_name=stream_name)
+            metrics = score_image(img)
+            timestamp = datetime.utcnow().isoformat()
+
+            img_path = os.path.join(run_dir, f"{name}.jpg")
+            img.save(img_path)
+
+            meta_path = os.path.join(run_dir, f"{name}.json")
+            with open(meta_path, "w") as f:
+                json.dump(
+                    {
+                        "gamma_curve_name": name,
+                        "gamma_curve": curve,
+                        "timestamp": timestamp,
+                        "stream": stream_name,
+                        "metrics": metrics,
+                    },
+                    f,
+                    indent=2,
+                )
+
+            saved_files.append(img_path)
+        return saved_files
+
     @lt.property
     def lens_shading_tables(self) -> Optional[tf_utils.LensShadingModel]:
         """The current lens shading (i.e. flat-field correction).
@@ -940,3 +1019,72 @@ class StreamingPiCamera2(BaseCamera):
             "gamma_correction": self.gamma_correction,
         }
         return state
+
+CLIP_WEIGHTS = {
+    "r": 1.0,
+    "g": 0.7,
+    "b": 1.3,
+}
+
+def compute_channel_clipping(img_np):
+    """Compute per-channel clipping fractions (low + high)."""
+    r = img_np[:, :, 0]
+    g = img_np[:, :, 1]
+    b = img_np[:, :, 2]
+
+    def clip_fraction(channel):
+        low = (channel <= 1).mean()
+        high = (channel >= 254).mean()
+        return low + high
+
+    return {
+        "r": clip_fraction(r),
+        "g": clip_fraction(g),
+        "b": clip_fraction(b),
+    }
+
+
+def clipping_penalty(channel_clipping):
+    """Weighted nonlinear clipping penalty."""
+    penalty = 0.0
+    for c in ["r", "g", "b"]:
+        penalty += CLIP_WEIGHTS[c] * (channel_clipping[c] ** 2)
+    return penalty
+
+
+def compute_score(contrast, entropy, channel_clipping):
+    """Final score combining contrast, entropy, and clipping."""
+    clip_pen = clipping_penalty(channel_clipping)
+
+    return (
+        contrast + entropy - clip_pen
+    )
+
+
+def score_image(img: Image.Image) -> dict:
+    img_np = np.array(img)
+
+    gray = cv2.cvtColor(img_np, cv2.COLOR_RGB2GRAY)
+
+    lap = cv2.Laplacian(gray, cv2.CV_64F)
+    contrast = lap.var()
+
+    hist = np.histogram(gray, bins=256, range=(0, 256))[0]
+    p = hist / (hist.sum() + 1e-9)
+    entropy = -np.sum(p * np.log2(p + 1e-9))
+
+    channel_clipping = compute_channel_clipping(img_np)
+
+    score = compute_score(contrast, entropy, channel_clipping)
+
+    return {
+        "contrast": float(contrast),
+        "entropy": float(entropy),
+        "clipping": {
+            "r": float(channel_clipping["r"]),
+            "g": float(channel_clipping["g"]),
+            "b": float(channel_clipping["b"]),
+        },
+        "clipping_penalty": float(clipping_penalty(channel_clipping)),
+        "score": float(score),
+    }
