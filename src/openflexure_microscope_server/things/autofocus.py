@@ -15,6 +15,9 @@ from dataclasses import dataclass
 from types import TracebackType
 from typing import Literal, Mapping, Optional, Self, Sequence
 
+import time
+from collections import defaultdict
+
 import numpy as np
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
@@ -835,6 +838,74 @@ class AutofocusThing(lt.Thing):
 
         final_z = self._stage.position["z"]
         return final_z, z_positions
+
+
+    @lt.action
+    def measure_settling(self):
+        settling_times = [0.0, 0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.125, 0.15, 0.2, 0.3, 0.5, 1.0]
+        self._cam.start_streaming(main_resolution=(3280,2464))
+        results = defaultdict(list)
+
+        stack_params = StackParams(
+            stack_dz=20,
+            images_to_save=11,
+            origin=StackOrigin.CENTER
+        )
+
+
+        base_dir = "tmp/settle"
+        os.makedirs(base_dir, exist_ok=True)
+
+        # find next available run folder number
+        existing = [
+            d for d in os.listdir(base_dir)
+            if os.path.isdir(os.path.join(base_dir, d)) and d.isdigit()
+        ]
+
+        next_idx = int(max(existing, default="-1")) + 1
+        run_dir = os.path.join(base_dir, str(next_idx))
+
+        os.makedirs(run_dir, exist_ok=True)
+
+        starting_height = self._stage.position['z']
+
+        for t in settling_times:
+            print(f"Running stack with settling_time={t}s")
+            images_dir=os.path.join(run_dir, f"t_{int(t*1000)}ms")
+            capture_params = CaptureParams(
+                images_dir=images_dir,
+                save_resolution=(1640, 1232)
+            )
+
+            os.makedirs(images_dir, exist_ok=True)
+
+            # update only settling time
+            stack_params.settling_time = t
+
+            start_time = time.time()
+
+            final_z, z_positions = self.run_basic_stack(
+                stack_parameters=stack_params,
+                capture_parameters=capture_params
+            )
+
+            duration = time.time() - start_time
+
+            results["settling_time"].append(t)
+            results["duration"].append(duration)
+            results["final_z"].append(final_z)
+            results["n_images"].append(len(z_positions))
+
+            print(f"  done in {duration:.2f}s, final_z={final_z}")
+            self._stage.move_absolute(z=starting_height)
+
+        print("\nSummary:")
+        for i in range(len(settling_times)):
+            print(
+                f"{results['settling_time'][i]:.2f}s -> "
+                f"{results['duration'][i]:.2f}s total, "
+                f"{results['n_images'][i]} images"
+        )
 
 
 class NotAPeakError(lt.exceptions.InvocationError):
