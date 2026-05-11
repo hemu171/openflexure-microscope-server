@@ -93,7 +93,7 @@ class SmartStackParams(StackParams):
     for focus before assuming the focus was passed, and restarting the stack
     """
 
-    img_undershoot: int = 2
+    img_undershoot: int = 5
     """
     How far below (in factors of stack_dz) the estimated optimal starting position to
     begin the stack. Better to start slightly too low and require many images, rather
@@ -855,7 +855,7 @@ class AutofocusThing(lt.Thing):
             0.5,
             1.0,
         ]
-        self._cam.start_streaming(main_resolution=(3280, 2464))
+        self._cam.start_streaming(main_resolution=(2800, 2800))
         results = defaultdict(list)
 
         stack_params = StackParams(
@@ -883,7 +883,7 @@ class AutofocusThing(lt.Thing):
             LOGGER.info(f"Running stack with settling_time={t}s")
             images_dir = os.path.join(run_dir, f"t_{int(t * 1000)}ms")
             capture_params = CaptureParams(
-                images_dir=images_dir, save_resolution=(1640, 1232)
+                images_dir=images_dir, save_resolution=(1400, 1400)
             )
 
             os.makedirs(images_dir, exist_ok=True)
