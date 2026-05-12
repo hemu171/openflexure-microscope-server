@@ -8,10 +8,12 @@ See repository root for licensing information.
 """
 
 import enum
+import json
 import logging
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from types import TracebackType
 from typing import Literal, Mapping, Optional, Self, Sequence
 
@@ -28,6 +30,17 @@ LOGGER = logging.getLogger(__name__)
 MIN_TEST_IMAGE_COUNT = 3
 MAX_TEST_IMAGE_COUNT = 9
 EXTRA_STACK_CAPTURES = 15
+
+
+@dataclass
+class ScanStats:
+    """Record the stats to track success around scanning."""
+
+    z_stacks_attempted: int = 0
+    stack_restarts: int = 0
+    captures_taken: list = field(default_factory=list)
+    successful_stacks: int = 0
+    failed_stacks: int = 0
 
 
 class NotStreamingError(RuntimeError):
@@ -408,6 +421,20 @@ class AutofocusThing(lt.Thing):
     _cam: BaseCamera = lt.thing_slot()
     _stage: BaseStage = lt.thing_slot()
 
+    stats = ScanStats()
+    stats_path = f"scan_stats_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+
+    def save_stats(self, stack_parameters: StackParams) -> None:
+        """Save the stats related to stacking."""
+        data = {
+            "stats": asdict(self.stats),
+        }
+        if stack_parameters is not None:
+            data["stack_parameters"] = stack_parameters.model_dump(mode="json")
+
+        with open(self.stats_path, "w") as f:
+            json.dump(data, f, indent=2)
+
     @lt.action
     def fast_autofocus(
         self,
@@ -537,6 +564,8 @@ class AutofocusThing(lt.Thing):
             * A boolean, True if stack was successfully
             * The z position of the sharpest image
         """
+        self.stats.z_stacks_attempted += 1
+        self.save_stats(stack_parameters)
         attempt = 0
         while True:
             attempt += 1
@@ -566,6 +595,13 @@ class AutofocusThing(lt.Thing):
                 stack_parameters=stack_parameters,
                 capture_parameters=capture_parameters,
             )
+
+        if success:
+            self.stats.successful_stacks += 1
+        else:
+            self.stats.failed_stacks += 1
+
+        self.save_stats(stack_parameters)
 
         return success, _get_capture_by_id(captures, sharpest_id).position["z"]
 
@@ -673,9 +709,15 @@ class AutofocusThing(lt.Thing):
                 )
 
                 if result == "success":
+                    self.stats.captures_taken.append(len(captures))
+                    self.save_stats(stack_parameters)
                     return True, captures, capture_id
 
                 if result == "restart":
+                    self.stats.stack_restarts += 1
+                    self.save_stats(stack_parameters)
+
+                    self.logger.warning("Had to restart")
                     return False, captures, capture_id
                 # If reached here the result was "continue"
             self._stage.move_relative(z=stack_parameters.stack_dz)
