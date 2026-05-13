@@ -8,6 +8,7 @@ See repository root for licensing information.
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import os
@@ -197,6 +198,8 @@ class BaseCamera(OFMThing):
 
     def __enter__(self) -> Self:
         """Open hardware connection when the Thing context manager is opened."""
+        super().__enter__()
+
         self._background_detector_name = coerce_thing_selector(
             thing_mapping=self._all_background_detectors,
             selected=self._background_detector_name,
@@ -251,6 +254,120 @@ class BaseCamera(OFMThing):
         if self.stream_active:
             self.mjpeg_stream._streaming = False
             self.lores_mjpeg_stream._streaming = False
+
+    async def _monitor_framerate(
+        self, duration: float, output_dir: str, sample_interval: float = 0.1
+    ) -> None:
+        try:
+            os.makedirs(output_dir, exist_ok=True)
+
+            timestamp = time.strftime("%Y%m%d_%H%M%S")
+            log_path = os.path.join(output_dir, f"framerate_{timestamp}.json")
+
+            start_time = time.time()
+            last_sample_time = start_time
+            last_sample_frames = 0
+
+            frames = 0
+            samples = []
+
+            self._framerate_monitor_running = True
+
+            self.logger.info("Framerate monitor started -> %s", log_path)
+
+            async for frame in self.mjpeg_stream.frame_async_generator():
+                if not self._framerate_monitor_running:
+                    break
+
+                now = time.time()
+                frames += 1
+
+                # take data every sample_interval seconds
+                if now - last_sample_time >= sample_interval:
+                    interval = now - last_sample_time
+                    fps = (frames - last_sample_frames) / interval
+
+                    samples.append((now, frames, len(frame), fps))
+
+                    last_sample_time = now
+                    last_sample_frames = frames
+
+                if now - start_time >= duration:
+                    break
+
+            # write to disk outside of async
+            await asyncio.to_thread(
+                self._write_framerate_json, log_path, samples, start_time, frames
+            )
+
+            self.logger.info("Framerate monitor complete")
+
+        except Exception:
+            self.logger.exception("Framerate monitor crashed")
+
+        finally:
+            self._framerate_monitor_running = False
+
+    def _write_framerate_json(
+        self,
+        log_path: str,
+        samples: list[tuple[float, int, int, float]],
+        start_time: float,
+        frames: int,
+    ) -> None:
+        """Write framerate monitoring results to a JSON file."""
+        total_time = time.time() - start_time
+        avg_fps = frames / total_time if total_time > 0 else 0
+
+        data = {
+            "summary": {
+                "total_duration": total_time,
+                "total_frames": frames,
+                "avg_fps": avg_fps,
+            },
+            "samples": [
+                {
+                    "timestamp": s[0],
+                    "frame_count": s[1],
+                    "frame_size_bytes": s[2],
+                    "instant_fps": s[3],
+                }
+                for s in samples
+            ],
+        }
+
+        with open(log_path, "w") as f:
+            json.dump(data, f, indent=2)
+
+    @lt.action
+    def record_framerate_async(
+        self,
+        duration: float = 5.0,
+    ) -> str:
+        """Start asynchronous MJPEG framerate monitoring.
+
+        The monitor observes frames delivered through ``self.mjpeg_stream`` rather
+        than directly querying the camera hardware. This makes it suitable for
+        measuring effective stream throughput under real operating conditions.
+
+        :param duration: Monitoring duration in seconds. Default = 5.0s.
+
+        :returns: The output directory containing generated log files.
+        """
+        output_dir = os.path.join(self.data_dir, "characterisation", "framerate")
+        self._thing_server_interface.start_async_task_soon(
+            self._monitor_framerate,
+            duration,
+            output_dir,
+        )
+
+        self.logger.info(
+            "Started async framerate monitor for %.2fs -> %s",
+            duration,
+            output_dir,
+        )
+
+        return output_dir
 
     @lt.property
     def stream_active(self) -> bool:
