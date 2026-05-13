@@ -23,6 +23,8 @@ from pydantic import BaseModel, Field, computed_field, field_validator, model_va
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
 
+from openflexure_microscope_server.things import OFMThing
+
 from .camera import BaseCamera, CaptureParams
 from .stage import BacklashCompensation, BaseStage
 
@@ -410,7 +412,7 @@ class JPEGSharpnessMonitor:
         return self.data_to_array().model_dump()
 
 
-class AutofocusThing(lt.Thing):
+class AutofocusThing(OFMThing):
     """The Thing concerned with combinations of z axis movements and the camera.
 
     Actions here involve moving a stage in z, and using the camera to either
@@ -421,11 +423,29 @@ class AutofocusThing(lt.Thing):
     _cam: BaseCamera = lt.thing_slot()
     _stage: BaseStage = lt.thing_slot()
 
-    stats = ScanStats()
-    stats_path = f"scan_stats_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    record_scan_stats: bool = False
+
+    def __enter__(self) -> Self:
+        """Call super() to create a data dir."""
+        super().__enter__()
+
+        self.stats = ScanStats()
+
+        stats_filename = f"scan_stats_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+
+        self.stats_path = os.path.join(
+            self.data_dir,
+            "characterisation",
+            stats_filename,
+        )
+        os.makedirs(os.path.dirname(self.stats_path), exist_ok=True)
+
+        return self
 
     def save_stats(self, stack_parameters: StackParams) -> None:
         """Save the stats related to stacking."""
+        if not self.record_scan_stats:
+            return
         data = {
             "stats": asdict(self.stats),
         }
