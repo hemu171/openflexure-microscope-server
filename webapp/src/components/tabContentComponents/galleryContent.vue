@@ -219,9 +219,6 @@ export default {
       }
     },
     changePage(page) {
-      console.log(page);
-      console.log(this.currentPage);
-      console.log(this.totalPages);
       if (page >= 1 && page <= this.totalPages && this.currentPage != page) {
         this.$emit("scrollTop");
         this.currentPage = page;
