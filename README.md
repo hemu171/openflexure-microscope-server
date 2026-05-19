@@ -50,7 +50,7 @@ This servers the use case for encapsulated development across OS and systems.
 
 * Docker installed. [Docker installers](https://www.docker.com/get-started/)
 * VSCode IDE [Installers](https://code.visualstudio.com/Download)
-* VSCode Dev Containers Extension [Information](https://code.visualstudio.com/docs/remote/remote-overview)
+* VSCode Dev Containers Extension [Information](https://code.visualstudio.com/docs/devcontainers/containers)
 
 ### 1. Build the Docker Image
 To build the standard image using the default `v3` branch, run the following command in the directory containing the `Dockerfile`:
