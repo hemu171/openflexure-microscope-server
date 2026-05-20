@@ -3,6 +3,9 @@
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import path from "path";
+import { playwright } from "@vitest/browser-playwright";
+
+const isVisual = process.env.VISUAL_MODE === "true";
 
 export default defineConfig({
   plugins: [
@@ -21,7 +24,7 @@ export default defineConfig({
     // Set localStorage mock
     setupFiles: ["./src/tests/unit/setup.js"],
     // CSS is disabled for now, the test loads the DOM without styles.
-    css: false,
+    css: true,
     pool: "forks",
     // Runs in a single thread to avoid CI pipeline crashing.
     singleThread: true,
@@ -37,7 +40,7 @@ export default defineConfig({
     // Coverage analysis tools setup
     coverage: {
       enabled: true,
-      provider: "v8",
+      provider: "istanbul",
       clean: true,
       cleanOnStart: true,
       // text gives output on STOUT and html creates an artifact
@@ -71,7 +74,17 @@ export default defineConfig({
 
     // This is the package responsible for simulating the DOM the other option is JSDOM
     // Happy-dom is the most efficient in memory and its future proof for later node versions.
-    environment: "happy-dom",
+    // If in browser mode use browser configuration bellow
+    environment: isVisual ? "node" : "happy-dom",
+    
+    // Open Chromium and renders the test visibly
+    browser: {
+      enabled: isVisual,
+      provider: playwright(),
+      instances: [
+        { browser: "firefox" } // This replaces `name: "chromium"`
+      ],
+    },
 
     globals: true, // Probably good for Mixins
 

@@ -17,12 +17,14 @@
     "lint:style": "stylelint \"src/**/*.{vue,less,css}\" --max-warnings=0",
     "lint:style:fix": "stylelint \"src/**/*.{vue,less,css}\" --fix",
     "test:unit": "cross-env NODE_OPTIONS=--expose-gc vitest run src/tests/unit/ --no-cache --mode test --detectAsyncLeaks --isolate=true --pool=forks --logHeapUsage --reporter=verbose",
-    "build:docs": "vue-docgen -c docgen.config.js && jsdoc2md --configure .jsdoc2md.json > ../apidocs/webapp_docs/JS.md"
+    "build:docs": "vue-docgen -c docgen.config.js && jsdoc2md --configure .jsdoc2md.json > ../apidocs/webapp_docs/JS.md",
+    "test:ui": "cross-env VISUAL_MODE=true vitest --ui src/tests/unit/"
+
   },
   "dependencies": {
-    "@vueuse/core": "^14.3.0",
-    "axios": "^1.16.1",
-    "material-symbols": "^0.44.9",
+    "@vueuse/core": "^14.1.0",
+    "axios": "^1.7.7",
+    "material-symbols": "^0.39.1",
     "mitt": "^3.0.1",
     "mousetrap": "^1.6.5",
     "openseadragon": "^6.0.2",
@@ -32,10 +34,13 @@
     "vue": "^3.5.34"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+"@eslint/js": "^10.0.1",
     "@pinia/testing": "^1.0.3",
     "@vitejs/plugin-vue": "^6.0.7",
+    "@vitest/browser": "^4.1.6",
+    "@vitest/browser-playwright": "^4.1.6",
     "@vitest/coverage-v8": "^4.1.7",
+    "@vitest/ui": "^4.1.6",
     "@vue/eslint-config-prettier": "10.2.0",
     "@vue/test-utils": "^2.4.10",
     "autoprefixer": "^10.5.0",
@@ -50,6 +55,7 @@
     "happy-dom": "^20.9.0",
     "jsdoc-to-markdown": "^9.1.3",
     "less": "^4.6.4",
+    "playwright": "^1.60.0",
     "postcss-html": "^1.8.1",
     "postcss-less": "^6.0.0",
     "prettier": "^3.8.3",
