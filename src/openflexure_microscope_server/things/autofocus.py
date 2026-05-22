@@ -10,6 +10,7 @@ See repository root for licensing information.
 import enum
 import logging
 import os
+import threading
 import time
 from dataclasses import dataclass
 from types import TracebackType
@@ -300,6 +301,7 @@ class JPEGSharpnessMonitor:
         self._jpeg_times: list[float] = []
         self._jpeg_sizes: list[int] = []
         self._focus_foms: list[float] = []
+        self.new_frame_arrived = threading.Event()
 
     @property
     def stage_positions(self) -> Sequence[Mapping[str, int]]:
@@ -356,6 +358,8 @@ class JPEGSharpnessMonitor:
             # FocusFoM metric
             if self.record & SharpnessMethod.FOCUS_FOM:
                 self._focus_foms.append(self.camera.focus_fom)
+
+            self.new_frame_arrived.set()
 
             if not self.running:
                 break
