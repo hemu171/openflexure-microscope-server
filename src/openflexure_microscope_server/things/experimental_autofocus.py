@@ -8,9 +8,9 @@ See repository root for licensing information.
 """
 
 import time
-from typing import Sequence
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter
 from scipy.optimize import minimize
@@ -32,10 +32,10 @@ class ExperimentalAutofocusThing(lt.Thing):
 
     def process_sharpness_sweep_data(
         self,
-        positions: Sequence[float],
-        sizes: Sequence[float],
+        positions: ArrayLike,
+        sizes: ArrayLike,
         sigma: float = 2,
-    ) -> tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[NDArray, NDArray]:
         """Process the data obtained from a sharpness sweep into forward and reverse sweeps, with the size data smoothed.
 
         :param positions: The times for the frames.
@@ -54,8 +54,8 @@ class ExperimentalAutofocusThing(lt.Thing):
 
     def perform_spline_refit(
         self,
-        positions: Sequence[float],
-        sizes: Sequence[float],
+        positions: ArrayLike,
+        sizes: ArrayLike,
         template_spline: CubicSpline,
         peak_time: float,
     ) -> tuple[float, float]:
@@ -67,7 +67,7 @@ class ExperimentalAutofocusThing(lt.Thing):
         """
         # Process the sharpness data
         points_near_peak, size_near_peak = self.process_sharpness_sweep_data(
-            positions, sizes, sigma=2, sweep_type="stepped"
+            positions, sizes, sigma=2
         )
         # Chop off the end element (magic, I do not know what is wrong with the end element)
         z_meas = points_near_peak
@@ -77,8 +77,8 @@ class ExperimentalAutofocusThing(lt.Thing):
         # Set parameter guesses and bounds for re-fit
 
         def transformed_curve(
-            template_spline: CubicSpline, x: np.ndarray, shift: float, scale: float
-        ) -> np.ndarray:
+            template_spline: CubicSpline, x: NDArray, shift: float, scale: float
+        ) -> NDArray:
             """Transform the template spline according to fit parameters.
 
             Define a transformation to the curve that shifts it in z,
@@ -87,7 +87,7 @@ class ExperimentalAutofocusThing(lt.Thing):
             z_transformed = shift + x
             return scale * template_spline(z_transformed)
 
-        def objective(params: np.ndarray) -> float:
+        def objective(params: NDArray) -> float:
             """Minimisation function."""
             shift, scale = params
 
@@ -128,14 +128,11 @@ class ExperimentalAutofocusThing(lt.Thing):
         )
 
         # Perform a sharpness sweep of distance dz
-        with JPEGSharpnessMonitor(self._stage, self._cam) as sharpness_monitor:
-            sharpness_data = self._autofocus.z_move_and_measure_sharpness(
-                sharpness_monitor, dz=[dz]
-            )
+        sharpness_data = self._autofocus.z_move_and_measure_sharpness([dz])
 
         # Process the sharpness data and work out an estimate for the peak location
         forward_positions, forward_sizes = self.process_sharpness_sweep_data(
-            sharpness_data
+            sharpness_data.jpeg_times, sharpness_data.jpeg_sizes
         )
 
         peak_idx = np.argmax(forward_sizes)
@@ -219,3 +216,5 @@ class ExperimentalAutofocusThing(lt.Thing):
         frame_rates = frame_rates[2:]
         self.logger.info(f"Average frame rate: {np.mean(frame_rates):.2f} fps")
         self._stage.update_position()
+
+        return sharpness_monitor.data_to_array()
