@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 from typing_extensions import Literal
 
 import labthings_fastapi as lt
@@ -83,11 +84,15 @@ class CSMFlatTracker:
         self,
         csm_x: list[float] | None = None,
         csm_y: list[float] | None = None,
+        x_averages: list[float] | None = None,
+        y_averages: list[float] | None = None,
         stage_pos: list[list[float]] | None = None,
     ) -> None:
         """Initialise necessary variables for tracking."""
         self.csm_x = csm_x if csm_x is not None else []
         self.csm_y = csm_y if csm_y is not None else []
+        self.x_averages = x_averages if x_averages is not None else []
+        self.y_averages = y_averages if y_averages is not None else []
         self.stage_pos = stage_pos if stage_pos is not None else []
 
 
@@ -136,12 +141,13 @@ class CsmFlatThing(lt.Thing):
 
     def csm_check_and_save(
         self, position: list[int], path: str, data: CSMFlatTracker
-    ) -> None:
+    ) -> list[float]:
         """Measure camera to stage mapping and save data to array and JSON file.
 
         :param position: Stage coordinate in pre-defined spiral path.
         :param path: Filepath where the JSON file is being saved.
         :param data: CSMFlatTracker object for tracking all useful data.
+        :return: Image to stage displacement in X and Y.
         """
         self.logger.info("Measuring CSM in new position.")
         try:
@@ -204,7 +210,15 @@ class CsmFlatThing(lt.Thing):
 
         for coords in flat_spiral:
             self.prep_position(position=coords, path=path)
-            self.csm_check_and_save(position=coords, path=path, data=data)
+            x_list_to_average = []
+            y_list_to_average = []
+            for _ in range(3):
+                self.csm_check_and_save(position=coords, path=path, data=data)
+                x_list_to_average.append(data.csm_x[-1])
+                y_list_to_average.append(data.csm_y[-1])
+
+            data.x_averages.append(float(np.average(x_list_to_average)))
+            data.y_averages.append(float(np.average(y_list_to_average)))
 
         self.logger.info("Returning to starting position")
         self._stage.move_absolute(x=start_pos[0], y=start_pos[1], z=start_pos[2])
@@ -213,6 +227,8 @@ class CsmFlatThing(lt.Thing):
             "stage_coords": data.stage_pos,
             "csm_x": data.csm_x,
             "csm_y": data.csm_y,
+            "x_averages": data.x_averages,
+            "y_averages": data.y_averages,
             "ROM": rom,
             "xy_steps": xy_steps,
         }
