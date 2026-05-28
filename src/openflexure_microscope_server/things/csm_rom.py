@@ -82,10 +82,12 @@ class CSMFlatTracker:
 
     def __init__(
         self,
-        csm_x: list[float] | None = None,
-        csm_y: list[float] | None = None,
+        csm_x: list[list[float]] | None = None,
+        csm_y: list[list[float]] | None = None,
         x_averages: list[float] | None = None,
         y_averages: list[float] | None = None,
+        temp_x: list[float] | None = None,
+        temp_y: list[float] | None = None,
         stage_pos: list[list[float]] | None = None,
     ) -> None:
         """Initialise necessary variables for tracking."""
@@ -93,7 +95,24 @@ class CSMFlatTracker:
         self.csm_y = csm_y if csm_y is not None else []
         self.x_averages = x_averages if x_averages is not None else []
         self.y_averages = y_averages if y_averages is not None else []
+        self.temp_x = temp_x if temp_x is not None else [0, 0, 0]
+        self.temp_y = temp_y if temp_y is not None else [0, 0, 0]
         self.stage_pos = stage_pos if stage_pos is not None else []
+
+    def reset_temp_lists(self) -> None:
+        """Set all indices of temp lists back to 0."""
+        self.temp_x = [0, 0, 0]
+        self.temp_y = [0, 0, 0]
+
+    def save_averages(self) -> None:
+        """Calculate and save averages."""
+        self.x_averages.append(float(np.average(self.temp_x)))
+        self.y_averages.append(float(np.average(self.temp_y)))
+
+    def save_temp_to_data(self) -> None:
+        """Save temporary data array into the raw data."""
+        self.csm_x.append(self.temp_x)
+        self.csm_y.append(self.temp_y)
 
 
 class CsmFlatThing(lt.Thing):
@@ -140,8 +159,8 @@ class CsmFlatThing(lt.Thing):
         )  # Image saved at each spiral position, named with spiral coords
 
     def csm_check_and_save(
-        self, position: list[int], path: str, data: CSMFlatTracker
-    ) -> list[float]:
+        self, position: list[int], path: str, data: CSMFlatTracker, index: int
+    ) -> None:
         """Measure camera to stage mapping and save data to array and JSON file.
 
         :param position: Stage coordinate in pre-defined spiral path.
@@ -174,17 +193,13 @@ class CsmFlatThing(lt.Thing):
                 encoding="utf-8",
             ) as f:
                 json.dump(csm_data, f, ensure_ascii=False, indent=4)
-            data.csm_x.append(
-                csm_data["camera_stage_mapping_calibration"][
-                    "image_to_stage_displacement"
-                ][1][0]
-            )
-            data.csm_y.append(
-                csm_data["camera_stage_mapping_calibration"][
-                    "image_to_stage_displacement"
-                ][0][1]
-            )
-            data.stage_pos.append([position[0], position[1]])
+            data.temp_x[index] = csm_data["camera_stage_mapping_calibration"][
+                "image_to_stage_displacement"
+            ][1][0]
+
+            data.temp_y[index] = csm_data["camera_stage_mapping_calibration"][
+                "image_to_stage_displacement"
+            ][0][1]
 
     @lt.action
     def csm_flatness_check(self, xy_steps: int, rom: int, note: str) -> None:
@@ -210,15 +225,15 @@ class CsmFlatThing(lt.Thing):
 
         for coords in flat_spiral:
             self.prep_position(position=coords, path=path)
-            x_list_to_average = []
-            y_list_to_average = []
-            for _ in range(3):
-                self.csm_check_and_save(position=coords, path=path, data=data)
-                x_list_to_average.append(data.csm_x[-1])
-                y_list_to_average.append(data.csm_y[-1])
+            data.stage_pos.append(coords)
+            for index in range(3):
+                self.csm_check_and_save(
+                    position=coords, path=path, data=data, index=index
+                )
 
-            data.x_averages.append(float(np.average(x_list_to_average)))
-            data.y_averages.append(float(np.average(y_list_to_average)))
+            data.save_temp_to_data()
+            data.save_averages()
+            data.reset_temp_lists()
 
         self.logger.info("Returning to starting position")
         self._stage.move_absolute(x=start_pos[0], y=start_pos[1], z=start_pos[2])
