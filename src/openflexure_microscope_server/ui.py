@@ -279,6 +279,11 @@ class PropertyControl(BaseModel):
     broken: bool = False
     """If True the property control is broken. There is no corresponding property."""
 
+    show_slider: bool = False
+    """For numeric values, whether to also show a slider to set using drag and drop.
+    
+    Doesn't currently have the logic to ignore for other data types."""
+
 
 def property_control_for(
     thing: lt.Thing, property_name: str, **kwargs: Any

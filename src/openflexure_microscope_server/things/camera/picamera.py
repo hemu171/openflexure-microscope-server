@@ -824,6 +824,7 @@ class StreamingPiCamera2(BaseCamera, ABC):
                 label="Exposure Time (0-33251)",
                 read_back=True,
                 read_back_delay=1000,
+                show_slider=True,
             ),
             property_control_for(
                 self,
