@@ -39,8 +39,14 @@ SMALL_STEP = 20
 MEDIUM_STEP = 50
 BIG_STEP = 200
 
+STAGE_MEASURE_DZ = 1200
+
 PARASITIC_MOTION_TOL = 0.1
 DETECT_MOTION_TOL = 0.65
+
+
+class NoCurvatureError(RuntimeError):
+    """Fit shows no curvature."""
 
 
 class RomDataTracker:
@@ -69,8 +75,8 @@ class RomDataTracker:
         """The last stage coordinate recorded."""
         return copy(self.stage_coords[-1])
 
-    def fit_axis(self, axis: Literal["x", "y"]) -> np.poly1d:
-        """Quadratic fit stage z against x or y and return poly1d of fit.
+    def fit_axis(self, axis: Literal["x", "y"]) -> tuple[np.poly1d, np.ndarray]:
+        """Quadratic fit stage z against x or y and return the fit and covariance matrix.
 
         Note that this considers only one of x and y, and ignores the other coordinate. If
         this function is used on moves where both x and y are changing, it will give misleading
@@ -78,8 +84,8 @@ class RomDataTracker:
         """
         lateral_positions = [i[axis] for i in self.stage_coords]
         z_positions = [i["z"] for i in self.stage_coords]
-        fit_params = np.polyfit(lateral_positions, z_positions, 2)
-        return np.poly1d(fit_params)
+        fit_params, cov = np.polyfit(lateral_positions, z_positions, 2, cov=True)
+        return np.poly1d(fit_params), cov
 
     def predict_z_displacement(
         self,
@@ -94,16 +100,23 @@ class RomDataTracker:
         :param stage_position: The current stage position in stage coordinates.
         :return: The predicted relative z displacement needed to stay in focus.
         """
-        fit_func = self.fit_axis(axis)
+        fit_func, _cov = self.fit_axis(axis)
         z_dest = fit_func(stage_position[axis] + stage_movement[axis])
 
         return int(z_dest - stage_position["z"])
 
     def find_turning_point(self, axis: Literal["x", "y"]) -> Mapping[str, int]:
         """Find the turing point from the recorded coordinates."""
-        fit_func = self.fit_axis(axis)
+        fit_func, cov = self.fit_axis(axis)
         turning_loc = fit_func.deriv().roots[0]
         turning_z = fit_func(turning_loc)
+
+        a = float(fit_func.coeffs[0])
+        sigma_a = float(np.sqrt(cov[0, 0]))
+        # Check if to 1.4 sigma confidence bounds (~80% sure) for quadratic term are
+        # the same sign. Error if signs are different.
+        if (a + 1.4 * sigma_a) * (a - 1.4 * sigma_a) < 0:
+            raise NoCurvatureError("No curvature detected")
 
         # As we only move in 1 direction, pull the other axis from the coords.
         other_axis = "x" if axis == "y" else "y"
@@ -262,7 +275,7 @@ class RangeofMotionThing(OFMThing):
            correlations and the final position.
         """
         # Start by performing an autofocus and recording starting position
-        self._autofocus.looping_autofocus(dz=1000)
+        self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
         starting_position = self._stage.position
         self._rom_data.stage_coords.append(starting_position)
 
@@ -280,7 +293,7 @@ class RangeofMotionThing(OFMThing):
             while still_moving:
                 self._big_z_corrected_movement(axis=axis, direction=direction)
                 # Autofocus and record position
-                self._autofocus.looping_autofocus(dz=800)
+                self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
                 self._rom_data.stage_coords.append(self._stage.position)
 
                 # Perform small moves to check stage is still moving.
@@ -313,9 +326,9 @@ class RangeofMotionThing(OFMThing):
         i = 0
         while True:
             i += 1
-            # Find z then make a number of moves (autofocussing and logging position)
+            # Find z then make a number of moves (and autofocussing)
             # 5 moves initially (2 subsequently).
-            self._autofocus.looping_autofocus(dz=1000)
+            self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
             self._rom_data.stage_coords.append(self._stage.position)
             self._moves_for_z_prediction(
                 axis=axis,
@@ -323,7 +336,11 @@ class RangeofMotionThing(OFMThing):
                 n_moves=5 if i == 1 else 2,
             )
 
-            centred, direction = self._recentre_decision(axis)
+            try:
+                centred, direction = self._recentre_decision(axis)
+            except NoCurvatureError:
+                self.logger.info("Couldn't determine curvature; continuing.")
+                centred = False
             if centred:
                 break
 
@@ -608,7 +625,7 @@ class RangeofMotionThing(OFMThing):
         # Move and autofocus if required
         self._csm.move_in_image_coordinates(**movement)
         if perform_autofocus:
-            self._autofocus.looping_autofocus(dz=800)
+            self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
         # Take image and calculate offset
         offset = self._offset_from(before_img)
 
@@ -621,7 +638,7 @@ class RangeofMotionThing(OFMThing):
                 self.logger.info(
                     f"Motion not detected. Refocusing to check. Attempt {af_repeats}/3."
                 )
-                self._autofocus.looping_autofocus(dz=800)
+                self._autofocus.looping_autofocus(dz=STAGE_MEASURE_DZ)
                 # Re-take image and calculate offset
                 offset = self._offset_from(before_img)
                 parasitic_motion = _parasitic_motion_detected(movement, offset)
