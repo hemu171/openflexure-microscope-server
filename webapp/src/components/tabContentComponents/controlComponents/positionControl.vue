@@ -36,6 +36,15 @@ and zero position buttons. It also includes the d-pad.
               @error="modalError"
             />
           </p>
+          <p>
+            <button
+              type="button"
+              class="uk-button uk-button-primary"
+              @click="moveToOrigin"
+            >
+              Move to <span style="white-space: nowrap;">(0, 0, 0)</span>
+            </button>
+          </p>
           <action-button
             thing="stage"
             action="set_zero_position"
@@ -110,6 +119,18 @@ export default {
 
     onMoveImage(payload) {
       this.moveInImageCoordinatesRequest(payload.x, payload.y, payload.absolute);
+    },
+    async moveToOrigin() {
+      if (this.moveLock || this.jogging) return;
+
+      this.setPosition = {
+        x: 0,
+        y: 0,
+        z: 0,
+      };
+
+      await this.$nextTick();
+      await this.startMoveTask();
     },
 
     async move(payload) {
