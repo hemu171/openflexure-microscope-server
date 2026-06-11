@@ -11,7 +11,6 @@
 
 _Note: If you are using a Windows OS, the following commands must be executed in a Powershell terminal._
 
-* [Get Node.js v26 using the official installation scripts for your operating system.](https://nodejs.org/en/download/current)
 * [Get Node.js v26 using the official installation scripts for your operating system.](https://nodejs.org/en/download/current) *(Optionally, you can instead install NVM as explained below)*.
 * Navigate into the webapp directory with `cd webapp`
 * Install dependencies with `npm install`
