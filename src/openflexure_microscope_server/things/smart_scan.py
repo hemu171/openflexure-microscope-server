@@ -422,6 +422,7 @@ class SmartScanThing(OFMThing):
 
         except lt.exceptions.InvocationCancelledError:
             self.logger.info("Stopping scan because it was cancelled.")
+            self.logger.debug("BCP123 testing debug")
             self._save_final_scan_data(scan_result="cancelled by user")
         except Exception as e:
             err_name = type(e).__name__
