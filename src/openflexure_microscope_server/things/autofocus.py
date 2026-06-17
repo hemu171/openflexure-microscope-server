@@ -435,7 +435,7 @@ class JPEGSharpnessMonitor:
             raise e
         if stop < 1:
             stop = len(jpeg_times)
-            LOGGER.debug("changing stop to %s", (stop))
+            LOGGER.debug("Autofocus changing stop to %s", (stop))
         jpeg_times = jpeg_times[start:stop]
         jpeg_heights: np.ndarray = np.interp(jpeg_times, stage_times, stage_heights)
         return jpeg_times, jpeg_heights, sharpnesses[start:stop]
