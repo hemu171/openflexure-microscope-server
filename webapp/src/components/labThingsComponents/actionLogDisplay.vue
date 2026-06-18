@@ -2,7 +2,6 @@
   <div class="action-log-display">
     <!-- Toggle button -->
     <button
-      v-if="log.length"
       class="log-toggle"
       :title="isCollapsed ? 'Show full log' : 'Hide full log'"
       :aria-label="isCollapsed ? 'Show full log' : 'Hide full log'"
@@ -15,9 +14,20 @@
 
     <!-- Header always shows latest message-->
     <div class="log-summary">
-      <span v-if="latestMessage">
+      <div v-if="latestMessage" class="log-summary-text">
         {{ latestMessage }}
-      </span>
+      </div>
+      <div v-else-if="taskStatus === 'error'" class="log-summary-text">
+        <p>The task failed due to an error:</p>
+        <p>{{ errorMessage }}</p>
+        <p>{{ errorMessage }}</p>
+      </div>
+      <div v-else-if="taskStatus == 'cancelled'" class="log-summary-text">
+        The task was cancelled.
+      </div>
+      <div v-else-if="taskStatus == 'completed'" class="log-summary-text">
+        The task completed successfully.
+      </div>
     </div>
 
     <!-- Expanded view shows log -->
@@ -175,14 +185,22 @@ export default {
 }
 
 .log-summary {
-  padding: 0.6em;
-  padding-right: 2.5em; /* reserve room for the toggle button, prevents overlap */
-  display: flex;
+  padding: 2px;
+  padding-right: 30px; /* reserve room for the toggle button, prevents overlap */
+  display: block;
   align-items: center;
-  justify-content: center;
+}
+
+.log-summary-text {
   text-align: center;
   font-size: large;
-  box-sizing: border-box;
+  min-height: calc(2 * 1.4em); /* ALWAYS reserve 2 lines */
+  line-height: 1.4em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2; /* Future version of webkit-line-clamp, not fully supported yet */
 }
 
 .log-container {
@@ -215,8 +233,8 @@ export default {
 /* Toggle button */
 .log-toggle {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 0;
+  right: 2px;
   background: transparent;
   border: none;
   padding: 4px;
