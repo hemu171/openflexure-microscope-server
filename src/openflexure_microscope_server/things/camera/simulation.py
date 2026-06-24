@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 import re
 import time
 from threading import Thread
@@ -33,6 +34,7 @@ from ..stage.dummy import DummyStage
 from . import BaseCamera
 
 LOGGER = logging.getLogger(__name__)
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # The ratio between "motor" steps and pixels in (x, y, z)
 # higher related to a faster movement
@@ -122,6 +124,9 @@ class SimulatedCamera(BaseCamera):
 
     _objective: int = 40  # default 40x, our standard build
 
+    _canvas_mode: str = "generated"
+    _canvas_image_path: str | None = os.path.join(THIS_DIR, "dummy_canvas.jpeg")
+
     @lt.property
     def objective(self) -> int:
         """Objective magnification (e.g. 4, 10, 20, 40, 60, 100)."""
@@ -164,6 +169,32 @@ class SimulatedCamera(BaseCamera):
     repeating: bool = lt.property(default=False)
 
     _blob_density: int = 400
+
+    @lt.property
+    def canvas_mode(self) -> str:
+        """The style of canvas to display. Can be "generated" or "jpeg"."""
+        return self._canvas_mode
+
+    @canvas_mode.setter
+    def _set_canvas_mode(self, value: str) -> None:
+        if value not in ("generated", "jpeg"):
+            raise ValueError("canvas_mode must be 'generated' or 'jpeg'")
+        if self.canvas_image_path == "" and value == "jpeg":
+            raise ValueError("Need to link to JPEG image to switch.")
+        self._canvas_mode = value
+        if self._capture_enabled:
+            self.generate_canvas()
+
+    @lt.property
+    def canvas_image_path(self) -> str:
+        """The path to a local JPEG image to use as canvas."""
+        return self._canvas_image_path or ""
+
+    @canvas_image_path.setter
+    def _set_canvas_image_path(self, value: str) -> None:
+        self._canvas_image_path = value
+        if self._canvas_mode == "jpeg" and self._capture_enabled:
+            self.generate_canvas()
 
     @lt.property
     def blob_density(self) -> int:
@@ -265,7 +296,40 @@ class SimulatedCamera(BaseCamera):
         self.blobs[:, 1] = RNG.uniform(w // 2, self.canvas_shape[0] - w // 2, n_blobs)
         self.blobs[:, 2] = RNG.choice(len(self.sprites), n_blobs)
 
-    def generate_canvas(self) -> None:
+    def generate_image_canvas(self) -> None:
+        """Generate a canvas from a linked JPEG image."""
+        if not self._canvas_image_path:
+            raise ValueError("No JPEG image specified")
+
+        img = Image.open(self._canvas_image_path).convert("RGB")
+
+        # Resize to simulation canvas size
+        img = img.resize(
+            (self.canvas_shape[1], self.canvas_shape[0]),
+            Image.Resampling.LANCZOS,
+        )
+
+        self.canvas = np.array(img, dtype=np.int16)
+
+        # Blank background used when sample removed
+        self.blank_canvas = np.ones(self.canvas_shape, dtype=np.int16)
+        self.blank_canvas[:, :, 0] *= BG_COLOR[0]
+        self.blank_canvas[:, :, 1] *= BG_COLOR[1]
+        self.blank_canvas[:, :, 2] *= BG_COLOR[2]
+
+        self.canvas_low_mag = fast_resize_and_blur(
+            self.canvas,
+            sigma=0,
+            shape=self.low_mag_canvas_shape,
+        )
+
+        self.blank_canvas_low_mag = fast_resize_and_blur(
+            self.blank_canvas,
+            sigma=0,
+            shape=self.low_mag_canvas_shape,
+        )
+
+    def generate_blob_canvas(self) -> None:
         """Generate a canvas with generated blobs centered at the middle.
 
         Canvas is int16 so that random noise can be added to simulation image before
@@ -299,6 +363,13 @@ class SimulatedCamera(BaseCamera):
         self.canvas_low_mag[-1, :, :] = self.blank_canvas_low_mag[-1, :, :]
         self.canvas_low_mag[:, 0, :] = self.blank_canvas_low_mag[:, 0, :]
         self.canvas_low_mag[:, -1, :] = self.blank_canvas_low_mag[:, -1, :]
+
+    def generate_canvas(self) -> None:
+        """Based on the canvas_mode, call the relevant generator method."""
+        if self.canvas_mode == "generated":
+            self.generate_blob_canvas()
+        elif self.canvas_mode == "jpeg":
+            self.generate_image_canvas()
 
     def draw_sprite_on_canvas(
         self, canvas: np.ndarray, sprite: np.ndarray, centre_y: int, centre_x: int
@@ -521,13 +592,18 @@ class SimulatedCamera(BaseCamera):
         * ``remove_sample``
         * ``set_background``
         * ``load_sample``
+
+        If sample was already removed before this began, only set_background.
         """
-        self.remove_sample()
+        sample_at_start = self._show_sample
+        if sample_at_start:
+            self.remove_sample()
         time.sleep(0.2)
         if self.background_detector is not None:
             self.set_background()
         time.sleep(0.2)
-        self.load_sample()
+        if sample_at_start:
+            self.load_sample()
 
     @lt.action
     def remove_sample(self) -> None:
@@ -564,9 +640,7 @@ class SimulatedCamera(BaseCamera):
     def manual_camera_settings(self) -> list[PropertyControl]:
         """The camera settings to expose as property controls in the settings panel."""
         return [
-            property_control_for(self, "repeating", label="Infinite Sample"),
-            property_control_for(self, "blob_density", label="Sample Density"),
-            property_control_for(self, "colour", label="Sample Colour"),
+            property_control_for(self, "repeating", label="Repeating Sample"),
             property_control_for(self, "noise_level", label="Noise Level"),
             property_control_for(
                 self,
@@ -579,6 +653,25 @@ class SimulatedCamera(BaseCamera):
                     "40x": 40,
                     "60x": 60,
                     "100x": 100,
+                },
+            ),
+            property_control_for(
+                self,
+                "blob_density",
+                label="Sample Density",
+            ),
+            property_control_for(
+                self,
+                "colour",
+                label="Sample Colour",
+            ),
+            property_control_for(
+                self,
+                "canvas_mode",
+                label="Canvas Source",
+                options={
+                    "Generated Sample": "generated",
+                    "JPEG Image": "jpeg",
                 },
             ),
         ]
