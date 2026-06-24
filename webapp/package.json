@@ -16,8 +16,8 @@
     "lint:fix": "eslint . --fix --ignore-pattern .gitignore",
     "lint:style": "stylelint \"src/**/*.{vue,less,css}\" --max-warnings=0",
     "lint:style:fix": "stylelint \"src/**/*.{vue,less,css}\" --fix",
-    "test:unit": "cross-env NODE_OPTIONS=--expose-gc vitest run src/tests/unit/ --no-cache --mode test --detectAsyncLeaks --isolate=true --pool=forks --logHeapUsage --reporter=verbose",
-    "build:docs": "vue-docgen -c docgen.config.js && jsdoc2md --files 'src/**/*.js' --heading-depth 2 --module-index-format grouped --member-index-format grouped --separators > ../apidocs/webapp_docs/JS.md"
+    "test:unit": "cross-envNODE_OPTIONS=--expose-gc vitest run src/tests/unit/ --no-cache --mode test --detectAsyncLeaks --isolate=true --pool=forks --logHeapUsage --reporter=verbose",
+    "build:docs": "vue-docgen -c docgen.config.js && jsdoc2md > ../apidocs/webapp_docs/JS.md"
   },
   "dependencies": {
     "@vueuse/core": "^14.3.0",
