@@ -1,4 +1,4 @@
-/** * @module settings 
+/** * @module settings
  * @description Settings and state related to the microscope connection.
  */
 
@@ -16,7 +16,6 @@ function getOriginFromLocation() {
   let url = new URL(window.location.href);
   return `${url.origin}/api/v3`;
 }
-
 
 /**
  * A Pinia store for managing application settings and state related to the microscope connection.

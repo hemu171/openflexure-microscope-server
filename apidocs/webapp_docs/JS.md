@@ -5,20 +5,9 @@
         * [.useSettingsStore](#module_settings.useSettingsStore)
     * _inner_
         * [~getOriginFromLocation()](#module_settings..getOriginFromLocation) ⇒ <code>string</code>
-
-## Members
-
-<dl>
-<dt><a href="#consoleWarnWatchdog">consoleWarnWatchdog</a></dt>
-<dd><p>This file sets up the testing environment for all unit tests, including:</p>
-<ul>
-<li>Mocking localStorage to prevent side effects and ensure test isolation.</li>
-<li>Spying on console.warn and console.error to catch any Vue warnings or uncaught exceptions during component mounting.</li>
-<li>Cleaning up the DOM and memory after each test to prevent leaks and ensure a fresh state for subsequent tests.</li>
-<li>Enforcing strict failure on any Vue warnings or console errors to maintain high code quality and catch issues early.</li>
-</ul>
-</dd>
-</dl>
+* [setup](#module_setup)
+    * [~consoleWarnWatchdog](#module_setup..consoleWarnWatchdog)
+    * [~localStorageMock](#module_setup..localStorageMock)
 
 ## Constants
 
@@ -28,14 +17,11 @@
 </dd>
 <dt><a href="#skipList">skipList</a></dt>
 <dd></dd>
-<dt><a href="#localStorageMock">localStorageMock</a></dt>
-<dd><p>Mock implementation of localStorage for testing purposes.</p>
-</dd>
 </dl>
 
-## settings
+<a name="module_settings"></a>
 
-> 📂 **Source:** `settings.js` (Line 1)
+## settings
 Settings and state related to the microscope connection.
 
 
@@ -48,9 +34,9 @@ Settings and state related to the microscope connection.
 
 * * *
 
-### settings.useSettingsStore
+<a name="module_settings.useSettingsStore"></a>
 
-> 📂 **Source:** `settings.js` (Line 27)
+### settings.useSettingsStore
 A Pinia store for managing application settings and state related to the microscope connection.
 This store includes state variables for connection status, error messages, active streams,
 and user preferences such as theme and navigation settings. It also provides actions to
@@ -60,9 +46,9 @@ reset the state, set the connection status, and manage active streams.
 
 * * *
 
-### settings~getOriginFromLocation() ⇒ <code>string</code>
+<a name="module_settings..getOriginFromLocation"></a>
 
-> 📂 **Source:** `settings.js` (Line 13)
+### settings~getOriginFromLocation() ⇒ <code>string</code>
 Get the origin from the current window location.
 
 **Kind**: inner method of [<code>settings</code>](#module_settings)  
@@ -70,43 +56,54 @@ Get the origin from the current window location.
 
 * * *
 
-## consoleWarnWatchdog
+<a name="module_setup"></a>
 
-> 📂 **Source:** `setup.js` (Line 12)
+## setup
+
+* [setup](#module_setup)
+    * [~consoleWarnWatchdog](#module_setup..consoleWarnWatchdog)
+    * [~localStorageMock](#module_setup..localStorageMock)
+
+
+* * *
+
+<a name="module_setup..consoleWarnWatchdog"></a>
+
+### setup~consoleWarnWatchdog
 This file sets up the testing environment for all unit tests, including:
 - Mocking localStorage to prevent side effects and ensure test isolation.
 - Spying on console.warn and console.error to catch any Vue warnings or uncaught exceptions during component mounting.
 - Cleaning up the DOM and memory after each test to prevent leaks and ensure a fresh state for subsequent tests.
 - Enforcing strict failure on any Vue warnings or console errors to maintain high code quality and catch issues early.
 
-**Kind**: global variable  
+**Kind**: inner property of [<code>setup</code>](#module_setup)  
 **File:**: Global setup for unit tests.  
 
 * * *
 
-## componentModules : <code>Record.&lt;string, {default: any}&gt;</code>
+<a name="module_setup..localStorageMock"></a>
 
-> 📂 **Source:** `allComponents.spec.js` (Line 28)
+### setup~localStorageMock
+Mock implementation of localStorage for testing purposes.
+
+**Kind**: inner constant of [<code>setup</code>](#module_setup)  
+
+* * *
+
+<a name="componentModules"></a>
+
+## componentModules : <code>Record.&lt;string, {default: any}&gt;</code>
 Vite eagerly grabs all .vue components, explicitly excluding the experimental folder.
 
 **Kind**: global constant  
 
 * * *
 
-## skipList
+<a name="skipList"></a>
 
-> 📂 **Source:** `allComponents.spec.js` (Line 36)
+## skipList
 **Kind**: global constant  
 **Note**: IMPORTANT: Skip list, add here components that have their own test .spec.js file  
-
-* * *
-
-## localStorageMock
-
-> 📂 **Source:** `setup.js` (Line 18)
-Mock implementation of localStorage for testing purposes.
-
-**Kind**: global constant  
 
 * * *
 

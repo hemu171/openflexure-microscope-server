@@ -1,3 +1,7 @@
+/**
+ * @module setup
+ */
+
 import { vi, beforeEach, afterEach } from "vitest";
 
 /**

@@ -1,0 +1,10 @@
+{
+  "files": [
+    "src/**/*.js",
+    "!src/**/*.spec.js"
+  ],
+  "heading-depth": 2,
+  "module-index-format": "grouped",
+  "member-index-format": "grouped",
+  "separators": true
+}
