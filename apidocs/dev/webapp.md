@@ -80,3 +80,14 @@ For linting CSS we use Stylelint.
 
 - To check the for errors and warnings run `npm run lint:style`
 - To automatically fix errors and warnings run `npm run lint:style:fix`
+
+##  Documentation conventions
+
+This project uses VUE version 3 and JavaScript ECMA version 2021.
+
+At the following links you will find detailed information on how-to write JSDoc strings, and HTML strings to document your component.
+
+- <a href="../webapp_docs/index.html#components" data-ignore>VUE Components</a>
+- <a href="../webapp_docs/index.html#JS" data-ignore>JavaScript files</a>
+- <a href="../webapp_docs/index.html#guide" data-ignore>Standard documentation guidance</a>
+ 

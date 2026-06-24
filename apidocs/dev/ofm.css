@@ -355,6 +355,19 @@ main.hidden {
 	height: 2px
 }
 
+.sidebar img {
+	width: 30px;
+	height: auto;
+	display: block;
+	margin-left: 5px;
+	margin-top: 10%;
+	margin-bottom: 10%;
+}
+
+#brand-sidebar {
+	border-top:1px solid #eee;
+}
+
 body.sticky .sidebar,
 body.sticky .sidebar-toggle {
 	position: fixed

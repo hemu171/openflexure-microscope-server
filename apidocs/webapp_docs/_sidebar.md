@@ -8,7 +8,7 @@
 
 * [Guide](./guide)
 * [Components](./components)
-* [Uncovered Files](./_Uncovered_Report)
+* [JavaScript](./JS)
 
 <br>
 
@@ -17,4 +17,3 @@
 - <p><a href="https://openflexure.org" ><small>For more information visit:<br>The OpenFlexure Microscope Project</small></a></p> 
 
 </section>
-  
