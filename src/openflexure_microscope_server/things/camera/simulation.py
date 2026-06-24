@@ -297,25 +297,30 @@ class SimulatedCamera(BaseCamera):
         self.blobs[:, 2] = RNG.choice(len(self.sprites), n_blobs)
 
     def generate_image_canvas(self) -> None:
-        """Generate a canvas from a linked JPEG image."""
+        """Generate a canvas from a linked JPEG image, padded with a background border."""
         if not self._canvas_image_path:
             raise ValueError("No JPEG image specified")
 
         img = Image.open(self._canvas_image_path).convert("RGB")
-
-        # Resize to simulation canvas size
-        img = img.resize(
-            (self.canvas_shape[1], self.canvas_shape[0]),
-            Image.Resampling.LANCZOS,
-        )
-
-        self.canvas = np.array(img, dtype=np.int16)
-
         # Blank background used when sample removed
         self.blank_canvas = np.ones(self.canvas_shape, dtype=np.int16)
         self.blank_canvas[:, :, 0] *= BG_COLOR[0]
         self.blank_canvas[:, :, 1] *= BG_COLOR[1]
         self.blank_canvas[:, :, 2] *= BG_COLOR[2]
+
+        # Border must be comfortably larger than the low-mag downsample factor
+        border = 10
+        inner_h = self.canvas_shape[0] - 2 * border
+        inner_w = self.canvas_shape[1] - 2 * border
+
+        # Resize image to fit inside canvas with a border
+        img = img.resize((inner_w, inner_h), Image.Resampling.LANCZOS)
+
+        # Resize to simulation canvas size
+        self.canvas = self.blank_canvas.copy()
+        self.canvas[border : border + inner_h, border : border + inner_w] = np.array(
+            img, dtype=np.int16
+        )
 
         self.canvas_low_mag = fast_resize_and_blur(
             self.canvas,
