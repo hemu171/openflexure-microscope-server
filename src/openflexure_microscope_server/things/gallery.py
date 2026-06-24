@@ -23,18 +23,20 @@ class GalleryCompatibleThing(Protocol):
     be picked up, but may throw an error when used.
     """
 
+    name: str
+
     # Ensure it is a Thing:
     _thing_server_interface: lt.ThingServerInterface
 
     # Ensure it is an OFMThing:
     show_data_in_gallery: bool
 
-    gallery_data_name: str
-
     gallery_data_schema: type[BaseModel]
 
     # Ignore D102: No docstrings for the protocol.
     def get_data_for_gallery(self) -> list[BaseModel]: ...  # noqa: D102
+
+    def delete_all_gallery_items(self) -> None: ...  # noqa: D102
 
 
 class GalleryThing(lt.Thing):
@@ -43,6 +45,8 @@ class GalleryThing(lt.Thing):
     all_ofm_things: Mapping[str, OFMThing] = lt.thing_slot()
 
     _gallery_providing_things: Optional[Mapping[str, GalleryCompatibleThing]] = None
+    _card_types: Optional[list[str]] = None
+    _card_type_map: dict[str, str] = {}
 
     @property
     def gallery_providing_things(self) -> Mapping[str, GalleryCompatibleThing]:
@@ -56,6 +60,7 @@ class GalleryThing(lt.Thing):
     def __enter__(self) -> Self:
         """Check for all gallery providing things on server startup."""
         self._set_gallery_providers()
+        self._set_card_types()
         return self
 
     def _set_gallery_providers(self) -> None:
@@ -84,6 +89,30 @@ class GalleryThing(lt.Thing):
             Mapping[str, GalleryCompatibleThing], gallery_providers
         )
 
+    def _set_card_types(self) -> None:
+        """Find the card types from each provider."""
+        card_types: list[str] = []
+        for thing in self.gallery_providing_things.values():
+            card_schema = thing.gallery_data_schema.schema()
+            props = card_schema["properties"]
+            if "card_type" not in props or "const" not in props["card_type"]:
+                raise TypeError(
+                    f"Gallery data card for {thing.name} doesn't have a staticcard_type"
+                )
+            card_type = props["card_type"]["const"]
+            if card_type not in card_types:
+                card_types.append(card_type)
+            self._card_type_map[thing.name] = card_type
+
+        self._card_types = card_types
+
+    @lt.property
+    def card_types(self) -> list[str]:
+        """Names for the card types in the gallery."""
+        if self._card_types is None:
+            raise RuntimeError("Cannot access card_types before server has started.")
+        return self._card_types
+
     @lt.property
     def list_data(self) -> list[dict[str, Any]]:
         """List the data from all registered things.
@@ -95,5 +124,23 @@ class GalleryThing(lt.Thing):
         """
         data_list = []
         for thing in self.gallery_providing_things.values():
-            data_list += [model.model_dump() for model in thing.get_data_for_gallery()]
+            try:
+                data_list += [
+                    model.model_dump() for model in thing.get_data_for_gallery()
+                ]
+            except Exception as e:
+                # If any of the providers errors producing a list, log the exception
+                # and continue.
+                self.logger.exception(e)
         return data_list
+
+    @lt.action
+    def delete_all_data(self, card_types: list[str]) -> None:
+        """Delete all the gallery data on this microscope with the given card types."""
+        for thing in self.gallery_providing_things.values():
+            thing_card_type = self._card_type_map.get(thing.name)
+            if thing_card_type in card_types:
+                try:
+                    thing.delete_all_gallery_items()
+                except Exception as e:
+                    self.logger.exception(e)
