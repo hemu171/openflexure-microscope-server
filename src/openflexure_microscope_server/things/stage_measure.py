@@ -178,26 +178,40 @@ class StageMeasurementThing(OFMThing):
         self._cam_stage_data = CamStageTracker()
 
     @lt.action
-    def map_camera_stage_displacement(self) -> None:
+    def map_camera_stage_displacement(self) -> dict[str, Any]:
         """Calibrate the relationship between camera and stage coordinates."""
+        cal_data: dict[str, Any] = {}
         starting_position = self._stage.position
         self._set_stream_resolution()
-        x_step_size = self._detect_motion_on_axis(axis="x")
-        x_stage, x_cam = self._cam_stage_data.stage_and_camera_position(
-            offsets_rel_to_prev=False
-        )
 
-        self._measure_axis_displacement(axis="x", step_size=x_step_size, n_moves=10)
+        stage_positions, cam_offsets = self._detect_motion_on_axis(axis="x")
+        x_step_size = stage_positions[-1][0] - stage_positions[-2][0]
+        cal_data["x_detection"] = {
+            "stage_positions": stage_positions,
+            "cam_offsets": cam_offsets,
+        }
+
+        for i in range(3):
+            sign = 1 if i % 2 == 0 else -1
+            stage_positions, cam_offsets = self._measure_axis_displacement(
+                axis="x", step_size=sign * x_step_size, n_moves=10
+            )
+            cal_data[f"x_run_{i}"] = {
+                "stage_positions": stage_positions,
+                "cam_offsets": cam_offsets,
+            }
 
         self._stage.move_absolute(
             **starting_position, block_cancellation=True, backlash_compensation=None
         )
+        return cal_data
 
-    def _detect_motion_on_axis(self, axis: Literal["x", "y"]) -> int:
+    def _detect_motion_on_axis(
+        self, axis: Literal["x", "y"]
+    ) -> tuple[list[tuple[int, int, int]], list[tuple[float, float]]]:
         """Move the stage in increasing steps until motion is detected.
 
-        :return: The step size to use for later calibrations. This is approximately
-            between one 20th and one 10th of the smallest axis of the image.
+        :return: Two lists, One of absolute x positions and camera .
         """
         self.new_data_tracker()
         self._cam_stage_data.record_stage_pos(self._stage.position)
@@ -226,7 +240,7 @@ class StageMeasurementThing(OFMThing):
             largest = max([abs(i) for i in offset.values()])
             if largest > target_movement_px:
                 break
-        return step_size
+        return self._cam_stage_data.stage_and_camera_position(offsets_rel_to_prev=False)
 
     def _measure_axis_displacement(
         self, axis: Literal["x", "y"], step_size: int, n_moves: int = 10
