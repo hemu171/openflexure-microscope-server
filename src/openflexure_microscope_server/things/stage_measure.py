@@ -9,6 +9,7 @@ This includes:
 
 import json
 import os
+import re
 import time
 from copy import copy
 from datetime import datetime
@@ -37,6 +38,7 @@ PARASITIC_MOTION_TOL = 0.1
 DETECT_MOTION_TOL = 0.65
 
 SETTLING_TIME = 0.1
+CSM_RUN_REGEX = re.compile(r"^(x|y)_run_(\d+)$")
 
 
 class CamStageTracker:
@@ -182,7 +184,7 @@ class StageMeasurementThing(OFMThing):
         self._cam_stage_data = CamStageTracker()
 
     @lt.action
-    def map_camera_stage_displacement(self) -> dict[str, Any]:
+    def map_camera_stage_displacement(self) -> None:
         """Calibrate the relationship between camera and stage coordinates."""
         cal_data: dict[str, Any] = {}
         starting_position = self._stage.position
@@ -193,7 +195,7 @@ class StageMeasurementThing(OFMThing):
         for axis in axes:
             stage_positions, cam_offsets = self._detect_motion_on_axis(axis=axis)
             index = 0 if axis == "x" else 1
-            step_size = stage_positions[-1][index] - stage_positions[-2][index]
+            step_size = stage_positions[-1][index] - stage_positions[0][index]
             cal_data[f"{axis}_detection"] = {
                 "stage_positions": stage_positions,
                 "cam_offsets": cam_offsets,
@@ -212,7 +214,14 @@ class StageMeasurementThing(OFMThing):
             self._stage.move_absolute(
                 **starting_position, block_cancellation=True, backlash_compensation=None
             )
-        return cal_data
+        csm_matrix, backlash = self._fit_all_csm_runs(cal_data)
+        cal_data["csm_matrix"] = csm_matrix.tolist()
+        cal_data["backlash"] = backlash
+
+        timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
+        datafile_path = os.path.join(self.data_dir, f"csm_data_{timestamp}.json")
+        with open(datafile_path, "w", encoding="utf-8") as f:
+            json.dump(cal_data, f, indent=4)
 
     def _detect_motion_on_axis(
         self, axis: Literal["x", "y"]
@@ -274,6 +283,139 @@ class StageMeasurementThing(OFMThing):
             previous_image = new_image
             self._cam_stage_data.record_movement(self._stage.position, offset)
         return self._cam_stage_data.stage_and_camera_position(offsets_rel_to_prev=True)
+
+    def _fit_all_csm_runs(self, csm_data: dict[str, Any]) -> tuple[np.ndarray, float]:
+        """Fit all runs from the camera stage.
+
+        :param csm_data: The dictionary created by ``map_camera_stage_displacement``
+
+        :return: The camera stage mapping matrix and the magnitude of the backlash.
+        """
+        x_runs, y_runs = self._get_run_keys(csm_data)
+        all_stage_displacements = []
+        all_cam_displacements = []
+        backlashes = []
+        for run_keys in x_runs, y_runs:
+            for i, key in enumerate(run_keys):
+                stage = np.array(csm_data[key]["stage_positions"])
+                cam = np.array(csm_data[key]["cam_offsets"])
+
+                stage_index = 0 if key.startswith("x") else 1
+                # Look at last position to get camera index
+                cam_index = 0 if abs(cam[-1, 0]) > abs(cam[-1, 1]) else 1
+
+                if i > 0:
+                    backlash, points_to_remove = self._fit_backlash(
+                        stage[:, stage_index], cam[:, cam_index]
+                    )
+                    backlashes.append(abs(backlash))
+                else:
+                    backlash = 0
+                    points_to_remove = 0
+
+                stage_displacements = stage[1:, :] - stage[:-1, :]
+                cam_displacements = cam[1:, :] - cam[:-1, :]
+
+                all_stage_displacements.append(stage_displacements[points_to_remove:])
+                all_cam_displacements.append(cam_displacements[points_to_remove:])
+
+        csm_matrix = self._fit_csm_matrix(
+            all_stage_displacements, all_cam_displacements
+        )
+        return csm_matrix, float(np.mean(backlashes))
+
+    def _get_run_keys(self, csm_data: dict[str, Any]) -> tuple[list[str], list[str]]:
+        """Get the keys from the linear runs of the camera stage mapping dictionary.
+
+        :param csm_data: The dictionary created by ``map_camera_stage_displacement``
+        :return: List of x keys, list of y keys
+        """
+        y_runs = []
+        x_runs = []
+        for key in csm_data:
+            match = CSM_RUN_REGEX.match(key)
+            if not match:
+                continue
+            if match.group(1) == "x":
+                x_runs.append(key)
+            elif match.group(1) == "y":
+                y_runs.append(key)
+            else:
+                self.logger.warning(f"CSM run found for unknown axis {match.group(1)}.")
+
+        # Sort just in case dictionary order was altered
+        return sorted(x_runs), sorted(y_runs)
+
+    def _fit_backlash(
+        self, stage_pos: np.ndarray, cam_pos: np.ndarray
+    ) -> tuple[float, int]:
+        """Fit the backlash in this run.
+
+        Start with the full fit and remove the initial points until the standard error
+        minimises. Then use the displacement between the first point and the
+        extrapolated fit to calculate the backlash.
+
+        :param stage_pos: A nx3 matrix of stage positions.
+        :param stage_pos: A nx2 matrix of camera positions.
+
+        :return: The estimated backlash, and the number of points to exclude due to
+            backlash.
+        """
+        n_points = len(stage_pos)
+        # Allow removing up to 1/2 of the points
+        max_cut = n_points // 2
+
+        # standard errors of each fit
+        errs = []
+        # backlashes for each fit
+        backlashes = []
+        for n_cut in range(max_cut + 1):
+            stage_pos_cut = stage_pos[n_cut:]
+            cam_pos_cut = cam_pos[n_cut:]
+            m, c = np.polyfit(stage_pos_cut, cam_pos_cut, 1)
+            residuals = cam_pos_cut - (stage_pos_cut * m + c)
+            errs.append(np.std(residuals, ddof=2) / np.sqrt(len(stage_pos_cut)))
+            # Use first element to calculate backlash from extrapolated line
+            backlashes.append(stage_pos[0] - (cam_pos[0] - c) / m)
+        # The backlash for the lowest standard error fit.
+        backlash = backlashes[np.argmin(errs)]
+        points_to_remove = int(np.ceil(abs(backlash / (stage_pos[1] - stage_pos[0]))))
+        if points_to_remove > n_points / 2:
+            raise RuntimeError(
+                "Over half the points detected as backlash. This usually indicates a poor fit."
+            )
+        return backlash, points_to_remove
+
+    def _fit_csm_matrix(
+        self,
+        all_stage_displacements: list[np.ndarray],
+        all_cam_displacements: list[np.ndarray],
+    ) -> np.ndarray:
+        """Fit the camera stage mapping matrix from all the displacements recorded.
+
+        :param all_stage_displacements: A list of nx3 matrixies with the camera
+            displacements for each run.
+        :param all_cam_displacements: A list of nx3 matrixies with the stage
+            displacements for each run.
+
+        :return: The camera stage mapping matrix.
+        """
+        # Create a matrix of the positions
+        stage_mat = np.concatenate(all_stage_displacements)[:, :2]
+        cam_mat = np.concatenate(all_cam_displacements)
+
+        csm_matrix, _res, _rank, _s = np.linalg.lstsq(cam_mat, stage_mat)
+
+        residuals = np.linalg.norm(np.dot(cam_mat, csm_matrix) - stage_mat)
+        steps = np.linalg.norm(stage_mat, axis=1)
+        fractional_error = residuals / len(steps) / np.mean(steps)
+        if fractional_error > 0.05:
+            raise RuntimeError(
+                "The relative standard error fitting the camera stage matrix was"
+                f"{fractional_error:.4f}. This is a poor fit and may indicate stage"
+                "problems."
+            )
+        return csm_matrix
 
     @lt.action
     def perform_rom_test(self) -> Mapping[str, Any]:
