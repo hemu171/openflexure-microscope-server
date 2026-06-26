@@ -17,7 +17,7 @@ from typing import Any, Literal, Mapping, Optional, overload
 import numpy as np
 
 import labthings_fastapi as lt
-from camera_stage_mapping import fft_image_tracking
+from openflexure_stitching.correlation import displacement_between_images
 
 # Things
 from openflexure_microscope_server.things import OFMThing
@@ -72,6 +72,9 @@ class CamStageTracker:
 
         For this there mut be exactly 1 more position (initial position) than offset.
 
+        It also returns the camera positions as the (y, x) matrix, as opposed to the
+        (x, y) coordinates that the offsets are stored in.
+
         :param offsets_rel_to_prev: Set to True if each offset is relative to the
             image used for the previous offset. Or False (default) is each offset is
             relative to the initial stage position.
@@ -89,12 +92,12 @@ class CamStageTracker:
             if offsets_rel_to_prev:
                 camera_positions.append(
                     (
-                        camera_positions[-1][0] + offset["x"],
-                        camera_positions[-1][1] + offset["y"],
+                        camera_positions[-1][0] + offset["y"],
+                        camera_positions[-1][1] + offset["x"],
                     )
                 )
             else:
-                camera_positions.append((offset["x"], offset["y"]))
+                camera_positions.append((offset["y"], offset["x"]))
         return stage_positions, camera_positions
 
     @property
@@ -240,7 +243,6 @@ class StageMeasurementThing(OFMThing):
             time.sleep(SETTLING_TIME)
             offset = self._offset_from(initial_image)
             self._cam_stage_data.record_movement(self._stage.position, offset)
-            self.logger.info(str(offset))
             largest = max([abs(i) for i in offset.values()])
             if largest > target_movement_px:
                 break
@@ -792,7 +794,7 @@ class StageMeasurementThing(OFMThing):
                     "whole range of motion."
                 )
             after_img = self._cam.grab_as_array()
-        offset = fft_image_tracking.displacement_between_images(
+        offset = displacement_between_images(
             image_0=before_img,
             image_1=after_img,
             sigma=10,
