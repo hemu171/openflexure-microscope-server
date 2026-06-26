@@ -2,7 +2,6 @@
 
 This includes:
 
-* Calibrating the relationship between camera and stage coordinates.
 * Finding the centre of motion
 * Measuring the range of motion
 """
@@ -18,7 +17,7 @@ from typing import Any, Literal, Mapping, Optional, overload
 import numpy as np
 
 import labthings_fastapi as lt
-from camera_stage_mapping import fft_image_tracking
+from openflexure_stitching.correlation import displacement_between_images
 
 # Things
 from openflexure_microscope_server.things import OFMThing
@@ -43,13 +42,19 @@ class CamStageTracker:
     The attributes storing data are:
 
     * ``stage_coords`` A list of the the stage coordinates at each measurement location
-    * ``displacements`` A list of the displacement calculated after each movement
+    * ``offsets`` A list of the displacement calculated after movement
+
+    Note that different tests use this slightly differently to store the data required.
     """
 
     def __init__(self) -> None:
         """Define useful data tracked throughout test."""
         self.stage_coords: list[Mapping[str, int]] = []
         self.offsets: list[Mapping[str, float]] = []
+
+    def record_stage_pos(self, current_pos: Mapping[str, int]) -> None:
+        """Record the current stage position."""
+        self.stage_coords.append(current_pos)
 
     def record_movement(
         self, current_pos: Mapping[str, int], offset: Mapping[str, float]
@@ -132,6 +137,10 @@ class StageMeasurementThing(OFMThing):
         super().__init__(thing_server_interface)
         self._lock = Lock()
         self._stream_resolution: Optional[tuple[int, int]] = None
+        self.new_data_tracker()
+
+    def new_data_tracker(self) -> None:
+        """Replace the camera stage tracker with a new clean one."""
         self._cam_stage_data = CamStageTracker()
 
     @lt.action
@@ -181,7 +190,7 @@ class StageMeasurementThing(OFMThing):
                 axis_limits = []
                 for axis_dir in directions:
                     # Create a new tracker at start of measurement.
-                    self._cam_stage_data = CamStageTracker()
+                    self.new_data_tracker()
                     self._move_until_edge(axis=axis, direction=axis_dir)
                     # Append final position from tracker
                     axis_limits.append(self._cam_stage_data.final_position[axis])
@@ -269,7 +278,7 @@ class StageMeasurementThing(OFMThing):
         # Start by performing an autofocus and recording starting position
         self._autofocus.looping_autofocus(dz=1000)
         starting_position = self._stage.position
-        self._cam_stage_data.stage_coords.append(starting_position)
+        self._cam_stage_data.record_stage_pos(starting_position)
 
         try:
             dir_str = "positive" if direction == 1 else "negative"
@@ -286,7 +295,7 @@ class StageMeasurementThing(OFMThing):
                 self._big_z_corrected_movement(axis=axis, direction=direction)
                 # Autofocus and record position
                 self._autofocus.looping_autofocus(dz=800)
-                self._cam_stage_data.stage_coords.append(self._stage.position)
+                self._cam_stage_data.record_stage_pos(self._stage.position)
 
                 # Perform small moves to check stage is still moving.
                 still_moving = self._stage_still_moves(axis=axis, direction=direction)
@@ -311,7 +320,7 @@ class StageMeasurementThing(OFMThing):
         """
         self.logger.info(f"Finding centre in {axis}.")
         # A new tracker for this axis.
-        self._cam_stage_data = CamStageTracker()
+        self.new_data_tracker()
         # Direction is in image coords, initial assumption is that centre is at (0,0).
         direction = self._img_dir_from_stage_coords({"x": 0, "y": 0, "z": 0}, axis)
 
@@ -321,7 +330,7 @@ class StageMeasurementThing(OFMThing):
             # Find z then make a number of moves (autofocussing and logging position)
             # 5 moves initially (2 subsequently).
             self._autofocus.looping_autofocus(dz=1000)
-            self._cam_stage_data.stage_coords.append(self._stage.position)
+            self._cam_stage_data.record_stage_pos(self._stage.position)
             self._moves_for_z_prediction(
                 axis=axis,
                 direction=direction,
@@ -550,7 +559,7 @@ class StageMeasurementThing(OFMThing):
         axis: Literal["x", "y"],
         direction: Literal[1, -1],
     ) -> None:
-        """Move the stage against the direction of test unil motion is detected.
+        """Move the stage against the direction of test until motion is detected.
 
         In the case that the stage has reached the end of the motion, this method moves
         the motor in the opposite direction until reliable motion is detected.
@@ -640,6 +649,7 @@ class StageMeasurementThing(OFMThing):
         """Take an image and calculate the offset from an input image.
 
         :param before_img: The image the offset should be calculated with respect to.
+
         :return: The calculated offset as a dictionary in pixels
         """
         is_sample, _bg_message = self._cam.image_is_sample()
@@ -649,14 +659,14 @@ class StageMeasurementThing(OFMThing):
                 "whole range of motion."
             )
         after_img = self._cam.grab_as_array()
-        offset = fft_image_tracking.displacement_between_images(
+        offset = displacement_between_images(
             image_0=before_img,
             image_1=after_img,
             sigma=10,
             fractional_threshold=0.1,
             pad=True,
         )
-        return {"x": offset[1], "y": offset[0]}
+        return {"x": float(offset[1]), "y": float(offset[0])}
 
 
 # The number of return arguments depends on if return_other is True or False
