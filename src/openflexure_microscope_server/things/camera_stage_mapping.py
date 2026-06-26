@@ -146,6 +146,7 @@ class CameraStageMapper(OFMThing):
 
         initial_image = self._cam.grab_as_array()
 
+        motion_detected = False
         for step_size in [2**i for i in range(15)]:
             ## Explicitly define steps as MyPy gets condused by the kwarg dict
             x_step, y_step = (step_size, 0) if axis == "x" else (0, step_size)
@@ -161,7 +162,12 @@ class CameraStageMapper(OFMThing):
 
             largest = np.max(np.abs(offset))
             if largest > target_movement_px:
+                motion_detected = True
                 break
+        if not motion_detected:
+            raise MappingError(
+                "No motion detected. Check a sample is present and motors are working."
+            )
         return stage_pos, cam_pos
 
     def _measure_axis_displacement(
