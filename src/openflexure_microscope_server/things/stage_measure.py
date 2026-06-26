@@ -184,26 +184,30 @@ class StageMeasurementThing(OFMThing):
         starting_position = self._stage.position
         self._set_stream_resolution()
 
-        stage_positions, cam_offsets = self._detect_motion_on_axis(axis="x")
-        x_step_size = stage_positions[-1][0] - stage_positions[-2][0]
-        cal_data["x_detection"] = {
-            "stage_positions": stage_positions,
-            "cam_offsets": cam_offsets,
-        }
-
-        for i in range(3):
-            sign = 1 if i % 2 == 0 else -1
-            stage_positions, cam_offsets = self._measure_axis_displacement(
-                axis="x", step_size=sign * x_step_size, n_moves=10
-            )
-            cal_data[f"x_run_{i}"] = {
+        # Strictly typed definitions to iterate over for MyPys sake.
+        axes: tuple[Literal["x", "y"], ...] = ("y", "x")
+        for axis in axes:
+            stage_positions, cam_offsets = self._detect_motion_on_axis(axis=axis)
+            index = 0 if axis == "x" else 1
+            step_size = stage_positions[-1][index] - stage_positions[-2][index]
+            cal_data[f"{axis}_detection"] = {
                 "stage_positions": stage_positions,
                 "cam_offsets": cam_offsets,
             }
 
-        self._stage.move_absolute(
-            **starting_position, block_cancellation=True, backlash_compensation=None
-        )
+            for i in range(4):
+                sign = 1 if i % 2 == 0 else -1
+                stage_positions, cam_offsets = self._measure_axis_displacement(
+                    axis=axis, step_size=sign * step_size, n_moves=10
+                )
+                cal_data[f"{axis}_run_{i}"] = {
+                    "stage_positions": stage_positions,
+                    "cam_offsets": cam_offsets,
+                }
+
+            self._stage.move_absolute(
+                **starting_position, block_cancellation=True, backlash_compensation=None
+            )
         return cal_data
 
     def _detect_motion_on_axis(
