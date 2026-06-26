@@ -637,7 +637,7 @@ def test_perform_rom_test(stage_measure_thing, mocker):
         dist = 1111 if axis == "x" else 2222
         final_pos = {"x": 0, "y": 0}
         final_pos[axis] = dist * direction
-        stage_measure_thing._cam_stage_data.stage_coords.append(final_pos)
+        stage_measure_thing._cam_stage_data.record_stage_pos(final_pos)
 
     mock_move_until_edge = mocker.patch.object(
         stage_measure_thing,
