@@ -38,6 +38,10 @@ class CSMUncalibratedError(lt.exceptions.InvocationError):
     """
 
 
+class MappingError(RuntimeError):
+    """Failure during the Camera Stage Mapping procedure."""
+
+
 class CameraStageMapper(OFMThing):
     """A Thing to manage mapping between image and stage coordinates.
 
@@ -263,7 +267,7 @@ class CameraStageMapper(OFMThing):
         backlash = backlashes[np.argmin(errs)]
         points_to_remove = int(np.ceil(abs(backlash / (stage_pos[1] - stage_pos[0]))))
         if points_to_remove > n_points / 2:
-            raise RuntimeError(
+            raise MappingError(
                 "Over half the points detected as backlash. This usually indicates a poor fit."
             )
         return backlash, points_to_remove
@@ -292,7 +296,7 @@ class CameraStageMapper(OFMThing):
         steps = np.linalg.norm(stage_mat, axis=1)
         fractional_error = residuals / len(steps) / np.mean(steps)
         if fractional_error > 0.05:
-            raise RuntimeError(
+            raise MappingError(
                 "The relative standard error fitting the camera stage matrix was"
                 f"{fractional_error:.4f}. This is a poor fit and may indicate stage"
                 "problems."
