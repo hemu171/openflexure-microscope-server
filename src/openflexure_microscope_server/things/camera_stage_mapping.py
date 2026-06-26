@@ -67,7 +67,9 @@ class CameraStageMapper(OFMThing):
         # Strictly typed definitions to iterate over for MyPys sake.
         axes: tuple[Literal["x", "y"], ...] = ("y", "x")
         for axis in axes:
+            self.logger.info(f"Measuring {axis} axis")
             # First using increasing steps to find motion
+            self.logger.info("Moving until motion is detected")
             stage_positions, cam_offsets = self._detect_motion_on_axis(
                 axis=axis, target_movement_px=target_movement_px
             )
@@ -81,8 +83,12 @@ class CameraStageMapper(OFMThing):
 
             # Run motion backwards and forwards to measure CSM
             cal_data[f"{axis}_run"] = []
-            for i in range(4):
+            total_moves = 4
+            for i in range(total_moves):
                 sign = 1 if i % 2 == 0 else -1
+                self.logger.info(
+                    f"Performing {axis} axis measurement {i} of {total_moves}"
+                )
                 stage_positions, cam_offsets = self._measure_axis_displacement(
                     axis=axis, step_size=sign * step_size, n_moves=10
                 )
@@ -98,18 +104,27 @@ class CameraStageMapper(OFMThing):
             )
 
         # Fit all the results
-        csm_matrix, backlash = self._fit_all_csm_runs(cal_data)
-        cal_data["csm_matrix"] = csm_matrix.tolist()
-        cal_data["backlash"] = backlash
+        self.logger.info("Fitting all data")
+        csm_matrix_np, backlash = self._fit_all_csm_runs(cal_data)
+        csm_matrix = csm_matrix_np.tolist()
 
-        self.image_resolution = image_resolution
+        csm_as_string = (
+            f"[{round(csm_matrix[0][0], 2)}, {round(csm_matrix[0][1], 2)},],"
+            f"[{round(csm_matrix[1][0], 2)}, {round(csm_matrix[1][1], 2)}]"
+        )
+
+        self.logger.info(f"Estimated backlash {backlash} steps")
+        self.logger.info(f"CSM matrix is {csm_as_string}.")
 
         timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
 
         # Save settings
-        self.image_to_stage_displacement_matrix = cal_data["csm_matrix"]
+        self.image_to_stage_displacement_matrix = csm_matrix
         self.image_resolution = image_resolution
         self.last_cal_timestamp = timestamp
+
+        cal_data["csm_matrix"] = csm_matrix
+        cal_data["backlash"] = backlash
 
         datafile_path = os.path.join(self.data_dir, f"csm_data_{timestamp}.json")
         with open(datafile_path, "w", encoding="utf-8") as file_obj:
@@ -223,7 +238,7 @@ class CameraStageMapper(OFMThing):
         extrapolated fit to calculate the backlash.
 
         :param stage_pos: A nx3 matrix of stage positions.
-        :param stage_pos: A nx2 matrix of camera positions.
+        :param cam_pos: A nx2 matrix of camera positions.
 
         :return: The estimated backlash, and the number of points to exclude due to
             backlash.
