@@ -30,20 +30,6 @@
           <action-button
             class="uk-width-1-2"
             thing="stage_measure"
-            action="map_camera_stage_displacement"
-            submit-label="Run New CSM"
-            :button-primary="true"
-            :can-terminate="true"
-            :requires-confirmation="true"
-            :confirmation-message="'Start recalibration of the stage to find the centre of the range of motion?<br><br>Calibration requires a large, dense, flat sample with a variety of features.<br>Microscope will be locked while this runs'"
-            :modal-progress="true"
-            :stream-with-modal="true"
-          />
-        </div>
-        <div class="uk-margin">
-          <action-button
-            class="uk-width-1-2"
-            thing="stage_measure"
             action="perform_recentre"
             submit-label="Recentre Stage"
             :button-primary="true"
