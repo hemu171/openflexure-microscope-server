@@ -235,8 +235,7 @@ def test_offset_from(stage_measure_thing, mocker):
     """Check the calls and returns for StageMeasurementThing._offset_from."""
     # Set up mock for the FFT displacement
     disp_between_route = (
-        "openflexure_microscope_server.things.stage_measure."
-        "fft_image_tracking.displacement_between_images"
+        "openflexure_microscope_server.things.stage_measure.displacement_between_images"
     )
     mock_disp_between = mocker.patch(
         disp_between_route,
