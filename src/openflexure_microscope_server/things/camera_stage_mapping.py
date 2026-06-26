@@ -326,7 +326,7 @@ class CameraStageMapper(OFMThing):
     )
     """The image size used to calibrate the image_to_stage_displacement_matrix."""
 
-    last_cal_timestamp: Optional[str]
+    last_cal_timestamp: Optional[str] = lt.setting(default=None, readonly=True)
     """The timestamp of the last calibration. This can be used to get the data file."""
 
     @lt.property
