@@ -35,6 +35,8 @@ BIG_STEP = 200
 PARASITIC_MOTION_TOL = 0.1
 DETECT_MOTION_TOL = 0.65
 
+SETTLING_TIME = 0.1
+
 
 class CamStageTracker:
     """Class for tracking camera and stage movement together.
@@ -42,7 +44,9 @@ class CamStageTracker:
     The attributes storing data are:
 
     * ``stage_coords`` A list of the the stage coordinates at each measurement location
-    * ``displacements`` A list of the displacement calculated after each movement
+    * ``offsets`` A list of the displacement calculated after movement
+
+    Note that different tests use this slightly differently to store the data required.
     """
 
     def __init__(self) -> None:
@@ -50,12 +54,48 @@ class CamStageTracker:
         self.stage_coords: list[Mapping[str, int]] = []
         self.offsets: list[Mapping[str, float]] = []
 
+    def record_stage_pos(self, current_pos: Mapping[str, int]) -> None:
+        """Record the current stage position."""
+        self.stage_coords.append(current_pos)
+
     def record_movement(
         self, current_pos: Mapping[str, int], offset: Mapping[str, float]
     ) -> None:
         """Record the current position and the measured offset of the last move."""
         self.stage_coords.append(current_pos)
         self.offsets.append(offset)
+
+    def stage_and_camera_position(
+        self, offsets_rel_to_prev: bool = False
+    ) -> tuple[list[tuple[int, int, int]], list[tuple[float, float]]]:
+        """Return stage positions and camera positions.
+
+        For this there mut be exactly 1 more position (initial position) than offset.
+
+        :param offsets_rel_to_prev: Set to True if each offset is relative to the
+            image used for the previous offset. Or False (default) is each offset is
+            relative to the initial stage position.
+        """
+        if len(self.stage_coords) != len(self.offsets) + 1:
+            raise RuntimeError(
+                "Expecting the number of offsets to be one more than the number of "
+                "recorded stage positions."
+            )
+        initial_pos = self.stage_coords[0]
+        stage_positions = [(initial_pos["x"], initial_pos["y"], initial_pos["z"])]
+        camera_positions = [(0.0, 0.0)]
+        for stage_pos, offset in zip(self.stage_coords[1:], self.offsets, strict=True):
+            stage_positions.append((stage_pos["x"], stage_pos["y"], stage_pos["z"]))
+            if offsets_rel_to_prev:
+                camera_positions.append(
+                    (
+                        camera_positions[-1][0] + offset["x"],
+                        camera_positions[-1][1] + offset["y"],
+                    )
+                )
+            else:
+                camera_positions.append((offset["x"], offset["y"]))
+        return stage_positions, camera_positions
 
     @property
     def final_position(self) -> Mapping[str, int]:
@@ -131,7 +171,88 @@ class StageMeasurementThing(OFMThing):
         super().__init__(thing_server_interface)
         self._lock = Lock()
         self._stream_resolution: Optional[tuple[int, int]] = None
+        self.new_data_tracker()
+
+    def new_data_tracker(self) -> None:
+        """Replace the camera stage tracker with a new clean one."""
         self._cam_stage_data = CamStageTracker()
+
+    @lt.action
+    def map_camera_stage_displacement(self) -> None:
+        """Calibrate the relationship between camera and stage coordinates."""
+        starting_position = self._stage.position
+        self._set_stream_resolution()
+        x_step_size = self._detect_motion_on_axis(axis="x")
+        x_stage, x_cam = self._cam_stage_data.stage_and_camera_position(
+            offsets_rel_to_prev=False
+        )
+
+        self._measure_axis_displacement(axis="x", step_size=x_step_size, n_moves=10)
+
+        self._stage.move_absolute(
+            **starting_position, block_cancellation=True, backlash_compensation=None
+        )
+
+    def _detect_motion_on_axis(self, axis: Literal["x", "y"]) -> int:
+        """Move the stage in increasing steps until motion is detected.
+
+        :return: The step size to use for later calibrations. This is approximately
+            between one 20th and one 10th of the smallest axis of the image.
+        """
+        self.new_data_tracker()
+        self._cam_stage_data.record_stage_pos(self._stage.position)
+
+        if self._stream_resolution is None:
+            raise RuntimeError("Stream resolution must be set before detecting motion.")
+
+        # Set the target motion in pixels to one 10th of the smallest camera axis
+        target_movement_px = min(self._stream_resolution) / 10
+
+        initial_image = self._cam.grab_as_array()
+
+        for step_size in [2**i for i in range(15)]:
+            ## Explicitly define steps as MyPy gets condused by the kwarg dict
+            if axis == "x":
+                x_step = step_size
+                y_step = 0
+            else:
+                x_step = 0
+                y_step = step_size
+            self._stage.move_relative(x=x_step, y=y_step)
+            time.sleep(SETTLING_TIME)
+            offset = self._offset_from(initial_image)
+            self._cam_stage_data.record_movement(self._stage.position, offset)
+            self.logger.info(str(offset))
+            largest = max([abs(i) for i in offset.values()])
+            if largest > target_movement_px:
+                break
+        return step_size
+
+    def _measure_axis_displacement(
+        self, axis: Literal["x", "y"], step_size: int, n_moves: int = 10
+    ) -> tuple[list[tuple[int, int, int]], list[tuple[float, float]]]:
+        """Measure camera vs stage displacement in 1 direction on one axis."""
+        self.new_data_tracker()
+        self._cam_stage_data.record_stage_pos(self._stage.position)
+
+        previous_image = self._cam.grab_as_array()
+
+        ## Explicitly define steps as MyPy gets condused by the kwarg dict
+        if axis == "x":
+            x_step = step_size
+            y_step = 0
+        else:
+            x_step = 0
+            y_step = step_size
+
+        for _i in range(n_moves):
+            self._stage.move_relative(x=x_step, y=y_step)
+            time.sleep(SETTLING_TIME)
+            new_image = self._cam.grab_as_array()
+            offset = self._offset_from(before_img=previous_image, after_img=new_image)
+            previous_image = new_image
+            self._cam_stage_data.record_movement(self._stage.position, offset)
+        return self._cam_stage_data.stage_and_camera_position(offsets_rel_to_prev=True)
 
     @lt.action
     def perform_rom_test(self) -> Mapping[str, Any]:
@@ -180,7 +301,7 @@ class StageMeasurementThing(OFMThing):
                 axis_limits = []
                 for axis_dir in directions:
                     # Create a new tracker at start of measurement.
-                    self._cam_stage_data = CamStageTracker()
+                    self.new_data_tracker()
                     self._move_until_edge(axis=axis, direction=axis_dir)
                     # Append final position from tracker
                     axis_limits.append(self._cam_stage_data.final_position[axis])
@@ -268,7 +389,7 @@ class StageMeasurementThing(OFMThing):
         # Start by performing an autofocus and recording starting position
         self._autofocus.looping_autofocus(dz=1000)
         starting_position = self._stage.position
-        self._cam_stage_data.stage_coords.append(starting_position)
+        self._cam_stage_data.record_stage_pos(starting_position)
 
         try:
             dir_str = "positive" if direction == 1 else "negative"
@@ -285,7 +406,7 @@ class StageMeasurementThing(OFMThing):
                 self._big_z_corrected_movement(axis=axis, direction=direction)
                 # Autofocus and record position
                 self._autofocus.looping_autofocus(dz=800)
-                self._cam_stage_data.stage_coords.append(self._stage.position)
+                self._cam_stage_data.record_stage_pos(self._stage.position)
 
                 # Perform small moves to check stage is still moving.
                 still_moving = self._stage_still_moves(axis=axis, direction=direction)
@@ -310,7 +431,7 @@ class StageMeasurementThing(OFMThing):
         """
         self.logger.info(f"Finding centre in {axis}.")
         # A new tracker for this axis.
-        self._cam_stage_data = CamStageTracker()
+        self.new_data_tracker()
         # Direction is in image coords, initial assumption is that centre is at (0,0).
         direction = self._img_dir_from_stage_coords({"x": 0, "y": 0, "z": 0}, axis)
 
@@ -320,7 +441,7 @@ class StageMeasurementThing(OFMThing):
             # Find z then make a number of moves (autofocussing and logging position)
             # 5 moves initially (2 subsequently).
             self._autofocus.looping_autofocus(dz=1000)
-            self._cam_stage_data.stage_coords.append(self._stage.position)
+            self._cam_stage_data.record_stage_pos(self._stage.position)
             self._moves_for_z_prediction(
                 axis=axis,
                 direction=direction,
@@ -549,7 +670,7 @@ class StageMeasurementThing(OFMThing):
         axis: Literal["x", "y"],
         direction: Literal[1, -1],
     ) -> None:
-        """Move the stage against the direction of test unil motion is detected.
+        """Move the stage against the direction of test until motion is detected.
 
         In the case that the stage has reached the end of the motion, this method moves
         the motor in the opposite direction until reliable motion is detected.
@@ -635,19 +756,24 @@ class StageMeasurementThing(OFMThing):
 
         return offset
 
-    def _offset_from(self, before_img: np.ndarray) -> Mapping[str, float]:
+    def _offset_from(
+        self, before_img: np.ndarray, after_img: Optional[np.ndarray] = None
+    ) -> Mapping[str, float]:
         """Take an image and calculate the offset from an input image.
 
         :param before_img: The image the offset should be calculated with respect to.
+        :param after_img: Use this image rather than taking an image.
+
         :return: The calculated offset as a dictionary in pixels
         """
-        is_sample, _bg_message = self._cam.image_is_sample()
-        if not is_sample:
-            raise RuntimeError(
-                "No sample detected. Sample must be densely featured and cover the "
-                "whole range of motion."
-            )
-        after_img = self._cam.grab_as_array()
+        if after_img is None:
+            is_sample, _bg_message = self._cam.image_is_sample()
+            if not is_sample:
+                raise RuntimeError(
+                    "No sample detected. Sample must be densely featured and cover the "
+                    "whole range of motion."
+                )
+            after_img = self._cam.grab_as_array()
         offset = fft_image_tracking.displacement_between_images(
             image_0=before_img,
             image_1=after_img,
@@ -655,7 +781,7 @@ class StageMeasurementThing(OFMThing):
             fractional_threshold=0.1,
             pad=True,
         )
-        return {"x": offset[1], "y": offset[0]}
+        return {"x": float(offset[1]), "y": float(offset[0])}
 
 
 # The number of return arguments depends on if return_other is True or False
