@@ -20,7 +20,6 @@ classifiers = [
 dependencies = [
   "labthings-fastapi==0.2.1",
   "sangaboard~=0.4.1",
-  "camera-stage-mapping ~= 0.1.10",
   "opencv-python-headless ~= 4.13.0",
   "openflexure-stitching[libvips]==0.2.5",
   "pillow ~= 10.4",
@@ -174,7 +173,6 @@ section-order = ["future", "standard-library", "third-party", "ours", "first-par
 
 [tool.ruff.lint.isort.sections]
 ours = [
-    "camera_stage_mapping",
     "openflexure_stitching",
     "sangaboard",
     "labthings_fastapi",
