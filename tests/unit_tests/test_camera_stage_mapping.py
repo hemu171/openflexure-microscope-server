@@ -28,14 +28,6 @@ def incrementing_position_generator():
         i += 1
 
 
-def incrementing_offset_generator():
-    """Generate an incrementing (x, y) offset, starting (10, 10) incrementing by 10."""
-    i = 10.0
-    while True:
-        yield (i, i)
-        i += 10.0
-
-
 @pytest.fixture
 def test_env(mocker) -> LabThingsTestEnv:
     """Yield a test environment with the Simulated Camera, Dummy Stage, and CSM."""
@@ -125,21 +117,53 @@ def test_top_level_calibration_calls(csm_in_env, mocker):
     assert last_cal["backlash"] == 99
 
 
-def test_detect_motion_on_axis(mocker):
-    """Check that detect motion makes the expected moves and calls."""
+@pytest.fixture
+def mocked_csm(mocker):
+    """Return a CSM not connected to a server with slots mocked."""
     # Don't settle as it takes too long.
     mocker.patch(
         "openflexure_microscope_server.things.camera_stage_mapping.SETTLING_TIME", 0.0
     )
     csm = create_thing_without_server(CameraStageMapper, mock_all_slots=True)
+    # Also set side effect for cam.grab_as array to return a random number
     csm._cam.grab_as_array.side_effect = lambda: RNG.normal(size=[2, 2])
+    # And defined a fixed return for stage.get_xyz_position
     csm._stage.get_xyz_position.return_value = [123, 456, 789]
+    return csm
 
-    mock_displacement = mocker.patch(
+
+@pytest.fixture
+def static_mock_displacement(mocker):
+    """Mock displacement_between_images to always return (0, 0, 0)."""
+    return mocker.patch(
         "openflexure_microscope_server.things.camera_stage_mapping."
         "displacement_between_images",
         return_value=(0, 0),
     )
+
+
+def incrementing_offset_generator():
+    """Generate an incrementing (x, y) offset, starting (10, 10) incrementing by 10."""
+    i = 10.0
+    while True:
+        yield (i, i)
+        i += 10.0
+
+
+@pytest.fixture
+def incrementing_mock_displacement(mocker):
+    """Mock displacement_between_images with increasing numbers each run."""
+    offset_generator = incrementing_offset_generator()
+    return mocker.patch(
+        "openflexure_microscope_server.things.camera_stage_mapping."
+        "displacement_between_images",
+        side_effect=lambda _im1, _im2: next(offset_generator),
+    )
+
+
+def test_failing_detect_motion_on_axis(mocked_csm, static_mock_displacement):
+    """Check that detect motion fails if no motion detected."""
+    csm = mocked_csm
 
     # As the displacement is always 0 this should run until it errors
     with pytest.raises(MappingError):
@@ -152,27 +176,61 @@ def test_detect_motion_on_axis(mocker):
 
     # Check all comparison are to the initial image at this stage.
     # Cache images from first run
-    first_im = mock_displacement.call_args_list[0].args[0]
-    second_im = mock_displacement.call_args_list[0].args[1]
-    for call in mock_displacement.call_args_list[1:]:
+    first_im = static_mock_displacement.call_args_list[0].args[0]
+    second_im = static_mock_displacement.call_args_list[0].args[1]
+    for call in static_mock_displacement.call_args_list[1:]:
         assert np.array_equal(call.args[0], first_im)
         assert not np.array_equal(call.args[1], second_im)
         # Update second image to check it is changing
         second_im = call.args[1]
 
-    # Redo but with incrementing offset
-    offset_generator = incrementing_offset_generator()
-    mock_displacement = mocker.patch(
-        "openflexure_microscope_server.things.camera_stage_mapping."
-        "displacement_between_images",
-        side_effect=lambda _im1, _im2: next(offset_generator),
-    )
 
-    # Run again and it will complete without error
+def test_detect_motion_on_axis(mocked_csm, incrementing_mock_displacement):
+    """Check that detect motion returns when expected if offset increments."""
+    csm = mocked_csm
+
     stage_pos, cam_pos = csm._detect_motion_on_axis("x", 65)
-    # Stage positiona are all the values set by the mock get_xyz_position
+
+    # Stage positions are all the values set by the mock get_xyz_position
     assert all(pos == [123, 456, 789] for pos in stage_pos)
     # There are 8 values (7 moves)
     assert len(cam_pos) == 8
     # The offsets increase until greater than 65, and the are incrementing by 10
     assert cam_pos[-1] == (70.0, 70.0)
+    assert incrementing_mock_displacement.call_count == 7
+
+
+def test_measure_axis_displacement(mocked_csm, incrementing_mock_displacement):
+    """Check that the expected moves & calls are meade for a single axis measurement."""
+    csm = mocked_csm
+
+    stage_pos, cam_pos = csm._measure_axis_displacement("x", 123, 12)
+
+    # For this measurement the cam pos should be cumulative
+    # Cache second image from first runb
+    last_image = incrementing_mock_displacement.call_args_list[0].args[1]
+    for call in incrementing_mock_displacement.call_args_list[1:]:
+        # First input is the image from the last run
+        assert np.array_equal(call.args[0], last_image)
+        # Second input is a new image
+        assert not np.array_equal(call.args[1], last_image)
+        # Update last image
+        last_image = call.args[1]
+
+    # Stage positions are all the values set by the mock get_xyz_position
+    assert all(pos == [123, 456, 789] for pos in stage_pos)
+
+    # There are 13 values (as we asked for 12 moves)
+    assert len(cam_pos) == 13
+    # The as the positions are cumulative  the generator will produce (0, 0), (10, 10),
+    # (20, 20), (30, 30) ...  but the return should be (0, 0), (10, 10), (30, 30),
+    # (60, 60) ...
+    assert cam_pos[0] == (0.0, 0.0)
+    assert cam_pos[1] == (10.0, 10.0)
+    assert cam_pos[2] == (30.0, 30.0)
+    assert cam_pos[3] == (60.0, 60.0)
+    assert cam_pos[4] == (100.0, 100.0)
+    assert cam_pos[5] == (150.0, 150.0)
+    # ... skip to end.
+    assert cam_pos[-1] == (780.0, 780.0)
+    assert incrementing_mock_displacement.call_count == 12
