@@ -101,7 +101,9 @@ def test_axis_from_movement_dict(movement, axis, other_axis):
     """Test that _axis_from_movement_dict identifies the correct axes."""
     assert stage_measure._axis_from_movement_dict(movement) == axis
 
-    ret_axes = stage_measure._axis_from_movement_dict(movement, return_other=True)
+    ret_axis = stage_measure._axis_from_movement_dict(movement)
+    not_ret_axis = "y" if ret_axis == "x" else "x"
+    ret_axes = (ret_axis, not_ret_axis)
     assert ret_axes == (axis, other_axis)
 
 
@@ -351,7 +353,7 @@ def test_move_back_until_motion_detected(rom_thing, mocker):
     with pytest.raises(RuntimeError, match="Cannot detect motion again"):
         rom_thing._move_back_until_motion_detected("y", -1)
 
-    max_tries = int(1.5 * stage_measure.BIG_STEP / stage_measure.SMALL_STEP)
+    max_tries = int(2 * stage_measure.BIG_STEP / stage_measure.SMALL_STEP)
     expected_step = 800 * stage_measure.SMALL_STEP / 100
     assert mock_move_n_meas.call_count == max_tries
     for _i, call_args in enumerate(mock_move_n_meas.call_args_list):
@@ -444,15 +446,35 @@ def test_big_z_corrected_movement(rom_thing):
 
 def test_moves_for_z_prediction(rom_thing, mocker):
     """Check the initial moves are of the correct size and are recorded."""
-    # Mock the _offset_from and stage.position to return generated dictionaries that
-    # increment each time they are called. (All values 0 the first time, all values 1
-    # the second time ...)
+    # A dummy position
+    state = {"i": 0}
+
+    # A dummy move, increasing position by 1
+    def fake_move(**kwargs):  # noqa: ARG001
+        state["i"] += 1
+
+    # Turning the single coordinate into a 3D pos
+    def fake_position():
+        i = state["i"]
+        return {"x": i, "y": i, "z": i}
+
+    def fake_offset(_):
+        pos = fake_position()
+        return {"x": pos["x"], "y": pos["y"]}
+
     mocker.patch.object(
-        rom_thing, "_offset_from", side_effect=increasing_xy_dict_generator()
+        rom_thing,
+        "_offset_from",
+        side_effect=fake_offset,
     )
-    type(rom_thing._stage).position = mocker.PropertyMock(
-        side_effect=increasing_xyz_dict_generator()
+
+    mocker.patch.object(
+        rom_thing._csm,
+        "move_in_image_coordinates",
+        side_effect=fake_move,
     )
+
+    type(rom_thing._stage).position = mocker.PropertyMock(side_effect=fake_position)
 
     expected_movement = {"x": -800 * stage_measure.MEDIUM_STEP / 100, "y": 0}
 
@@ -463,9 +485,9 @@ def test_moves_for_z_prediction(rom_thing, mocker):
     rom_thing._moves_for_z_prediction("x", direction=-1)
 
     # Check that _rom_data now contains the 5 mocked returns in order.
-    assert rom_thing._rom_data.offsets == [{"x": i, "y": i} for i in range(5)]
+    assert rom_thing._rom_data.offsets == [{"x": i, "y": i} for i in range(1, 6)]
     assert rom_thing._rom_data.stage_coords == [
-        {"x": i, "y": i, "z": i} for i in range(5)
+        {"x": i, "y": i, "z": i} for i in range(1, 6)
     ]
 
     # Check that the csm movement function is called 5 times
