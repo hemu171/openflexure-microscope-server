@@ -205,23 +205,18 @@ class CameraStageMapper(OFMThing):
         all_stage_displacements = []
         all_cam_displacements = []
         backlashes = []
-        for axis in ["x", "y"]:
-            if axis == "x":
-                stage_index = 0
-                axis_runs = csm_data["x_run"]
-            else:
-                stage_index = 1
-                axis_runs = csm_data["y_run"]
+
+        # Strictly typed definitions to iterate over for MyPys sake.
+        axes: tuple[Literal["x", "y"], ...] = ("x", "y")
+        for axis in axes:
+            axis_runs = csm_data[f"{axis}_run"]
+
             for i, run_data in enumerate(axis_runs):
                 stage = np.array(run_data["stage_positions"])
                 cam = np.array(run_data["cam_offsets"])
-                # Look at last position to get camera index
-                cam_index = 0 if abs(cam[-1, 0]) > abs(cam[-1, 1]) else 1
 
                 if i > 0:
-                    backlash, points_to_remove = self._fit_backlash(
-                        stage[:, stage_index], cam[:, cam_index]
-                    )
+                    backlash, points_to_remove = self._fit_backlash(axis, stage, cam)
                     backlashes.append(abs(backlash))
                 else:
                     backlash = 0
@@ -239,7 +234,7 @@ class CameraStageMapper(OFMThing):
         return csm_matrix, float(np.mean(backlashes))
 
     def _fit_backlash(
-        self, stage_pos: np.ndarray, cam_pos: np.ndarray
+        self, axis: Literal["x", "y"], stage_pos: np.ndarray, cam_pos: np.ndarray
     ) -> tuple[float, int]:
         """Fit the backlash in this run.
 
@@ -253,6 +248,11 @@ class CameraStageMapper(OFMThing):
         :return: The estimated backlash, and the number of points to exclude due to
             backlash.
         """
+        stage_pos = stage_pos[:, 0] if axis == "x" else stage_pos[:, 0]
+        # Use last position to get camera index as the first cam_pos for a run is 0,0
+        cam_is_x = abs(cam_pos[-1, 0]) > abs(cam_pos[-1, 1])
+        cam_pos = cam_pos[:, 0] if cam_is_x else cam_pos[:, 1]
+
         n_points = len(stage_pos)
         # Allow removing up to 1/2 of the points
         max_cut = n_points // 2
