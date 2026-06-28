@@ -2,6 +2,8 @@
 
 import json
 import os
+from dataclasses import dataclass
+from typing import Literal, Optional
 
 import numpy as np
 import pytest
@@ -241,7 +243,7 @@ def test_measure_axis_displacement(mocked_csm, incrementing_mock_displacement):
 
 @pytest.fixture
 def csm_data():
-    """Return CSM data from a real CSM run."""
+    """Return CSM data from a real CSM run on simulation microscope."""
     data_file = os.path.join(TEST_DATA_DIR, "csm_calibration.json")
     with open(data_file, "r", encoding="utf-8") as file_obj:
         return json.load(file_obj)
@@ -249,7 +251,7 @@ def csm_data():
 
 def test_csm_fitting(csm_data, mocker):
     """Check the high level method calls the internal methods as expected."""
-    # Don't mocke the slots as we shouldn't need the camera or the stage for fitting.
+    # Don't mock the slots as we shouldn't need the camera or the stage for fitting.
     csm = create_thing_without_server(CameraStageMapper, mock_all_slots=False)
 
     # Fit backlash should return a different value each time.
@@ -315,3 +317,163 @@ def test_csm_fitting(csm_data, mocker):
 
         assert np.array_equal(rel_stage_data, stage_pos_arg[i])
         assert np.array_equal(rel_cam_data, cam_pos_arg[i])
+
+
+@dataclass
+class BacklashTestCase:
+    """The parameters to create a simulated movement run with backlash."""
+
+    starting_pos: tuple[int, int, int] = (10, 20, 30)
+    step_size: int = 150
+    n_steps: int = 10
+    stage_axis: Literal["x", "y"] = "x"
+    ratio: float = 3.4
+    parasitic_ratio: float = 0.003
+    cam_axis: Literal["x", "y"] = "y"
+    backlash: float = 77
+    noise_level: float = 1
+
+    expected_points_to_remove: int = 1
+    error: Optional[BaseException] = None
+
+
+BACKLASH_TEST_CASES = [
+    # Normal data with approximately pixel level registration noise
+    BacklashTestCase(),
+    # Noisy data (5px)
+    BacklashTestCase(noise_level=5),
+    # negative steps
+    BacklashTestCase(step_size=-150),
+    # large backlash
+    BacklashTestCase(backlash=330, expected_points_to_remove=3),
+    # no backlash. 1 point is still removed as the code errs on the side of removing
+    # extra points by using np.ceil
+    BacklashTestCase(backlash=0, expected_points_to_remove=1),
+    # other camera axis
+    BacklashTestCase(cam_axis="x"),
+    # Really noisy data should throw a mapping error
+    BacklashTestCase(noise_level=25, error=MappingError),
+]
+
+
+def generate_movement_data_with_backlash(test_case: BacklashTestCase):
+    """Generate data for a movement with backlash at the start of the move.
+
+    This is done with a loop rather than numpy magic to make it easier to read and debug
+    as there is no need for speed optimisation of test code that is already fast.
+    """
+    # Used a fixed seed so changes to the noise can't make the really noisy test
+    # fail intermittently.
+    rng = np.random.default_rng(0)
+    start = np.array(test_case.starting_pos)
+    step_size = test_case.step_size
+    backlash = np.sign(step_size) * abs(test_case.backlash)
+    stage_positions = []
+    cam_positions = []
+
+    # Precalculate (x,y,z) step depending on axis
+    if test_case.stage_axis == "x":
+        step_array = np.array([step_size, 0, 0])
+    else:
+        step_array = np.array([0, step_size, 0])
+    # And precalculate the multiplication factor to get to camera offsets
+    if test_case.cam_axis == "x":
+        cam_factor = np.array([test_case.ratio, test_case.parasitic_ratio])
+    else:
+        cam_factor = np.array([test_case.parasitic_ratio, test_case.ratio])
+
+    # Loop through all positions
+    for i in range(test_case.n_steps + 1):
+        # Set the stage displacement requested
+        stage_positions.append(start + i * step_array)
+
+        # For points below the backlash level set to 0,0
+        if abs(i * test_case.step_size) <= abs(backlash):
+            cam_positions.append(np.array([0, 0]))
+        else:
+            cam_positions.append((i * step_size - backlash) * cam_factor)
+
+    noise = test_case.noise_level * rng.normal(size=[test_case.n_steps + 1, 2])
+    return np.array(stage_positions), np.array(cam_positions) + noise
+
+
+@pytest.mark.parametrize("test_case", BACKLASH_TEST_CASES)
+def test_backlash_fitting(test_case):
+    """Test the backlash fitting gets the correct backlash number."""
+    csm = create_thing_without_server(CameraStageMapper, mock_all_slots=False)
+    stage_pos, cam_pos = generate_movement_data_with_backlash(test_case)
+
+    if test_case.error is not None:
+        with pytest.raises(test_case.error):
+            csm._fit_backlash("x", stage_pos, cam_pos)
+        # Nothing more to check for erroring test cases
+        return
+
+    fitted_backlash, points_to_remove = csm._fit_backlash(
+        test_case.stage_axis, stage_pos, cam_pos
+    )
+
+    min_backlash = test_case.backlash - 2 * test_case.noise_level
+    max_backlash = test_case.backlash + 2 * test_case.noise_level
+    # Check backlash is within the noise level
+    assert min_backlash < fitted_backlash < max_backlash
+    # Check the correct number of points to remove were identified
+    assert points_to_remove == test_case.expected_points_to_remove
+
+
+def test_csm_full_fit(csm_data, mocker):
+    """Check the full fit of the real data.
+
+    This is largely used to test the matrix fit without creating too much fake data.
+    The outer function and backlash fit are already tested above.
+    """
+    csm = create_thing_without_server(CameraStageMapper, mock_all_slots=False)
+    # Use a mock to spy on lstsq to check the matrix fitting.
+    lstsq_spy = mocker.patch(
+        "openflexure_microscope_server.things.camera_stage_mapping.np.linalg.lstsq",
+        wraps=np.linalg.lstsq,
+    )
+    fit_csm_spy = mocker.patch.object(csm, "_fit_csm_matrix", wraps=csm._fit_csm_matrix)
+
+    csm_matrix, backlash = csm._fit_all_csm_runs(csm_data)
+    assert np.array_equal(np.array(csm_data["csm_matrix"]), csm_matrix)
+    assert fit_csm_spy.call_count == 1
+    assert lstsq_spy.call_count == 1
+
+    # Get the data used to call csm._fit_csm_matrix
+    stage_data_in = fit_csm_spy.call_args.args[0]
+    cam_data_in = fit_csm_spy.call_args.args[1]
+
+    # Check it is a list of arrays
+    assert isinstance(stage_data_in, list)
+    assert isinstance(stage_data_in[0], np.ndarray)
+    assert stage_data_in[0].shape == (10, 3)
+    assert isinstance(cam_data_in, list)
+    assert isinstance(cam_data_in[0], np.ndarray)
+    assert cam_data_in[0].shape == (10, 2)
+
+    # Check that when sent to lslsq it is all concatenated
+    stage_data_for_lslsq = lstsq_spy.call_args.args[1]
+    cam_data_for_lslsq = lstsq_spy.call_args.args[0]
+
+    # Check nothing else sent to np.lslsq
+    assert len(lstsq_spy.call_args.args) == 2
+    assert lstsq_spy.call_args.kwargs == {}
+
+    # check shape
+    assert stage_data_for_lslsq.shape == (74, 2)
+    assert cam_data_for_lslsq.shape == (74, 2)
+
+    # And the at the start of the data matches.
+    assert np.array_equal(stage_data_in[0][:, :2], stage_data_for_lslsq[:10, :])
+    assert np.array_equal(cam_data_in[0], cam_data_for_lslsq[:10, :])
+
+    # Used a fixed seed so changes to the noise can't make the really noisy test
+    # fail intermittently.
+    rng = np.random.default_rng(0)
+    # Finally check that the matrix fit throws a MappingError if the data is really
+    # noisy
+    noisy_cam_data = [data + 10 * rng.normal(size=data.shape) for data in cam_data_in]
+
+    with pytest.raises(MappingError):
+        csm._fit_csm_matrix(stage_data_in, noisy_cam_data)
