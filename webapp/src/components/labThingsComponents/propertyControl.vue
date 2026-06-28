@@ -1,16 +1,36 @@
 <template>
-  <input-from-schema
-    v-if="!isBroken"
-    v-model="modelValue"
-    :data-schema="propertyDescription"
-    :label="label"
-    :animate="animate"
-    :options="options"
-    :step="step"
-    @request-update="readProperty"
-    @send-value="writeProperty"
-    @animation-shown="resetAnimate"
-  />
+  <div v-if="!isBroken">
+    <template v-if="showSlider">
+      <label>
+        <b>{{ label }}:</b> {{ modelValue }}
+      </label>
+      <input
+        v-model.number="modelValue"
+        type="range"
+        :min="propertyDescription?.minimum ?? 0"
+        :max="propertyDescription?.maximum ?? 33333"
+        :step="step ?? propertyDescription?.multipleOf ?? 1"
+        class="uk-range"
+        @change="writeProperty(modelValue)"
+      />
+      <div class="slider-labels">
+        <span>{{ propertyDescription?.minimum ?? 0 }}</span>
+        <span>{{ propertyDescription?.maximum ?? 33333 }}</span>
+      </div>
+    </template>
+    <input-from-schema
+      v-else
+      v-model="modelValue"
+      :data-schema="propertyDescription"
+      :label="label"
+      :animate="animate"
+      :options="options"
+      :step="step"
+      @request-update="readProperty"
+      @send-value="writeProperty"
+      @animation-shown="resetAnimate"
+    />
+  </div>
   <div
     v-else
     class="ui-element-broken"
@@ -65,6 +85,11 @@ export default {
       required: false,
     },
     isBroken: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    showSlider: {
       type: Boolean,
       required: false,
       default: false,
@@ -145,4 +170,12 @@ export default {
 };
 </script>
 
-<style scoped></style>
+<style scoped>
+.slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85em;
+  color: #666;
+  margin-top: 2px;
+}
+</style>
