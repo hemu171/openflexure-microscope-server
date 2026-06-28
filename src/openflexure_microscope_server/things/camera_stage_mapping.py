@@ -217,7 +217,7 @@ class CameraStageMapper(OFMThing):
 
                 if i > 0:
                     backlash, points_to_remove = self._fit_backlash(axis, stage, cam)
-                    backlashes.append(abs(backlash))
+                    backlashes.append(backlash)
                 else:
                     backlash = 0
                     points_to_remove = 0
@@ -248,7 +248,7 @@ class CameraStageMapper(OFMThing):
         :return: The estimated backlash, and the number of points to exclude due to
             backlash.
         """
-        stage_pos = stage_pos[:, 0] if axis == "x" else stage_pos[:, 0]
+        stage_pos = stage_pos[:, 0] if axis == "x" else stage_pos[:, 1]
         # Use last position to get camera index as the first cam_pos for a run is 0,0
         cam_is_x = abs(cam_pos[-1, 0]) > abs(cam_pos[-1, 1])
         cam_pos = cam_pos[:, 0] if cam_is_x else cam_pos[:, 1]
@@ -270,13 +270,11 @@ class CameraStageMapper(OFMThing):
             # Use first element to calculate backlash from extrapolated line
             backlashes.append(stage_pos[0] - (cam_pos[0] - c) / m)
         # The backlash for the lowest standard error fit.
-        backlash = backlashes[np.argmin(errs)]
+        backlash = abs(backlashes[np.argmin(errs)])
         points_to_remove = int(np.ceil(abs(backlash / (stage_pos[1] - stage_pos[0]))))
-        if points_to_remove > n_points / 2:
-            raise MappingError(
-                "Over half the points detected as backlash. This usually indicates a poor fit."
-            )
-        return backlash, points_to_remove
+        if np.min(errs) > 5:
+            raise MappingError("Large residuals detected during fitting stage motion.")
+        return float(backlash), points_to_remove
 
     def _fit_csm_matrix(
         self,
@@ -300,8 +298,8 @@ class CameraStageMapper(OFMThing):
 
         residuals = np.linalg.norm(np.dot(cam_mat, csm_matrix) - stage_mat)
         steps = np.linalg.norm(stage_mat, axis=1)
-        fractional_error = residuals / len(steps) / np.mean(steps)
-        if fractional_error > 0.05:
+        fractional_error = residuals / np.mean(steps)
+        if fractional_error > 0.1:
             raise MappingError(
                 "The relative standard error fitting the camera stage matrix was"
                 f"{fractional_error:.4f}. This is a poor fit and may indicate stage"
