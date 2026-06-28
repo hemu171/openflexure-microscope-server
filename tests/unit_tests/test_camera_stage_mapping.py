@@ -1,5 +1,6 @@
 """Test camera stage mapping."""
 
+import json
 import os
 
 import numpy as np
@@ -18,6 +19,8 @@ from openflexure_microscope_server.things.stage.dummy import DummyStage
 from ..shared_utils.lt_test_utils import LabThingsTestEnv
 
 RNG = np.random.default_rng()
+THIS_DIR = os.path.dirname(os.path.realpath(__file__))
+TEST_DATA_DIR = os.path.join(THIS_DIR, "data")
 
 
 def incrementing_position_generator():
@@ -234,3 +237,81 @@ def test_measure_axis_displacement(mocked_csm, incrementing_mock_displacement):
     # ... skip to end.
     assert cam_pos[-1] == (780.0, 780.0)
     assert incrementing_mock_displacement.call_count == 12
+
+
+@pytest.fixture
+def csm_data():
+    """Return CSM data from a real CSM run."""
+    data_file = os.path.join(TEST_DATA_DIR, "csm_calibration.json")
+    with open(data_file, "r", encoding="utf-8") as file_obj:
+        return json.load(file_obj)
+
+
+def test_csm_fitting(csm_data, mocker):
+    """Check the high level method calls the internal methods as expected."""
+    # Don't mocke the slots as we shouldn't need the camera or the stage for fitting.
+    csm = create_thing_without_server(CameraStageMapper, mock_all_slots=False)
+
+    # Fit backlash should return a different value each time.
+    # 6 values, average of backlash values is 69.
+    fit_backlash_return = [(88, 3), (50, 2), (100, 4), (33, 2), (99, 4), (44, 2)]
+    # The above results in the following number of elements removed (0 for the first
+    # in each axis as backlash isn't fitted.)
+    elements_removed = [0, 3, 2, 4, 0, 2, 4, 2]
+
+    mock_fit_backlash = mocker.patch.object(
+        csm, "_fit_backlash", side_effect=fit_backlash_return
+    )
+    mock_fit_csm = mocker.patch.object(
+        csm,
+        "_fit_csm_matrix",
+        return_value=np.array([[1, 2], [3, 4]]),
+    )
+
+    # Run the outer fit function.
+    csm, backlash = csm._fit_all_csm_runs(csm_data)
+
+    # Check that backlash is returened as a normal float not a numpy generic that is a
+    # subclass.
+    assert isinstance(backlash, float)
+    assert not isinstance(backlash, np.generic)
+    assert backlash == 69.0
+
+    # Mock backlash should have been called 6 times, 3 for each axis as the first run
+    # for each axis has removed backlash in the initial check for motion.
+    assert mock_fit_backlash.call_count == 6
+
+    # The matrix fit is called once
+    assert mock_fit_csm.call_count == 1
+
+    # Finally to check that the args to the matrix fit were cut due to backlash.
+    # The input to the matrix fit is a list of arrays, one for each run
+    stage_pos_arg = mock_fit_csm.call_args.args[0]
+    cam_pos_arg = mock_fit_csm.call_args.args[1]
+    assert len(stage_pos_arg) == 8
+    assert len(cam_pos_arg) == 8
+
+    for i in range(8):
+        run_data = csm_data["x_run"][i] if i < 4 else csm_data["y_run"][i - 4]
+        stage_data = np.array(run_data["stage_positions"])
+        cam_data = np.array(run_data["cam_offsets"])
+
+        # If backlash was called for this run
+        if i not in [0, 4]:
+            # Get the call correct mock call
+            backlash_call = i - 1 if i < 4 else i - 2
+            call = mock_fit_backlash.call_args_list[backlash_call]
+            # Check the args match:
+            assert call.args[0] == "x" if i < 4 else "y"
+            assert np.array_equal(call.args[1], stage_data)
+            assert np.array_equal(call.args[2], cam_data)
+
+        # The expected number of positions cut from the start of each array.
+        cut = elements_removed[i]
+        # Each value passed to the matrix fit should be a displacement between
+        # subsequent points
+        rel_stage_data = stage_data[cut + 1 :, :] - stage_data[cut:-1, :]
+        rel_cam_data = cam_data[cut + 1 :, :] - cam_data[cut:-1, :]
+
+        assert np.array_equal(rel_stage_data, stage_pos_arg[i])
+        assert np.array_equal(rel_cam_data, cam_pos_arg[i])
