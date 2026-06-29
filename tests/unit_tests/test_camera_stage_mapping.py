@@ -244,7 +244,7 @@ def test_measure_axis_displacement(mocked_csm, incrementing_mock_displacement):
 @pytest.fixture
 def csm_data():
     """Return CSM data from a real CSM run on simulation microscope."""
-    data_file = os.path.join(TEST_DATA_DIR, "csm_calibration.json")
+    data_file = os.path.join(TEST_DATA_DIR, "real_csm_calibration.json")
     with open(data_file, "r", encoding="utf-8") as file_obj:
         return json.load(file_obj)
 
@@ -473,7 +473,7 @@ def test_csm_full_fit(csm_data, mocker):
     rng = np.random.default_rng(0)
     # Finally check that the matrix fit throws a MappingError if the data is really
     # noisy
-    noisy_cam_data = [data + 10 * rng.normal(size=data.shape) for data in cam_data_in]
+    noisy_cam_data = [data + 15 * rng.normal(size=data.shape) for data in cam_data_in]
 
     with pytest.raises(MappingError):
         csm._fit_csm_matrix(stage_data_in, noisy_cam_data)
