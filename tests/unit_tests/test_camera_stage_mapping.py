@@ -242,15 +242,24 @@ def test_measure_axis_displacement(mocked_csm, incrementing_mock_displacement):
 
 
 @pytest.fixture
-def csm_data():
+def sim_csm_data():
     """Return CSM data from a real CSM run on simulation microscope."""
     data_file = os.path.join(TEST_DATA_DIR, "real_csm_calibration.json")
     with open(data_file, "r", encoding="utf-8") as file_obj:
         return json.load(file_obj)
 
 
-def test_csm_fitting(csm_data, mocker):
+@pytest.fixture
+def real_csm_data():
+    """Return CSM data from a real CSM run on simulation microscope."""
+    data_file = os.path.join(TEST_DATA_DIR, "csm_calibration.json")
+    with open(data_file, "r", encoding="utf-8") as file_obj:
+        return json.load(file_obj)
+
+
+def test_csm_fitting(sim_csm_data, mocker):
     """Check the high level method calls the internal methods as expected."""
+    csm_data = sim_csm_data
     # Don't mock the slots as we shouldn't need the camera or the stage for fitting.
     csm = create_thing_without_server(CameraStageMapper, mock_all_slots=False)
 
@@ -421,8 +430,18 @@ def test_backlash_fitting(test_case):
     assert points_to_remove == test_case.expected_points_to_remove
 
 
-def test_csm_full_fit(csm_data, mocker):
-    """Check the full fit of the real data.
+def test_simulation_csm_full_fit(sim_csm_data, mocker):
+    """Check the full fitting works on a suimulation data run."""
+    check_csm_full_fit(sim_csm_data, mocker)
+
+
+def test_real_csm_full_fit(real_csm_data, mocker):
+    """Check the full fitting works on a real data run."""
+    check_csm_full_fit(real_csm_data, mocker)
+
+
+def check_csm_full_fit(csm_data, mocker):
+    """Check the full fit of the real data. This must be called from a test.
 
     This is largely used to test the matrix fit without creating too much fake data.
     The outer function and backlash fit are already tested above.
