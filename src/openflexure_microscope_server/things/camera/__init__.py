@@ -662,21 +662,6 @@ class BaseCamera(OFMThing, ABC):
     ) -> NDArray:
         """Acquire one image from the camera and return as an array."""
 
-    downsampled_array_factor: int = lt.property(default=2, ge=1)
-    """The downsampling factor when calling capture_downsampled_array."""
-
-    @lt.action
-    def capture_downsampled_array(self) -> NDArray:
-        """Acquire one image from the camera, downsample, and return as an array.
-
-        * The array is downsampled by the thing property `downsampled_array_factor`.
-        * The default capture array arguments are used.
-
-        This method provides the interface expected by the camera_stage_mapping.
-        """
-        img = self.capture_as_array(capture_mode="quick")
-        return downsample(self.downsampled_array_factor, img)
-
     @lt.action
     def capture(
         self,
@@ -980,25 +965,3 @@ class BaseCamera(OFMThing, ABC):
         Subclasses can extend by overriding this property and calling super().thing_state.
         """
         return {"camera": self.__class__.__name__}
-
-
-def downsample(factor: int, image: np.ndarray) -> np.ndarray:
-    """Downsample an image by taking the mean of each nxn region.
-
-    This should be very efficient:
-
-    * calculate each pixel as the mean of each ``factor * factor`` square without
-        interpolation.
-    * If the image is not an integer multiple of the resampling factor, discard
-        the left-over pixels to avoid odd edge effects and keep performance quick.
-    """
-    if factor == 1:
-        return image
-    new_size = [d // factor for d in image.shape[:2]]
-    # First, we ensure we have something that's an integer multiple
-    # of `factor`
-    cropped = image[: new_size[0] * factor, : new_size[1] * factor, ...]
-    reshaped = cropped.reshape(
-        (new_size[0], factor, new_size[1], factor) + image.shape[2:]
-    )
-    return reshaped.mean(axis=(1, 3))
