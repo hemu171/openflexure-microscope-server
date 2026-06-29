@@ -107,32 +107,39 @@ class CameraStageMapper(OFMThing):
                 **starting_position, block_cancellation=True, backlash_compensation=None
             )
 
-        # Fit all the results
-        self.logger.info("Fitting all data")
-        csm_matrix_np, backlash = self._fit_all_csm_runs(cal_data)
-        csm_matrix = csm_matrix_np.tolist()
+        # If the data was collected always save it even if there is an error in fitting
+        try:
+            # Fit all the results
+            self.logger.info("Fitting all data")
+            csm_matrix_np, backlash = self._fit_all_csm_runs(cal_data)
+            csm_matrix = csm_matrix_np.tolist()
 
-        csm_as_string = (
-            f"[{round(csm_matrix[0][0], 2)}, {round(csm_matrix[0][1], 2)},],"
-            f"[{round(csm_matrix[1][0], 2)}, {round(csm_matrix[1][1], 2)}]"
-        )
+            csm_as_string = (
+                f"[{round(csm_matrix[0][0], 2)}, {round(csm_matrix[0][1], 2)},],"
+                f"[{round(csm_matrix[1][0], 2)}, {round(csm_matrix[1][1], 2)}]"
+            )
 
-        self.logger.info(f"Estimated backlash {backlash} steps")
-        self.logger.info(f"CSM matrix is {csm_as_string}.")
+            self.logger.info(f"Estimated backlash {backlash} steps")
+            self.logger.info(f"CSM matrix is {csm_as_string}.")
 
-        timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
+            cal_data["csm_matrix"] = csm_matrix
+            cal_data["backlash"] = backlash
+        finally:
+            timestamp = self._write_csm_data_to_disk(cal_data)
 
-        # Save settings
+        # Save settings if successfully fitted.
         self.image_to_stage_displacement_matrix = csm_matrix
         self.image_resolution = image_resolution
+        # Data is saved on an error, but the timestamp isn't updated.
         self.last_cal_timestamp = timestamp
 
-        cal_data["csm_matrix"] = csm_matrix
-        cal_data["backlash"] = backlash
-
+    def _write_csm_data_to_disk(self, data: dict[str, Any]) -> str:
+        """Write the CSM data to disk and return the timestamp."""
+        timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
         datafile_path = os.path.join(self.data_dir, f"csm_data_{timestamp}.json")
         with open(datafile_path, "w", encoding="utf-8") as file_obj:
-            json.dump(cal_data, file_obj, indent=4)
+            json.dump(data, file_obj, indent=4)
+        return timestamp
 
     def _detect_motion_on_axis(
         self, axis: Literal["x", "y"], target_movement_px: int
@@ -298,11 +305,11 @@ class CameraStageMapper(OFMThing):
 
         residuals = np.linalg.norm(np.dot(cam_mat, csm_matrix) - stage_mat)
         steps = np.linalg.norm(stage_mat, axis=1)
-        fractional_error = residuals / np.mean(steps)
+        fractional_error = residuals / np.sqrt(len(stage_mat)) / np.mean(steps)
         if fractional_error > 0.1:
             raise MappingError(
-                "The relative standard error fitting the camera stage matrix was"
-                f"{fractional_error:.4f}. This is a poor fit and may indicate stage"
+                "The relative RMS error of fitting the camera stage matrix was "
+                f"{fractional_error:.4f}. This is a poor fit and may indicate stage "
                 "problems."
             )
         return csm_matrix
