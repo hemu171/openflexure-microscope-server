@@ -235,8 +235,7 @@ def test_offset_from(stage_measure_thing, mocker):
     """Check the calls and returns for StageMeasurementThing._offset_from."""
     # Set up mock for the FFT displacement
     disp_between_route = (
-        "openflexure_microscope_server.things.stage_measure."
-        "fft_image_tracking.displacement_between_images"
+        "openflexure_microscope_server.things.stage_measure.displacement_between_images"
     )
     mock_disp_between = mocker.patch(
         disp_between_route,
@@ -629,7 +628,7 @@ def test_perform_rom_test(stage_measure_thing, mocker):
         dist = 1111 if axis == "x" else 2222
         final_pos = {"x": 0, "y": 0}
         final_pos[axis] = dist * direction
-        stage_measure_thing._cam_stage_data.stage_coords.append(final_pos)
+        stage_measure_thing._cam_stage_data.record_stage_pos(final_pos)
 
     mock_move_until_edge = mocker.patch.object(
         stage_measure_thing,

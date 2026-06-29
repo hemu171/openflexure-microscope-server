@@ -11,96 +11,22 @@ server, and depends on that server and its underlying LabThings library.
 """
 
 import json
+import os
 import time
-from typing import Any, List, Mapping, NamedTuple, Optional, Tuple, cast
+from datetime import datetime
+from typing import Any, List, Literal, Mapping, Optional, Tuple
 
 import numpy as np
 
 import labthings_fastapi as lt
-from camera_stage_mapping.camera_stage_calibration_1d import (
-    calibrate_backlash_1d,
-    image_to_stage_displacement_from_1d,
-)
-from camera_stage_mapping.camera_stage_tracker import Tracker
-from camera_stage_mapping.exceptions import MappingError
-from labthings_fastapi.types.numpy import DenumpifyingDict
+from openflexure_stitching.correlation import displacement_between_images
+
+from openflexure_microscope_server.things import OFMThing
 
 from .camera import BaseCamera
 from .stage import BaseStage
 
-
-class MoveHistory(NamedTuple):
-    """A named tuple containing the position over time for a single move.
-
-    This a named tuple with elements:
-
-    * ``times``
-    * ``stage_positions``
-    """
-
-    times: List[float]
-    stage_positions: List[tuple[int, int, int]]
-
-
-def _array_to_stage_tuple(pos: np.ndarray) -> tuple[int, int, int]:
-    """Convert a numpy array into a tuple of ints.
-
-    :param pos: Input position array must be 3 elements long.
-    :return: a tuple of 3 integers
-    :raises ValueError: If the array is not of length 3.
-    """
-    pos_tuple = tuple(int(i) for i in pos)
-    if len(pos_tuple) == 3:
-        return cast(tuple[int, int, int], pos_tuple)
-    raise ValueError("Input array was not 3 elements long.")
-
-
-def _serialise_numpy_in_dict(dict_with_numpy: dict) -> dict:
-    serialised = json.loads(DenumpifyingDict(dict_with_numpy).model_dump_json())
-    if not isinstance(serialised, dict):
-        raise TypeError(f"Expecting a dictionary to serialise not a {type(serialised)}")
-    return serialised
-
-
-class RecordedMove:
-    """Call stage movement and maintain a record of position and time.
-
-    This class is callable, the callable wraps stage.move_to_xyz_position.
-
-    The class records a list of all moves made and how long they took. This is useful
-    for calibrating the stage as it allows measuring how long moves take.
-    """
-
-    def __init__(self, stage: BaseStage) -> None:
-        """Set the stage client used for for movement.
-
-        :param stage: the stage client to be used. ``stage.move_to_xyz_position`` will
-            be called whenever the instance is called.
-        """
-        self._stage = stage
-        self._current_position: Optional[tuple[int, int, int]] = None
-        self._history: List[Tuple[float, tuple[int, int, int]]] = []
-
-    def __call__(self, new_position: np.ndarray) -> None:
-        """Move to a new position, and record it."""
-        new_stage_pos = _array_to_stage_tuple(new_position)
-        starting_pos = self._current_position
-        if starting_pos is not None:
-            self._history.append((time.time(), starting_pos))
-        self._stage.move_to_xyz_position(xyz_pos=new_stage_pos)
-        self._current_position = new_stage_pos
-        self._history.append((time.time(), new_stage_pos))
-
-    @property
-    def history(self) -> MoveHistory:
-        """The history, as a numpy array of times and another of positions."""
-        times: List[float] = [t for t, p in self._history]
-        positions: List[tuple[int, int, int]] = [p for t, p in self._history]
-        return MoveHistory(times, positions)
-
-    def clear_history(self) -> None:
-        """Reset our history to be an empty list."""
-        self._history = []
+SETTLING_TIME = 0.1
 
 
 class CSMUncalibratedError(lt.exceptions.InvocationError):
@@ -112,7 +38,11 @@ class CSMUncalibratedError(lt.exceptions.InvocationError):
     """
 
 
-class CameraStageMapper(lt.Thing):
+class MappingError(RuntimeError):
+    """Failure during the Camera Stage Mapping procedure."""
+
+
+class CameraStageMapper(OFMThing):
     """A Thing to manage mapping between image and stage coordinates.
 
     To use this Thing, the stage must have axes named "x", "y", and "z", or must
@@ -124,121 +54,305 @@ class CameraStageMapper(lt.Thing):
     _cam: BaseCamera = lt.thing_slot()
     _stage: BaseStage = lt.thing_slot()
 
-    def calibrate_1d(self, direction: Tuple[int, int, int]) -> dict:
-        """Move a microscope's stage in 1D, and figure out the relationship with the camera."""
-        # Record positions and times for stage calibration
-        recorded_move = RecordedMove(self._stage)
-        tracker = Tracker(
-            self._cam.capture_downsampled_array,
-            self._stage.get_xyz_position,
-            settle=self._cam.settle,
-        )
-        direction_array: np.ndarray = np.array(direction)
-
-        starting_position = self._stage.position
-        try:
-            result: dict = calibrate_backlash_1d(
-                tracker, recorded_move, direction_array, logger=self.logger
-            )
-        except lt.exceptions.InvocationCancelledError as e:
-            self.logger.info("User cancelled the camera stage mapping calibration")
-            self.logger.info("Returning to starting position")
-            self._stage.move_absolute(
-                **starting_position, block_cancellation=True, backlash_compensation=None
-            )
-            raise e
-        except MappingError as e:
-            self.logger.info("Returning to starting position due to failed calibration")
-            self._stage.move_absolute(
-                **starting_position, block_cancellation=True, backlash_compensation=None
-            )
-            raise e
-        result["move_history"] = recorded_move.history
-        result["image_resolution"] = self._cam.capture_downsampled_array().shape[:2]
-        return result
-
     @lt.action
-    def calibrate_xy(self) -> dict:
-        """Move the microscope's stage in X and Y, to calibrate its relationship to the camera.
+    def calibrate_xy(self) -> None:
+        """Measure the relationship between camera and stage coordinates.
 
-        This performs two 1d calibrations in x and y, then combines their results.
+        Note: this is the method used by camera_stage_mapping to measure the CSM matrix,
+        calling this directly will perform a measurement but not set the measurement,
+        for use.
         """
-        downsampling_factor = self._cam.downsampled_array_factor
-        # Calibrate y-axis first as it is more likely to fail.
-        # The x-y difference is due to the camera aspect ratio, not the stage hardware.
-        self.logger.info("Calibrating Y axis:")
-        cal_y: dict = self.calibrate_1d((0, 1, 0))
-        self.logger.info("Calibrating X axis:")
-        cal_x: dict = self.calibrate_1d((1, 0, 0))
-        self.logger.info("Calibration complete, updating metadata.")
+        cal_data: dict[str, Any] = {}
+        starting_position = self._stage.position
+        image_resolution = self._cam.grab_as_array().shape[:2]
+        # Set the target motion in pixels to one 10th of the smallest camera axis
+        target_movement_px = min(image_resolution) // 10
 
-        # Combine X and Y calibrations to make a 2D calibration
-        cal_xy: dict = image_to_stage_displacement_from_1d([cal_x, cal_y])
-        # Correct the result for downsampling performed in the hardware interface
-        # (this may be to speed up correlation, or to avoid debayering artifacts)
-        cal_xy["image_to_stage_displacement"] /= downsampling_factor
-        corrected_resolution = tuple(
-            r * downsampling_factor for r in cal_x["image_resolution"]
-        )
+        # Strictly typed definitions to iterate over for MyPys sake.
+        axes: tuple[Literal["x", "y"], ...] = ("y", "x")
+        for axis in axes:
+            self.logger.info(f"Measuring {axis} axis")
+            # First using increasing steps to find motion
+            self.logger.info("Moving until motion is detected")
+            stage_positions, cam_offsets = self._detect_motion_on_axis(
+                axis=axis, target_movement_px=target_movement_px
+            )
+            # Calculate step size
+            index = 0 if axis == "x" else 1
+            step_size = stage_positions[-1][index] - stage_positions[0][index]
+            cal_data[f"{axis}_detection"] = {
+                "stage_positions": stage_positions,
+                "cam_offsets": cam_offsets,
+            }
 
-        csm_matrix = cal_xy["image_to_stage_displacement"]
-        csm_as_string = (
-            f"[{round(csm_matrix[0][0], 2)}, {round(csm_matrix[0][1], 2)},],"
-            f"[{round(csm_matrix[1][0], 2)}, {round(csm_matrix[1][1], 2)}]"
-        )
-        self.logger.info(f"CSM matrix is {csm_as_string}.")
+            # Run motion backwards and forwards to measure CSM
+            cal_data[f"{axis}_run"] = []
+            total_moves = 4
+            for i in range(total_moves):
+                sign = 1 if i % 2 == 0 else -1
+                self.logger.info(
+                    f"Performing {axis} axis measurement {i} of {total_moves}"
+                )
+                stage_positions, cam_offsets = self._measure_axis_displacement(
+                    axis=axis, step_size=sign * step_size, n_moves=10
+                )
+                cal_data[f"{axis}_run"].append(
+                    {
+                        "stage_positions": stage_positions,
+                        "cam_offsets": cam_offsets,
+                    }
+                )
 
-        data = {
-            "camera_stage_mapping_calibration": cal_xy,
-            "linear_calibration_x": cal_x,
-            "linear_calibration_y": cal_y,
-            "downsampled_image_resolution": cal_x["image_resolution"],
-            "image_resolution": corrected_resolution,
-            "downsampling": downsampling_factor,
-        }
-
-        data = _serialise_numpy_in_dict(data)
-        self.last_calibration = data
-
-        return data
-
-    @lt.property
-    def image_to_stage_displacement_matrix(self) -> Optional[List[List[float]]]:
-        """A 2x2 matrix that converts displacement in image coordinates to stage coordinates.
-
-        Note that this matrix is defined using "matrix coordinates", i.e. image coordinates
-        may be (y,x). This is an artifact of the way numpy, opencv, etc. define images. If
-        you are making use of this matrix in your own code, you will need to take care of
-        that conversion.
-
-        It is often helpful to give a concrete example: to make a move in image coordinates
-        (``dy``, ``dx``), where ``dx`` is horizontal, i.e. the longer dimension of the image, you
-        should move the stage by:
-
-        .. code-block:: python
-
-            stage_disp = np.dot(
-                np.array([dy,dx]),
-                np.array(image_to_stage_displacement_matrix),
+            self._stage.move_absolute(
+                **starting_position, block_cancellation=True, backlash_compensation=None
             )
 
-        """
-        if self.last_calibration is None:
-            return None
-        displacement_matrix = self.last_calibration["camera_stage_mapping_calibration"][
-            "image_to_stage_displacement"
-        ]
-        return np.array(displacement_matrix).tolist()
+        # If the data was collected always save it even if there is an error in fitting
+        try:
+            # Fit all the results
+            self.logger.info("Fitting all data")
+            csm_matrix_np, backlash = self._fit_all_csm_runs(cal_data)
+            csm_matrix = csm_matrix_np.tolist()
 
-    last_calibration: Optional[dict] = lt.setting(default=None, readonly=True)
-    """The most recent CSM calibration."""
+            csm_as_string = (
+                f"[{round(csm_matrix[0][0], 2)}, {round(csm_matrix[0][1], 2)},],"
+                f"[{round(csm_matrix[1][0], 2)}, {round(csm_matrix[1][1], 2)}]"
+            )
+
+            self.logger.info(f"Estimated backlash {backlash} steps")
+            self.logger.info(f"CSM matrix is {csm_as_string}.")
+
+            cal_data["csm_matrix"] = csm_matrix
+            cal_data["backlash"] = backlash
+        finally:
+            timestamp = self._write_csm_data_to_disk(cal_data)
+
+        # Save settings if successfully fitted.
+        self.image_to_stage_displacement_matrix = csm_matrix
+        self.image_resolution = image_resolution
+        # Data is saved on an error, but the timestamp isn't updated.
+        self.last_cal_timestamp = timestamp
+
+    def _write_csm_data_to_disk(self, data: dict[str, Any]) -> str:
+        """Write the CSM data to disk and return the timestamp."""
+        timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
+        datafile_path = os.path.join(self.data_dir, f"csm_data_{timestamp}.json")
+        with open(datafile_path, "w", encoding="utf-8") as file_obj:
+            json.dump(data, file_obj, indent=4)
+        return timestamp
+
+    def _detect_motion_on_axis(
+        self, axis: Literal["x", "y"], target_movement_px: int
+    ) -> tuple[list[tuple[int, int, int]], list[tuple[float, float]]]:
+        """Move the stage in increasing steps until motion is detected.
+
+        :return: Two lists, One of absolute x positions and camera .
+        """
+        stage_pos = [self._stage.get_xyz_position()]
+        cam_pos = [(0.0, 0.0)]
+
+        initial_image = self._cam.grab_as_array()
+
+        motion_detected = False
+        for step_size in [2**i for i in range(15)]:
+            ## Explicitly define steps as MyPy gets condused by the kwarg dict
+            x_step, y_step = (step_size, 0) if axis == "x" else (0, step_size)
+            # Move and measure displacement
+            self._stage.move_relative(x=x_step, y=y_step)
+            time.sleep(SETTLING_TIME)
+            new_image = self._cam.grab_as_array()
+            offset = displacement_between_images(initial_image, new_image)
+
+            # Save positions
+            stage_pos.append(self._stage.get_xyz_position())
+            cam_pos.append((offset[0], offset[1]))
+
+            largest = np.max(np.abs(offset))
+            if largest > target_movement_px:
+                motion_detected = True
+                break
+        if not motion_detected:
+            raise MappingError(
+                "No motion detected. Check a sample is present and motors are working."
+            )
+        return stage_pos, cam_pos
+
+    def _measure_axis_displacement(
+        self, axis: Literal["x", "y"], step_size: int, n_moves: int = 10
+    ) -> tuple[list[tuple[int, int, int]], list[tuple[float, float]]]:
+        """Measure camera vs stage displacement in 1 direction on one axis."""
+        stage_pos = [self._stage.get_xyz_position()]
+        cam_pos = [(0.0, 0.0)]
+
+        previous_image = self._cam.grab_as_array()
+
+        ## Explicitly define steps as MyPy gets condused by the kwarg dict
+        x_step, y_step = (step_size, 0) if axis == "x" else (0, step_size)
+
+        for _i in range(n_moves):
+            self._stage.move_relative(x=x_step, y=y_step)
+            time.sleep(SETTLING_TIME)
+            new_image = self._cam.grab_as_array()
+            offset = displacement_between_images(previous_image, new_image)
+            previous_image = new_image
+
+            # Save positions
+            stage_pos.append(self._stage.get_xyz_position())
+            # Note: Cam position is cumulative
+            cam_pos.append((cam_pos[-1][0] + offset[0], cam_pos[-1][1] + offset[1]))
+        return stage_pos, cam_pos
+
+    def _fit_all_csm_runs(self, csm_data: dict[str, Any]) -> tuple[np.ndarray, float]:
+        """Fit all runs from the camera stage.
+
+        :param csm_data: The dictionary created by ``calibrate_xy``
+
+        :return: The camera stage mapping matrix and the magnitude of the backlash.
+        """
+        all_stage_displacements = []
+        all_cam_displacements = []
+        backlashes = []
+
+        # Strictly typed definitions to iterate over for MyPys sake.
+        axes: tuple[Literal["x", "y"], ...] = ("x", "y")
+        for axis in axes:
+            axis_runs = csm_data[f"{axis}_run"]
+
+            for i, run_data in enumerate(axis_runs):
+                stage = np.array(run_data["stage_positions"])
+                cam = np.array(run_data["cam_offsets"])
+
+                if i > 0:
+                    backlash, points_to_remove = self._fit_backlash(axis, stage, cam)
+                    backlashes.append(backlash)
+                else:
+                    backlash = 0
+                    points_to_remove = 0
+
+                stage_displacements = stage[1:, :] - stage[:-1, :]
+                cam_displacements = cam[1:, :] - cam[:-1, :]
+
+                all_stage_displacements.append(stage_displacements[points_to_remove:])
+                all_cam_displacements.append(cam_displacements[points_to_remove:])
+
+        csm_matrix = self._fit_csm_matrix(
+            all_stage_displacements, all_cam_displacements
+        )
+        return csm_matrix, float(np.mean(backlashes))
+
+    def _fit_backlash(
+        self, axis: Literal["x", "y"], stage_pos: np.ndarray, cam_pos: np.ndarray
+    ) -> tuple[float, int]:
+        """Fit the backlash in this run.
+
+        Start with the full fit and remove the initial points until the standard error
+        minimises. Then use the displacement between the first point and the
+        extrapolated fit to calculate the backlash.
+
+        :param stage_pos: A nx3 matrix of stage positions.
+        :param cam_pos: A nx2 matrix of camera positions.
+
+        :return: The estimated backlash, and the number of points to exclude due to
+            backlash.
+        """
+        stage_pos = stage_pos[:, 0] if axis == "x" else stage_pos[:, 1]
+        # Use last position to get camera index as the first cam_pos for a run is 0,0
+        cam_is_x = abs(cam_pos[-1, 0]) > abs(cam_pos[-1, 1])
+        cam_pos = cam_pos[:, 0] if cam_is_x else cam_pos[:, 1]
+
+        n_points = len(stage_pos)
+        # Allow removing up to 1/2 of the points
+        max_cut = n_points // 2
+
+        # standard errors of each fit
+        errs = []
+        # backlashes for each fit
+        backlashes = []
+        for n_cut in range(max_cut + 1):
+            stage_pos_cut = stage_pos[n_cut:]
+            cam_pos_cut = cam_pos[n_cut:]
+            m, c = np.polyfit(stage_pos_cut, cam_pos_cut, 1)
+            residuals = cam_pos_cut - (stage_pos_cut * m + c)
+            errs.append(np.std(residuals, ddof=2) / np.sqrt(len(stage_pos_cut)))
+            # Use first element to calculate backlash from extrapolated line
+            backlashes.append(stage_pos[0] - (cam_pos[0] - c) / m)
+        # The backlash for the lowest standard error fit.
+        backlash = abs(backlashes[np.argmin(errs)])
+        points_to_remove = int(np.ceil(abs(backlash / (stage_pos[1] - stage_pos[0]))))
+        if np.min(errs) > 5:
+            raise MappingError("Large residuals detected during fitting stage motion.")
+        return float(backlash), points_to_remove
+
+    def _fit_csm_matrix(
+        self,
+        all_stage_displacements: list[np.ndarray],
+        all_cam_displacements: list[np.ndarray],
+    ) -> np.ndarray:
+        """Fit the camera stage mapping matrix from all the displacements recorded.
+
+        :param all_stage_displacements: A list of nx3 matrixies with the camera
+            displacements for each run.
+        :param all_cam_displacements: A list of nx3 matrixies with the stage
+            displacements for each run.
+
+        :return: The camera stage mapping matrix.
+        """
+        # Create a matrix of the positions
+        stage_mat = np.concatenate(all_stage_displacements)[:, :2]
+        cam_mat = np.concatenate(all_cam_displacements)
+
+        csm_matrix, _res, _rank, _s = np.linalg.lstsq(cam_mat, stage_mat)
+
+        residuals = np.linalg.norm(np.dot(cam_mat, csm_matrix) - stage_mat)
+        steps = np.linalg.norm(stage_mat, axis=1)
+        fractional_error = residuals / np.sqrt(len(stage_mat)) / np.mean(steps)
+        if fractional_error > 0.1:
+            raise MappingError(
+                "The relative RMS error of fitting the camera stage matrix was "
+                f"{fractional_error:.4f}. This is a poor fit and may indicate stage "
+                "problems."
+            )
+        return csm_matrix
+
+    image_to_stage_displacement_matrix: Optional[List[List[float]]] = lt.setting(
+        default=None, readonly=True
+    )
+    """A 2x2 matrix that converts displacement in image coordinates to stage coordinates.
+
+    Note that this matrix is defined using "matrix coordinates", i.e. image coordinates
+    are (y,x). To make a move in image coordinates (``dy``, ``dx``), where ``dx`` is
+    horizontal, you should move the stage by:
+
+    .. code-block:: python
+
+        stage_disp = np.dot(
+            np.array([dy,dx]),
+            np.array(image_to_stage_displacement_matrix),
+        )
+
+    """
+
+    image_resolution: Optional[Tuple[float, float]] = lt.setting(
+        default=None, readonly=True
+    )
+    """The image size used to calibrate the image_to_stage_displacement_matrix."""
+
+    last_cal_timestamp: Optional[str] = lt.setting(default=None, readonly=True)
+    """The timestamp of the last calibration. This can be used to get the data file."""
 
     @lt.property
-    def image_resolution(self) -> Optional[Tuple[float, float]]:
-        """The image size used to calibrate the image_to_stage_displacement_matrix."""
-        if self.last_calibration is None:
+    def last_calibration(self) -> Optional[dict]:
+        """The most recent CSM calibration."""
+        if self.last_cal_timestamp is None:
             return None
-        return self.last_calibration["image_resolution"]
+
+        filename = f"csm_data_{self.last_cal_timestamp}.json"
+        datafile_path = os.path.join(self.data_dir, filename)
+        if not os.path.isfile(datafile_path):
+            return None
+
+        with open(datafile_path, "r", encoding="utf-8") as file_obj:
+            return json.load(file_obj)
 
     @lt.property
     def calibration_required(self) -> bool:
