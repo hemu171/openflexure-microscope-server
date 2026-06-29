@@ -203,7 +203,7 @@ export default {
           return;
         }
         all_items.forEach((item) => {
-          item.can_stitch = !item.stitch_available && item.number_of_images > 3;
+          item.can_stitch = !item.stitch_available && item.number_of_images > 1;
         });
         all_items.sort((a, b) => {
           return b.created - a.created;
