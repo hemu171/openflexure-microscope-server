@@ -16,7 +16,7 @@ In 1–2 sentences, describe:
 **Current Behaviour**:
 <!-- Summarise what happened instead -->
 
-**Current Behaviour (optional)**:
+**Suggested fix (optional)**:
 <!--
 If you have ideas for how this could be resolved, describe them here.
 Examples:
