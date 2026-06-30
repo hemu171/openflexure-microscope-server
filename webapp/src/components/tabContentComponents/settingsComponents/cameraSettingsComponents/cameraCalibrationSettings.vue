@@ -6,7 +6,11 @@
       :key="'primary_cal' + index"
       class="uk-child-width-expand"
     >
-      <server-specified-action-button :action-data="action" @finished="$emit('actionFinished')" />
+      <server-specified-action-button
+        :action-data="action"
+        @started="$emit('actionStarted')"
+        @finished="$emit('actionFinished')"
+      />
     </div>
     <div v-if="showExtraSettings">
       <div
@@ -14,7 +18,11 @@
         :key="'secondary_cal' + index"
         class="uk-child-width-expand"
       >
-        <server-specified-action-button :action-data="action" @finished="$emit('actionFinished')" />
+        <server-specified-action-button
+          :action-data="action"
+          @started="$emit('actionStarted')"
+          @finished="$emit('actionFinished')"
+        />
       </div>
     </div>
   </div>
@@ -43,7 +51,7 @@ export default {
     },
   },
 
-  emits: ["actionFinished"],
+  emits: ["actionStarted", "actionFinished"],
 
   data() {
     return {
