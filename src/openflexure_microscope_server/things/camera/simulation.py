@@ -323,15 +323,11 @@ class SimulatedCamera(BaseCamera):
         )
 
         self.canvas_low_mag = fast_resize_and_blur(
-            self.canvas,
-            sigma=0,
-            shape=self.low_mag_canvas_shape,
+            self.canvas, sigma=0, shape=self.low_mag_canvas_shape,
         )
 
         self.blank_canvas_low_mag = fast_resize_and_blur(
-            self.blank_canvas,
-            sigma=0,
-            shape=self.low_mag_canvas_shape,
+            self.blank_canvas, sigma=0, shape=self.low_mag_canvas_shape,
         )
 
     def generate_blob_canvas(self) -> None:
