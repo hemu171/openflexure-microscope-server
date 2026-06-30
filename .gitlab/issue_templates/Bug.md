@@ -50,10 +50,10 @@ To reproduce this bug:
 | :-------- | :------- |
 | **Server Version** | v2 or v3 |
 | **Release/Branch** | e.g. v3.0.0-alpha1 |
-| **UI** | e.g. Chrome, Firefox, OpenFlexure Connect |
+| **UI/Client** | e.g. Chrome, Firefox, OpenFlexure Connect |
 | **Server Operating System** | e.g. OpenFlexure Raspbian |
 | **Server Python Version (if known)** | e.g. Python 3.13.5 |
-| **Server Operating for UI** | e.g. OpenFlexure Raspbian |
+| **Operating System for UI/Client** | e.g. Windows 11 |
 | **Camera Version** | e.g. Raspberry Pi Camera v2 |
 | **Board Version** | Sangaboard v0.5 |
 
