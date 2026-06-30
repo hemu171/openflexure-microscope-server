@@ -109,6 +109,8 @@ export default {
   text-align: center;
   object-fit: contain;
   border: 1px solid #555;
+  height: 300px;
+  width: auto;
 }
 
 .stream-display {
