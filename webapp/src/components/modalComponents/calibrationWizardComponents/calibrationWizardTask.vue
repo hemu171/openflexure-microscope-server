@@ -29,6 +29,7 @@ gets very confusing.
       :key="stepIndex"
       @awaiting-user="handleAwaitingUser"
       @prevent-navigation="handlePreventNavigation"
+      @advance="nextStep"
     />
     <p class="uk-text-right">
       <button

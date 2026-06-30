@@ -28,6 +28,7 @@
 <script>
 import singleStepTask from "./calibrationWizardComponents/singleStepTask.vue";
 import welcomeStep from "./calibrationWizardComponents/welcomeStep.vue";
+import zMotorDirectionStep from "./calibrationWizardComponents/zMotorDirectionStep.vue";
 import cameraCalibrationTask from "./calibrationWizardComponents/cameraCalibrationTask.vue";
 import cameraStageMappingTask from "./calibrationWizardComponents/cameraStageMappingTask.vue";
 import finalStep from "./calibrationWizardComponents/finalStep.vue";
@@ -117,6 +118,15 @@ export default {
         tasks.push({
           component: markRaw(singleStepTask),
           props: { stepComponent: welcomeStep },
+        });
+      }
+
+      // Ask which way the z motor turns, right after the welcome screen but before any
+      // other tasks, so the stage is correctly oriented before anything else runs.
+      if (this.thingDescription("stage").title != "DummyStage") {
+        tasks.push({
+          component: markRaw(singleStepTask),
+          props: { stepComponent: zMotorDirectionStep },
         });
       }
 
