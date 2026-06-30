@@ -115,7 +115,7 @@ def test_camera_stage_mapping_calibration(simulation_test_env):
     assert csm.last_calibration is None
     # And therefore that actions error
     with pytest.raises(lt.exceptions.FailedToInvokeActionError):
-        csm.move_in_image_coordinates(x=10)
+        csm.move_in_image_coordinates(x=10, y=0)
 
     # Calibrate
     csm.calibrate_xy()
