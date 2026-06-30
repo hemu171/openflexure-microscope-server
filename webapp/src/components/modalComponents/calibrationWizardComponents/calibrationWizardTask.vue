@@ -28,6 +28,7 @@ gets very confusing.
       v-if="currentStep"
       :key="stepIndex"
       @awaiting-user="handleAwaitingUser"
+      @advance="nextStep"
     />
     <p class="uk-text-right">
       <button
