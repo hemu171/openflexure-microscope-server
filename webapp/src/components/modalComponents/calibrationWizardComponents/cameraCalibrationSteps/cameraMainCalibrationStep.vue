@@ -12,7 +12,8 @@
         <cameraCalibrationSettings
           :show-extra-settings="false"
           :camera-uri="cameraUri"
-          @action-finished="checkCalibrationState"
+          @action-started="onActionStart"
+          @action-finished="onActionComplete"
         />
       </div>
     </template>
@@ -33,7 +34,7 @@ export default {
     cameraCalibrationSettings,
   },
 
-  emits: ["awaiting-user"],
+  emits: ["prevent-navigation", "awaiting-user"],
 
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
@@ -47,6 +48,13 @@ export default {
   },
 
   methods: {
+    onActionStart() {
+      this.$emit("prevent-navigation", true);
+    },
+    async onActionComplete() {
+      await this.checkCalibrationState();
+      this.$emit("prevent-navigation", false);
+    },
     async checkCalibrationState() {
       const needsCal = await this.readThingProperty("camera", "calibration_required");
       this.$emit("awaiting-user", needsCal);
