@@ -91,7 +91,7 @@ class CameraStageMapper(OFMThing):
             for i in range(total_moves):
                 sign = 1 if i % 2 == 0 else -1
                 self.logger.info(
-                    f"Performing {axis} axis measurement {i} of {total_moves}"
+                    f"Performing {axis} axis measurement {i + 1} of {total_moves}"
                 )
                 stage_positions, cam_offsets = self._measure_axis_displacement(
                     axis=axis, step_size=sign * step_size, n_moves=10
