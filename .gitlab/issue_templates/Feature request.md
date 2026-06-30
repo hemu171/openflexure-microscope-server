@@ -1,5 +1,3 @@
-# Feature request
-
 ## Summary
 
 <!-- Summarise the feature concisely -->
