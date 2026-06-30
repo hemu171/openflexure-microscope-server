@@ -12,6 +12,7 @@
     :modal-progress="actionData.modal_progress"
     :stream-with-modal="actionData.stream_with_modal"
     :is-broken="actionData.broken"
+    @task-started="actionStarted"
     @response="actionResponse"
     @error="modalError"
     @finished="actionFinished"
@@ -36,7 +37,7 @@ export default {
     },
   },
 
-  emits: ["response", "finished", "requestUpdate"],
+  emits: ["started", "response", "finished", "requestUpdate"],
 
   methods: {
     /**
@@ -57,6 +58,14 @@ export default {
         }
         this.$emit("response", response);
       }
+    },
+    /**
+     * Runs when the ActionButton's action starts
+     *
+     * This forwards the event to the parent
+     */
+    actionStarted: function () {
+      this.$emit("started");
     },
     /**
      * Runs when the ActionButton's action finishes in any way (error, cancel,
