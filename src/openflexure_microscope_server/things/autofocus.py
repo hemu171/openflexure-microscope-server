@@ -107,6 +107,9 @@ class SmartStackParams(StackParams):
     max_attempts: int = 3
     """Maximum number of times to attempt fast stack"""
 
+    motor_speed: int = 1000
+    """Steps per second of the current motors (01/07/2026)"""
+
     @field_validator("min_images_to_test")
     @classmethod
     def check_images_to_test(cls, min_images_to_test: int) -> int:
@@ -269,7 +272,7 @@ class JPEGSharpnessMonitor:
         """Initialise a new JPEGSharpnessMonitor. The args are injected automatically.
 
         :param stage: A direct_thing_client dependency for the the microscope stage.
-        :param camera: A raw_thing_client depeendency for the camera. This is a raw
+        :param camera: A raw_thing_client dependency for the camera. This is a raw
             dependency as required by the underlying class.
         :param method: The sharpness metric used when evaluating autofocus.
         :param record: Bitmask of sharpness metrics to record while monitoring.
@@ -838,7 +841,7 @@ class AutofocusThing(lt.Thing):
     ) -> tuple[Literal["success", "continue", "restart"], int]:
         """Check if the sharpest image in a list of captures is central enough.
 
-        :param captures: a list of the capture objects to for testing if the
+        :param captures: a list of the capture objects for testing if the
             sharpness has converged in the centre
         :param check_turning_points: Whether to check the number of turning points in
             the sharpnesses of the images in the stack is exactly 1. (May fail with
