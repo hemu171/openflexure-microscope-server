@@ -1,5 +1,3 @@
-# Bug report
-
 ## Summary
 
 - [ ] I have searched existing issues to ensure this hasn't been reported.
@@ -46,6 +44,13 @@ Examples:
 
 <!--How to reproduce the issue - this is very important-->
 <!--Be very clear about what condition triggers the bug. This is especially important for intermittent bugs.-->
+
+To reproduce this bug:
+
+* Step 1
+* Step 2
+* ...
+
 
 **Reproducibility:**
 - [ ] **Consistent:** Happens every time.
