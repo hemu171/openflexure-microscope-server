@@ -62,7 +62,7 @@
           <li>Duration: {{ formatDuration(itemData.duration) }}</li>
         </ul>
         <ul>
-          <li v-if="itemData.number_of_images < 3" class="warning-msg">
+          <li v-if="itemData.number_of_images < 2" class="warning-msg">
             Not enough images to stitch
           </li>
           <li v-else-if="!itemData.dzi && itemData.stitch_available" class="alert-msg">
