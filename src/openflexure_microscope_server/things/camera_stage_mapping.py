@@ -166,10 +166,12 @@ class CameraStageMapper(lt.Thing):
         downsampling_factor = self._cam.downsampled_array_factor
         # Calibrate y-axis first as it is more likely to fail.
         # The x-y difference is due to the camera aspect ratio, not the stage hardware.
-        self.logger.info("Calibrating Y axis:")
-        cal_y: dict = self.calibrate_1d((0, 1, 0))
         self.logger.info("Calibrating X axis:")
         cal_x: dict = self.calibrate_1d((1, 0, 0))
+
+        self.logger.info("Calibrating Y axis:")
+        cal_y: dict = self.calibrate_1d((0, 1, 0))
+        
         self.logger.info("Calibration complete, updating metadata.")
 
         # Combine X and Y calibrations to make a 2D calibration

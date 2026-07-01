@@ -38,7 +38,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         self.capture_info_lock = threading.Lock()
         self.continuous_capture_new_frame = threading.Event()
 
-        self._continuous_capture_buffer_length = 9
+        self._continuous_capture_buffer_length = 30
 
     def __enter__(self):
         super().__enter__()
@@ -66,16 +66,15 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         self._led_flash_duration_us = value
 
     def _on_frame_complete(self, request: Request) -> None:
-        frame_time = time.time_ns()
+        frame_time = time.time()
+        current_time = datetime.now()
         super()._on_frame_complete(request)
 
         if not self._z_stack_active:
+            #self.logger.info("SKIPPING FRAME CALLBACK: Z-STACK NOT ACTIVE")
             return
 
-        self.logger.info(f"Got callback at {frame_time}.")
-
         estimated_position = self.get_estimated_position(frame_time, self._start_time)
-        current_time = datetime.now()
 
         image = request.make_image("main")
         buffer_id = self._memory_buffer.add_image(
@@ -87,10 +86,10 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                 "make": "OpenFlexure",
                 "model": "OpenFlexure Microscope",
             },
-            
             mode="standard",  # Not 100% sure if this is right, or if it matters
-            buffer_max=self._continuous_capture_buffer_length,  # Equals 9
+            buffer_max=self._continuous_capture_buffer_length 
         )
+        self.logger.info(f"---Frame 4--- Added frame {buffer_id} to buffer")
         with self.capture_info_lock:
             self.continuous_capture_info.append(
                 StackCaptureInfo(
@@ -99,18 +98,26 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                     sharpness=self.focus_fom,
                 )
             )
-        self.continuous_capture_new_frame.set()
+        self.logger.info(f"---Frame 5--- Appended continuous_capture, length: {len(self.continuous_capture_info)}")
+
+        self.continuous_capture_new_frame.set() # Set event
+        self.logger.info(f"---Frame 6 -> Stack (L1) 3--- New Frame Event has been set\n")
+
 
     def get_estimated_position(self, t, t0):
         elapsed = t - t0
-        duration_ns = (
+        duration_us = (
             self.stack_params.stack_z_range / self.stack_params.motor_speed
-        ) * 1e9
-        frac = elapsed / duration_ns
+        )
+        frac = elapsed / duration_us
+        self.logger.info(f"---Frame 1--- Fraction of z-range: {frac}")
         frac = max(
             0, min(1.0, frac)
         )  # Fraction of z-stack completed should be bounded [0, 1]
+        self.logger.info(f"---Frame 2--- Truncated frac value: {frac}")
+
         estimated_z = self._start_pos["z"] + frac * self.stack_params.stack_z_range
+        self.logger.info(f"---Frame 3--- Estimated z: {estimated_z}")
         return {"x": self._start_pos["x"], "y": self._start_pos["y"], "z": estimated_z}
 
     def enable_z_stack_active(self, start_time, start_pos, stack_params):
