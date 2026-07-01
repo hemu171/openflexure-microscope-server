@@ -22,7 +22,7 @@ and zero position buttons. It also includes the d-pad.
                 type="number"
                 @keyup.enter="startMoveTask"
               />
-              <sync-property-button @click="updatePosition" />
+              <icon-button icon="sync" @click="updatePosition" />
             </div>
             <p>
               <action-button
@@ -59,7 +59,7 @@ and zero position buttons. It also includes the d-pad.
 
 <script>
 import ActionButton from "../../labThingsComponents/actionButton.vue";
-import syncPropertyButton from "../../labThingsComponents/syncPropertyButton.vue";
+import iconButton from "@/components/genericComponents/iconButton.vue";
 import stageControlButtons from "./stageControlButtons.vue";
 import { eventBus } from "../../../eventBus.js";
 
@@ -68,7 +68,7 @@ export default {
 
   components: {
     ActionButton,
-    syncPropertyButton,
+    iconButton,
     stageControlButtons,
   },
 

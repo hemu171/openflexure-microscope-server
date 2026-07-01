@@ -278,6 +278,15 @@
 
 }
 
+// Reduing the ui-kit mergins from 20px to 5px
+.ofm-close-pars p{
+  margin-bottom: 5px;
+}
+
+.ofm-close-pars * + p{
+  margin-top: 5px;
+}
+
 .hook-inverse() {
     .ofm-highlighted-label{
         color: @very-light-primary-color;
@@ -297,6 +306,18 @@
     .uk-alert-success{
         color: rgba(28, 131, 45);
         background-color: rgba(130, 221, 145, 0.671);
+    }
+}
+
+// For links that shouldn't look style like links (such as in menus)
+.ofm-hidden-link {
+  text-decoration: none;
+  cursor: pointer;
+  color: @global-color;
+}
+.hook-inverse() {
+    .ofm-hidden-link{
+        color: @inverse-global-color;
     }
 }
 
