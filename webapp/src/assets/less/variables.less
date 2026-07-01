@@ -15,6 +15,8 @@
 @darkened-primary-color: darken(@global-primary-background, 15%);
 @inverse-global-color: fade(@global-inverse-color, 80%);
 
+@very-light-primary-color: lighten(@global-primary-background, 40%);
+
 @global-border: #d5d5d5;
 
 // UIkit
@@ -265,6 +267,31 @@
     }
 }
 
+/*
+ * Text
+ */
+
+// A text label for an input control that is highlighted
+.ofm-highlighted-label {
+    color: @darkened-primary-color;
+    font-weight: 500;
+
+}
+
+// Reduing the ui-kit mergins from 20px to 5px
+.ofm-close-pars p{
+  margin-bottom: 5px;
+}
+
+.ofm-close-pars * + p{
+  margin-top: 5px;
+}
+
+.hook-inverse() {
+    .ofm-highlighted-label{
+        color: @very-light-primary-color;
+    }
+}
 
 /*
  * Links
@@ -279,6 +306,24 @@
     .uk-alert-success{
         color: rgba(28, 131, 45);
         background-color: rgba(130, 221, 145, 0.671);
+    }
+}
+
+// For links that shouldn't look style like links (such as in menus)
+.ofm-hidden-link {
+  text-decoration: none;
+  cursor: pointer;
+  color: @global-color;
+}
+
+.ofm-hidden-link.disabled{
+    cursor: default;
+    color: @global-muted-color;
+}
+
+.hook-inverse() {
+    .ofm-hidden-link{
+        color: @inverse-global-color;
     }
 }
 
