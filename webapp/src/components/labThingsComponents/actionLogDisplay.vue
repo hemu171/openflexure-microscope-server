@@ -16,8 +16,7 @@
     <div class="log-summary">
       <div class="log-summary-text">
         <div v-if="taskStatus === 'error'" class="status-error">
-          <p>The task failed due to an error:</p>
-          <p>{{ errorMessage }}</p>
+          <p>The task failed due to an error:<br />{{ errorMessage }}</p>
         </div>
 
         <div v-else-if="taskStatus == 'cancelled'" class="status-cancelled">
