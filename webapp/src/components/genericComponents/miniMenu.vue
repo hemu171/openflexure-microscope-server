@@ -56,7 +56,7 @@ export default {
   border: 1px solid #ccc;
   border-radius: 4px;
   max-height: 250px;
-  width: 200px;
+  width: 180px;
   overflow-y: auto;
   z-index: 1000;
   padding-top: 5px;

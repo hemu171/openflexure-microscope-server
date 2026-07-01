@@ -1,9 +1,9 @@
 <template>
-  <a class="sync-button" @click.prevent="$emit('click')">
+  <a class="sync-button" :class="{ disabled: disabled }" @click.prevent="$emit('click')">
     <span class="material-symbols-outlined sync-icon">
       {{ icon }}
     </span>
-    <span v-if="showLabel" class="icon-label ofm-hidden-link">
+    <span v-if="showLabel" class="icon-label ofm-hidden-link" :class="{ disabled: disabled }">
       {{ label }}
     </span>
   </a>
@@ -16,7 +16,7 @@ export default {
   props: {
     icon: {
       type: String,
-      default: "sync",
+      default: "sync_alt",
     },
     showLabel: {
       type: Boolean,
@@ -25,6 +25,10 @@ export default {
     label: {
       type: String,
       default: "",
+    },
+    disabled: {
+      type: Boolean,
+      default: false,
     },
   },
 
@@ -44,15 +48,21 @@ export default {
   text-decoration: none !important;
 }
 
-.material-symbols-outlined.sync-icon {
-  color: #888;
-  transition:
-    transform 0.3s ease,
-    color 0.3s ease;
+.sync-button.disabled {
+  cursor: default;
 }
 
-.material-symbols-outlined.sync-icon:hover {
-  transform: rotate(-90deg);
+.sync-button .material-symbols-outlined.sync-icon {
+  color: #888;
+  transition: color 0.3s ease;
+}
+
+.sync-button.disabled .material-symbols-outlined.sync-icon {
+  color: #aaa;
+  transition: color 0.3s ease;
+}
+
+.sync-button:not(.disabled):hover .material-symbols-outlined.sync-icon {
   color: #c5247f;
   text-decoration: none !important;
 }

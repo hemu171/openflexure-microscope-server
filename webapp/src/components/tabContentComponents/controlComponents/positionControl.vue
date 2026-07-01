@@ -22,7 +22,7 @@ and zero position buttons. It also includes the d-pad.
                 type="number"
                 @keyup.enter="startMoveTask"
               />
-              <icon-button icon="sync" @click="updatePosition" />
+              <icon-button icon="sync_alt" @click="updatePosition" />
             </div>
             <p>
               <action-button
