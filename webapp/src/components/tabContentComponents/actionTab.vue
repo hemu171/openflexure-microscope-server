@@ -64,8 +64,10 @@ mode.
               :force-id="taskId"
               :force-url="taskUrl"
               submit-label=""
+              :cancel-label="cancelLabel"
               :can-terminate="true"
               @completed="$emit('completed')"
+              @finished="$emit('finished')"
               @update:task-status="taskStatus = $event"
               @update:progress="progress = $event"
               @update:log="log = $event"
@@ -131,9 +133,14 @@ export default {
       required: false,
       default: false,
     },
+    cancelLabel: {
+      type: String,
+      required: false,
+      default: "Cancel",
+    },
   },
 
-  emits: ["closeTask", "completed", "actionStartedExternally"],
+  emits: ["closeTask", "completed", "finished", "actionStartedExternally"],
 
   data() {
     return {

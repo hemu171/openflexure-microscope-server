@@ -79,6 +79,11 @@ export default {
       required: false,
       default: "Submit",
     },
+    cancelLabel: {
+      type: String,
+      required: false,
+      default: "Cancel",
+    },
     canTerminate: {
       type: Boolean,
       required: false,
@@ -158,7 +163,7 @@ export default {
       return this.isDisabled || this.isBroken || (this.taskRunning && !this.canTerminate);
     },
     buttonLabel() {
-      return this.taskRunning && this.canTerminate ? "Cancel" : this.submitLabel;
+      return this.taskRunning && this.canTerminate ? this.cancelLabel : this.submitLabel;
     },
     buttonClasses() {
       const classes = [];
