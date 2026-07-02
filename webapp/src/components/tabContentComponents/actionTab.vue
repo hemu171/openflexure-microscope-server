@@ -64,6 +64,7 @@ mode.
               :force-id="taskId"
               :force-url="taskUrl"
               submit-label=""
+              :cancel-label="cancelLabel"
               :can-terminate="true"
               @completed="$emit('completed')"
               @finished="$emit('finished')"
@@ -131,6 +132,11 @@ export default {
       type: Boolean,
       required: false,
       default: false,
+    },
+    cancelLabel: {
+      type: String,
+      required: false,
+      default: "Cancel",
     },
   },
 

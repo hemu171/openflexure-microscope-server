@@ -6,6 +6,7 @@
     :task-url="taskUrl"
     :task-info-title="infoPaneTitle"
     :task-info-stream="displayImageOnRight"
+    :cancel-label="cancelLabel"
     @finished="onScanCompleted"
     @close-task="closeTask"
     @action-started-externally="startScanning"
@@ -102,6 +103,11 @@ export default {
     infoPaneTitle() {
       if (!this.displayImageOnRight) return null;
       return "Live stitching preview";
+    },
+    cancelLabel() {
+      if (!this.scanPhase) return "Cancel";
+      if (this.scanPhase === "Complete") return "Cancel";
+      return `Cancel ${this.scanPhase}`;
     },
   },
 
