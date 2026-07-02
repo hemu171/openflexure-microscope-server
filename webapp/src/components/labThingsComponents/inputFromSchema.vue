@@ -306,7 +306,7 @@ export default {
       return this.dataSchema.minimum;
     },
     /**
-     * Is changed from default (or has no default set)
+     * Is the value changed from default (If no default is set this returns false)
      */
     isChangedFomDefault() {
       if (this.dataSchema.default === undefined) return false;
