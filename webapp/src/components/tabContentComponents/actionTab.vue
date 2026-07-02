@@ -134,7 +134,7 @@ export default {
     },
   },
 
-  emits: ["closeTask", "completed", "actionStartedExternally"],
+  emits: ["closeTask", "completed", "finished", "actionStartedExternally"],
 
   data() {
     return {

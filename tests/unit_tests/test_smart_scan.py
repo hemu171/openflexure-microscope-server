@@ -92,7 +92,7 @@ def test_initial_properties(entered_smart_scan_thing):
     """
     smart_scan_thing = entered_smart_scan_thing
     assert smart_scan_thing._scan_dir_manager.base_dir == SCAN_DIR
-    assert smart_scan_thing.latest_scan_name is None
+    assert smart_scan_thing.latest_scan_live_details is None
 
 
 @dataclass
