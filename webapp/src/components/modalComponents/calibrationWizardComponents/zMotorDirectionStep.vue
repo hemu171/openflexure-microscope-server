@@ -1,9 +1,8 @@
 <template>
   <div>
-    <p>First, let's check your stage's z motor direction.</p>
     <p>
       Looking at the exposed z gear from above, which way does it turn when you press and hold the
-      button below?
+      <b>Turn z motor</b> button below?
     </p>
     <div class="uk-margin uk-flex uk-flex-center">
       <button
@@ -13,25 +12,47 @@
         @pointerup="jogZStop"
         @pointercancel="jogZStop"
       >
-        <span class="material-symbols-outlined sync-icon"> add </span>
+        <span>Turn z motor</span>
       </button>
     </div>
+
+    <!-- Direction selection -->
     <div class="uk-margin uk-flex">
-      <button
-        class="uk-button uk-button-default uk-width-1-2 uk-button-primary"
-        type="button"
-        @click="selectDir"
-      >
-        Anti-clockwise
-      </button>
-      <action-button
-        class="uk-width-1-2"
-        thing="stage"
-        action="invert_axis_direction"
-        :submit-data="{ axis: 'z' }"
-        submit-label="Clockwise"
-        @response="selectDir"
-      />
+      <!-- Anti-clockwise column -->
+      <div class="uk-width-1-2 dir-option">
+        <img
+          src="/direction_AC.png"
+          alt="Anti-clockwise"
+          class="dir-image clickable"
+          @click="selectDir"
+        />
+
+        <button
+          class="uk-button uk-button-default uk-width-1-1 uk-button-primary"
+          type="button"
+          @click="selectDir"
+        >
+          Anti-clockwise
+        </button>
+      </div>
+
+      <!-- Clockwise column -->
+      <div class="uk-width-1-2 dir-option">
+        <img
+          src="/direction_CW.png"
+          alt="Clockwise"
+          class="dir-image clickable"
+          @click="triggerClockwise"
+        />
+
+        <button
+          class="uk-button uk-button-default uk-width-1-1 uk-button-primary"
+          type="button"
+          @click="triggerClockwise"
+        >
+          Clockwise
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -41,10 +62,6 @@ import ActionButton from "../../labThingsComponents/actionButton.vue";
 
 export default {
   name: "ZMotorDirectionStep",
-
-  components: {
-    ActionButton,
-  },
 
   emits: ["advance", "awaiting-user"],
 
@@ -84,6 +101,12 @@ export default {
     selectDir() {
       this.$emit("advance");
     },
+    // If motor moves clockwise, invert z direction, then progress to next step
+    triggerClockwise() {
+      this.invokeAction("stage", "invert_axis_direction", { axis: "z" }).then(() => {
+        this.selectDir();
+      });
+    },
   },
 };
 </script>
@@ -94,5 +117,26 @@ export default {
   align-items: center;
   padding: 0 30px;
   gap: 4px;
+}
+
+.dir-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 5px;
+}
+
+.dir-image {
+  width: 70%;
+  height: auto;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.dir-option button {
+  text-align: center;
 }
 </style>
