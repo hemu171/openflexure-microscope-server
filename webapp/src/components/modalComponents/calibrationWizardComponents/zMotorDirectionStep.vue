@@ -58,8 +58,6 @@
 </template>
 
 <script>
-import ActionButton from "../../labThingsComponents/actionButton.vue";
-
 export default {
   name: "ZMotorDirectionStep",
 
