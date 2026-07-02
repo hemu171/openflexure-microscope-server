@@ -310,19 +310,19 @@
 }
 
 // For links that shouldn't look styled like links (such as in menus)
-.ofm-hidden-link {
+.ofm-unstyled-link {
   text-decoration: none;
   cursor: pointer;
   color: @global-color;
 }
 
-.ofm-hidden-link.disabled{
+.ofm-unstyled-link.disabled{
     cursor: default;
     color: @global-muted-color;
 }
 
 .hook-inverse() {
-    .ofm-hidden-link{
+    .ofm-unstyled-link{
         color: @inverse-global-color;
     }
 }

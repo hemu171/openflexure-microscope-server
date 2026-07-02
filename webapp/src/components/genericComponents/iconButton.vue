@@ -3,7 +3,7 @@
     <span class="material-symbols-outlined sync-icon">
       {{ icon }}
     </span>
-    <span v-if="showLabel" class="icon-label ofm-hidden-link" :class="{ disabled: disabled }">
+    <span v-if="showLabel" class="icon-label ofm-unstyled-link" :class="{ disabled: disabled }">
       {{ label }}
     </span>
   </a>
