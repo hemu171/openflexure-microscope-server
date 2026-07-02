@@ -66,6 +66,7 @@ mode.
               submit-label=""
               :can-terminate="true"
               @completed="$emit('completed')"
+              @finished="$emit('finished')"
               @update:task-status="taskStatus = $event"
               @update:progress="progress = $event"
               @update:log="log = $event"

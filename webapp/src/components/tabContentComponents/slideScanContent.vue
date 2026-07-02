@@ -6,7 +6,7 @@
     :task-url="taskUrl"
     :task-info-title="infoPaneTitle"
     :task-info-stream="displayImageOnRight"
-    @completed="onScanCompleted"
+    @finished="onScanCompleted"
     @close-task="closeTask"
     @action-started-externally="startScanning"
   >
