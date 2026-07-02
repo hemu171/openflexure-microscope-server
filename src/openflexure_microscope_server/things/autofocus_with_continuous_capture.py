@@ -66,6 +66,7 @@ class ContinuousAutofocus(AutofocusThing):
         ims_to_check = slice(-stack_parameters.min_images_to_test, None)
 
         self._start_pos = self._stage.position
+        self.logger.info(f"---Stack 0--- Starting Position: {self._start_pos}")
         z_steps = stack_parameters.stack_dz * stack_parameters.max_images_to_test
 
         # START MOTOR MOVE AND THREAD HERE
@@ -75,7 +76,7 @@ class ContinuousAutofocus(AutofocusThing):
         self.logger.info("---Stack 1--- Z stack starting")
         motor_thread.start()
         self.logger.info(f"---Stack 2--- Z move thread ({z_steps=} started at {time.time()}")
-        time.sleep(0.05)  # allow time for the move to start
+        # Removed sleep(0.05) time
         result = "not evaluated"
         while True:
 
@@ -88,7 +89,7 @@ class ContinuousAutofocus(AutofocusThing):
 
             if not frame_began:
                 self.logger.warning("Ran out of frames to process!")
-                continue
+                break
                 
                 # raise RuntimeError("continuous capture timed out :(")
 
@@ -122,7 +123,7 @@ class ContinuousAutofocus(AutofocusThing):
         motor_thread.join()
         self._cam.continuous_capture_new_frame.clear() # Reset event for next z-stack
 
-        self.logger.info(f"---Stack 6-- Joined motor thread at {time.time()}\nFINISHED #########################################\n")
+        self.logger.info(f"---Stack 6-- Joined motor thread at {time.time()}\nFINISHED - FOUND SHARPEST FRAME #########################################\n")
         return result=="success", captures, capture_id
 
     def _make_continuous_move(
@@ -134,17 +135,24 @@ class ContinuousAutofocus(AutofocusThing):
 
         self._moving_flag = True
         self._start_time = time.time()
+        
+        time_refs = calc_time_reference(self._start_time)
+
         self.logger.info(f"---Mot 1.1--- Starting z stack move at {self._start_time}")
         self._cam.enable_z_stack_active(
-            self._start_time, self._start_pos, stack_parameters
-        )
+            self._start_time, self._start_pos, stack_parameters, time_refs
+        ) # Passing necessary parameters to SyncedPiCameraV2 Class
         self.logger.info("---Mot 1.2--- Moving...")
         try:
             self._stage.move_relative(z=z_steps)
-            self.logger.info(f"---Mot 1.3--- Move completed in {(time.time() - self._start_time)}")
+
         except Exception as e:
             self.logger.exception(f"The move failed with an errror {e}")
+        except lt.exceptions.InvocationCancelledError:
+            self.logger.info("---Mot 1.2a-- Move was cancelled.")
         finally:
+            self.logger.info(f"---Mot 1.3--- Move completed in {(time.time() - self._start_time)}")
+            self.logger.info(f"---Mot 1.4--- Final Position: {self._stage.position}")
             self._cam.disable_z_stack_active()
             self._moving_flag = False
 
@@ -164,4 +172,9 @@ class ContinuousAutofocus(AutofocusThing):
         self.logger.info("Restarting stack")
         self._stage.move_absolute(z=initial_z_pos)
         self.looping_autofocus(dz=autofocus_dz)
+
+    def calc_time_reference(start_time, move_duration = 1.2):
+        FPS = 21
+        return [start_time + (move_duration / FPS) * i for i in range(FPS)]
+
 

@@ -72,9 +72,18 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
         if not self._z_stack_active:
             #self.logger.info("SKIPPING FRAME CALLBACK: Z-STACK NOT ACTIVE")
+            i_counter = -1
             return
 
-        estimated_position = self.get_estimated_position(frame_time, self._start_time)
+        
+        i_counter += 1
+        self.logger.info(f"---Frame -1--- Frame {i_counter} Time: {frame_time}")
+
+
+        estimated_position = self.get_estimated_position(frame_time, self._start_time, i_counter, self.time_refs)
+        
+        self.logger.info(f"---Frame 4--- Estimated Position: {estimated_position}")
+
 
         image = request.make_image("main")
         buffer_id = self._memory_buffer.add_image(
@@ -89,7 +98,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             mode="standard",  # Not 100% sure if this is right, or if it matters
             buffer_max=self._continuous_capture_buffer_length 
         )
-        self.logger.info(f"---Frame 4--- Added frame {buffer_id} to buffer")
+        self.logger.info(f"---Frame 5--- Added frame id {buffer_id} to buffer")
         with self.capture_info_lock:
             self.continuous_capture_info.append(
                 StackCaptureInfo(
@@ -98,32 +107,37 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                     sharpness=self.focus_fom,
                 )
             )
-        self.logger.info(f"---Frame 5--- Appended continuous_capture, length: {len(self.continuous_capture_info)}")
+        self.logger.info(f"---Frame 6--- Appended to continuous_capture_info. Length: {len(self.continuous_capture_info)}")
 
         self.continuous_capture_new_frame.set() # Set event
-        self.logger.info(f"---Frame 6 -> Stack (L1) 3--- New Frame Event has been set\n")
+        self.logger.info(f"---Frame 7 -> Stack (L1) 3--- New Frame Event has been set\n")
 
 
-    def get_estimated_position(self, t, t0):
-        elapsed = t - t0
-        duration_us = (
-            self.stack_params.stack_z_range / self.stack_params.motor_speed
-        )
-        frac = elapsed / duration_us
-        self.logger.info(f"---Frame 1--- Fraction of z-range: {frac}")
-        frac = max(
-            0, min(1.0, frac)
-        )  # Fraction of z-stack completed should be bounded [0, 1]
-        self.logger.info(f"---Frame 2--- Truncated frac value: {frac}")
+    def get_estimated_position(self, t: float, t0: float, i_counter: int, time_refs: list[float]) -> dict[str, float]:
+        elapsed: float = t - t0
+        duration: float = (self.stack_params.stack_z_range / self.stack_params.motor_speed)
 
-        estimated_z = self._start_pos["z"] + frac * self.stack_params.stack_z_range
-        self.logger.info(f"---Frame 3--- Estimated z: {estimated_z}")
+        time_offset: float = elapsed - time_refs[i_counter]
+
+        self.logger.info(f"---Frame 0 (Est P)--- Difference between actual frame time and expected frame time (+ve means frame delayed): {time_offset}")
+
+
+        frac: float = elapsed / duration
+
+        self.logger.info(f"---Frame 1 (Est P)--- Fraction of z-range: {frac}")
+        frac: float = max(0, min(1.0, frac))  # Fraction of z-stack completed should be bounded [0, 1]
+        self.logger.info(f"---Frame 2 (Est P)--- Truncated frac value: {frac}")
+
+        estimated_z: float = self._start_pos["z"] + frac * self.stack_params.stack_z_range
+        self.logger.info(f"---Frame 3 (Est P) -> Frame 4--- Estimated z: {estimated_z}")
+
         return {"x": self._start_pos["x"], "y": self._start_pos["y"], "z": estimated_z}
 
-    def enable_z_stack_active(self, start_time, start_pos, stack_params):
+    def enable_z_stack_active(self, start_time, start_pos, stack_params, time_refs):
         self._start_time = start_time
         self._start_pos = start_pos
         self.stack_params = stack_params
+        self.time_refs = time_refs
         self._z_stack_active = True
 
     def disable_z_stack_active(self):
