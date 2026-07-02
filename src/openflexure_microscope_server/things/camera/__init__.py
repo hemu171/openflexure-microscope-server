@@ -206,7 +206,7 @@ class CaptureMode(BaseModel):
     """The resolution to save the image. Use None to save as captured."""
 
 
-class CaptureInfo(BaseModel):
+class CaptureGalleryInfo(BaseModel):
     """Summary information for the UI about an image."""
 
     name: str
@@ -296,9 +296,9 @@ class BaseCamera(OFMThing, ABC):
     _show_data_in_gallery = True
 
     @property
-    def gallery_data_schema(self) -> type[CaptureInfo]:
+    def gallery_data_schema(self) -> type[CaptureGalleryInfo]:
         """The schema (BaseModel) for passing data to the gallery."""
-        return CaptureInfo
+        return CaptureGalleryInfo
 
     def _all_captures(self) -> list[str]:
         """Return the full path for all captures on disk."""
@@ -310,10 +310,10 @@ class BaseCamera(OFMThing, ABC):
                 captures.append(full_path)
         return captures
 
-    def get_data_for_gallery(self) -> list[CaptureInfo]:
+    def get_data_for_gallery(self) -> list[CaptureGalleryInfo]:
         """Return all the information about the saved captures."""
         return [
-            CaptureInfo(
+            CaptureGalleryInfo(
                 name=os.path.basename(capture),
                 created=os.path.getctime(capture),
                 modified=os.path.getmtime(capture),
