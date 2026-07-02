@@ -126,7 +126,7 @@ export default {
       if (this.thingAvailable("stage") && this.thingDescription("stage").title != "DummyStage") {
         tasks.push({
           component: markRaw(singleStepTask),
-          props: { stepComponent: zMotorDirectionStep },
+          props: { title: "Stage Calibration", stepComponent: zMotorDirectionStep },
         });
       }
 
