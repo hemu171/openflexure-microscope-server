@@ -628,7 +628,10 @@ class BaseCamera(OFMThing, ABC):
 
     @lt.property
     def capture_modes(self) -> Mapping[str, CaptureMode]:
-        """Modes the camera can use for capturing."""
+        """Modes the camera can use for capturing.
+
+        Cameras can override this to get more specific modes.
+        """
         return {
             "quick": CaptureMode(
                 description="Capture without altering the stream settings.",
