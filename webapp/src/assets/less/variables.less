@@ -15,6 +15,8 @@
 @darkened-primary-color: darken(@global-primary-background, 15%);
 @inverse-global-color: fade(@global-inverse-color, 80%);
 
+@very-light-primary-color: lighten(@global-primary-background, 40%);
+
 @global-border: #d5d5d5;
 
 // UIkit
@@ -265,6 +267,32 @@
     }
 }
 
+/*
+ * Text
+ */
+
+// A text label for an input control that is highlighted
+.ofm-highlighted-label {
+    color: @darkened-primary-color;
+    // 500 is slightly more bold than normal text (400) and less than semi-bold (600)
+    font-weight: 500;
+}
+
+// Reducing the ui-kit margins from 20px to 5px
+.ofm-close-pars p{
+  margin-bottom: 5px;
+}
+
+// Use CSS "next-sibling combinator" to get p-tags following another tag at the same level.
+.ofm-close-pars * + p{
+  margin-top: 5px;
+}
+
+.hook-inverse() {
+    .ofm-highlighted-label{
+        color: @very-light-primary-color;
+    }
+}
 
 /*
  * Links
@@ -277,8 +305,26 @@
     }
     
     .uk-alert-success{
-        color: rgba(28, 131, 45);
+        color: rgb(28, 131, 45);
         background-color: rgba(130, 221, 145, 0.671);
+    }
+}
+
+// For links that shouldn't look styled like links (such as in menus)
+.ofm-unstyled-link {
+  text-decoration: none;
+  cursor: pointer;
+  color: @global-color;
+}
+
+.ofm-unstyled-link.disabled{
+    cursor: default;
+    color: @global-muted-color;
+}
+
+.hook-inverse() {
+    .ofm-unstyled-link{
+        color: @inverse-global-color;
     }
 }
 
