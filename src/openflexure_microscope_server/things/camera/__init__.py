@@ -250,6 +250,8 @@ class BaseCamera(OFMThing, ABC):
         self._background_detector_name: Optional[str] = None
         self._framerate_monitor_running = False
 
+        self._sync_mode = True  #
+
         required_modes = ("default", "full_resolution")
         if not all(mode in self.streaming_modes for mode in required_modes):
             raise KeyError(
@@ -294,6 +296,20 @@ class BaseCamera(OFMThing, ABC):
 
     # Register with gallery.
     _show_data_in_gallery = True
+
+    @lt.action  # May need to be setter instead.
+    def set_sync_mode_on(self):
+        """Set the continuous capture flag variable to True. Needs further functionality
+        to change camera class in ofm_config_full.json to SyncedPiCameraV2"""
+        self._sync_mode = (
+            True  # Need to add functionality to switch class in the json config file
+        )
+
+    @lt.action
+    def set_sync_mode_off(self):
+        """Set the continuous capture flag variable to False. Needs further functionality
+        to change the class the ofm_config_full.json uses for the Pi camera back to PiCameraV2."""
+        self._sync_mode = False
 
     @property
     def gallery_data_schema(self) -> type[CaptureGalleryInfo]:

@@ -304,7 +304,9 @@ class SmartScanThing(OFMThing):
             workflow = self._workflow
 
             workflow.check_before_start(scan_name)
+            self.logger.info(f"Scan name: {scan_name}")
             self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
+            self.logger.info("Created directory!")
             self._latest_scan_name = self.ongoing_scan.name
             self._run_scan(workflow)
             # Save any final messages.
