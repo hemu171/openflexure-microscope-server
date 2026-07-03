@@ -73,10 +73,11 @@ class ContinuousAutofocus(AutofocusThing):
         motor_thread = lt.ThreadWithInvocationID(
             target=self._make_continuous_move, args=(z_steps, stack_parameters)
         )
+        self.time_refs = self.calc_time_reference(time.time())
         self.logger.info("---Stack 1--- Z stack starting")
         motor_thread.start()
-        self.logger.info(f"---Stack 2--- Z move thread ({z_steps=} started at {time.time()}")
-        # Removed sleep(0.05) time
+        self.logger.info(f"---Stack 2--- Z move thread ({z_steps=}) started at {time.time()}")
+        time.sleep(0.05) # Give time for move to start
         result = "not evaluated"
         while True:
 
@@ -89,6 +90,7 @@ class ContinuousAutofocus(AutofocusThing):
 
             if not frame_began:
                 self.logger.warning("Ran out of frames to process!")
+                result = "restart"
                 break
                 
                 # raise RuntimeError("continuous capture timed out :(")
@@ -130,17 +132,18 @@ class ContinuousAutofocus(AutofocusThing):
         self, z_steps: int, stack_parameters: SmartStackParams
     ) -> None:
 
+        self.logger.info(f"---Mot 1.0--- Entered motor_thread make_continuous_move callback")
+
+
         with self._cam.capture_info_lock: 
             self._cam.continuous_capture_info.clear() # Prevent check_result from using previous frames 
 
         self._moving_flag = True
         self._start_time = time.time()
         
-        time_refs = calc_time_reference(self._start_time)
-
         self.logger.info(f"---Mot 1.1--- Starting z stack move at {self._start_time}")
         self._cam.enable_z_stack_active(
-            self._start_time, self._start_pos, stack_parameters, time_refs
+            self._start_time, self._start_pos, stack_parameters, self.time_refs
         ) # Passing necessary parameters to SyncedPiCameraV2 Class
         self.logger.info("---Mot 1.2--- Moving...")
         try:
@@ -173,7 +176,7 @@ class ContinuousAutofocus(AutofocusThing):
         self._stage.move_absolute(z=initial_z_pos)
         self.looping_autofocus(dz=autofocus_dz)
 
-    def calc_time_reference(start_time, move_duration = 1.2):
+    def calc_time_reference(self, start_time, move_duration = 1.2):
         FPS = 21
         return [start_time + (move_duration / FPS) * i for i in range(FPS)]
 

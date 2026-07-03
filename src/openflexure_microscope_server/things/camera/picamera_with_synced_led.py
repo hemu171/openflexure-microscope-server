@@ -39,6 +39,8 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         self.continuous_capture_new_frame = threading.Event()
 
         self._continuous_capture_buffer_length = 30
+        self.i_counter = -1
+
 
     def __enter__(self):
         super().__enter__()
@@ -72,15 +74,15 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
         if not self._z_stack_active:
             #self.logger.info("SKIPPING FRAME CALLBACK: Z-STACK NOT ACTIVE")
-            i_counter = -1
+            self.i_counter = -1
             return
 
         
-        i_counter += 1
-        self.logger.info(f"---Frame -1--- Frame {i_counter} Time: {frame_time}")
+        self.i_counter += 1
+        self.logger.info(f"---Frame -1--- Frame {self.i_counter} Time: {frame_time}")
 
 
-        estimated_position = self.get_estimated_position(frame_time, self._start_time, i_counter, self.time_refs)
+        estimated_position = self.get_estimated_position(frame_time, self._start_time, self.i_counter, self.time_refs)
         
         self.logger.info(f"---Frame 4--- Estimated Position: {estimated_position}")
 
@@ -120,7 +122,6 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         time_offset: float = elapsed - time_refs[i_counter]
 
         self.logger.info(f"---Frame 0 (Est P)--- Difference between actual frame time and expected frame time (+ve means frame delayed): {time_offset}")
-
 
         frac: float = elapsed / duration
 
