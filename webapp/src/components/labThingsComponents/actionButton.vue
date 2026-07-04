@@ -163,6 +163,8 @@ export default {
       return this.isDisabled || this.isBroken || (this.taskRunning && !this.canTerminate);
     },
     buttonLabel() {
+      // If the action is running (and can terminate) then show the cancel label, otherwise
+      // show the submit label.
       return this.taskRunning && this.canTerminate ? this.cancelLabel : this.submitLabel;
     },
     buttonClasses() {
