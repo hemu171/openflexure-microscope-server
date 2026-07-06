@@ -97,11 +97,12 @@ class SmartStackParams(StackParams):
     for focus before assuming the focus was passed, and restarting the stack
     """
 
-    img_undershoot: int = 5
+    img_undershoot: int = 0
     """
     How far below (in factors of stack_dz) the estimated optimal starting position to
     begin the stack. Better to start slightly too low and require many images, rather
-    than too high and needing to autofocus and restart the stack
+    than too high and needing to autofocus and restart the stack. Default is 0, as when
+    testing at 40x, this was sufficient to reliably capture stacks.
     """
 
     max_attempts: int = 3
@@ -674,6 +675,14 @@ class AutofocusThing(lt.Thing):
                 check_turning_points=stack_parameters.check_turning_points,
             )
 
+            self.logger.warning(
+                "Stack complete at (%d, %d): %d captures (%s)",
+                self._stage.position["x"],
+                self._stage.position["y"],
+                len(captures),
+                success,
+            )
+
             if success or attempt >= stack_parameters.max_attempts:
                 break
 
@@ -798,6 +807,8 @@ class AutofocusThing(lt.Thing):
                 result, capture_id = self.check_stack_result(
                     captures[ims_to_check], check_turning_points=check_turning_points
                 )
+
+                self.logger.warning([c.sharpness for c in captures])
 
                 if result == "success":
                     return True, captures, capture_id
