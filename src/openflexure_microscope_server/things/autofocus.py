@@ -104,7 +104,7 @@ class SmartStackParams(StackParams):
     than too high and needing to autofocus and restart the stack
     """
 
-    max_attempts: int = 3
+    max_attempts: int = 5
     """Maximum number of times to attempt fast stack"""
 
     motor_speed: int = 1000
@@ -354,6 +354,7 @@ class JPEGSharpnessMonitor:
             # JPEG sharpness metric
             if self.record & SharpnessMethod.JPEG:
                 self._jpeg_sizes.append(len(frame))
+                LOGGER.debug(f"Appended JPEG size: {len(frame)} to _jpeg_sizes")
 
             # FocusFoM metric
             if self.record & SharpnessMethod.FOCUS_FOM:

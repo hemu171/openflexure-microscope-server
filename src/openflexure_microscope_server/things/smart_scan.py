@@ -720,7 +720,7 @@ class SmartScanThing(OFMThing):
             return
         if scan_data.stitching_settings is None:
             # If the stitching settings are none then this type of scan cannot be
-            # stitiched.
+            # stitched.
             return
 
         final_stitcher = stitching.FinalStitcher(
@@ -730,6 +730,8 @@ class SmartScanThing(OFMThing):
             stitching_settings=scan_data.stitching_settings,
         )
         try:
+            self.logger.info(f"Scan name: {self._scan_dir_manager.img_dir_for(scan_name)}")
+            self.logger.info(f"Stitching settings: {scan_data.stitching_settings}")
             final_stitcher.run()
         except lt.exceptions.InvocationCancelledError:
             # Sleep for 1 second just to allow invocation logs to pass to user.
