@@ -537,10 +537,6 @@ class SmartScanThing(OFMThing):
             workflow_settings, self._stage.position
         )
 
-        self.logger.warning(
-            workflow_settings
-        )
-
         # The loop tests if the scan should continue, moves to the next position,
         # decides whether to capture an image, autofocuses if necessary,
         # captures an image if necessary, updates the scan path and future path,
