@@ -21,6 +21,11 @@ from openflexure_microscope_server.things.autofocus import (
     SmartStackParams,
     CaptureInfo,
     SharpnessMethod,
+    AutofocusParams,
+    CaptureParams,
+    NotAPeakError,
+    NoFocusFoundError,
+    NotStreamingError,
 )
 from openflexure_microscope_server.things.camera.picamera_with_synced_led import (
     SyncedPiCameraV2,
@@ -45,11 +50,75 @@ class ContinuousAutofocus(AutofocusThing):
         self._start_z_pos: int
         self._start_time: int
 
+        
+    @lt.action
+    def run_smart_stack(
+        self,
+        stack_parameters: SmartStackParams,
+        capture_parameters: CaptureParams,
+        autofocus_parameters: AutofocusParams,
+    ) -> tuple[bool, int]:
+        """Run a smart stack.
+
+        A smart stack captures images offset in z, testing whether the sharpest image
+        is towards the centre of the stack.
+
+        The sharpest image, and optionally images around the sharpest, will be saved
+        to the images_dir with their coordinates in the filename.
+
+        :param stack_parameters: A SmartStackParams object containing the required
+            parameters to run a stack.
+
+        :returns: A tuple containing:
+
+            * A boolean, True if stack was successfully
+            * The z position of the sharpest image
+        """
+        attempt = 0
+        LOGGER.debug(f"In run_smart_stack()... Time: {time.time()}")
+        while True:
+            attempt += 1
+            success, captures, sharpest_id = self.smart_z_stack(
+                stack_parameters=stack_parameters,
+                check_turning_points=stack_parameters.check_turning_points,
+            )
+
+            if success or attempt >= stack_parameters.max_attempts:
+                break
+            # New statement allows smart_z_stack to retry if some motor thread setup delay meant the event flag timed out and exited with no captures.
+            if not captures:
+                self.logger.warning("Stack attempt produced no captures; retrying from current position.")
+                continue  # Skip reset_stack entirely, try again without a position to reset to
+
+
+            # The z position of the first images in the previous attempt.
+            initial_z_pos = captures[0].position["z"]
+            # If a stack is not successful, move to the start and autofocus
+            try:
+                self.reset_stack(initial_z_pos, autofocus_parameters.dz)
+            except NoFocusFoundError:
+                break
+
+        # Save stack_parameters.image_to_save images centred on the sharpest capture.
+        # If the smart_stack failed the exact number of images saved may not be
+        # stack_parameters.image_to_save
+        if success or stack_parameters.save_on_failure:
+            self.save_stack(
+                sharpest_id=sharpest_id,
+                captures=captures,
+                stack_parameters=stack_parameters,
+                capture_parameters=capture_parameters,
+            )
+
+        return success, _get_capture_by_id(captures, sharpest_id).position["z"]
+
     def smart_z_stack(
         self,
         stack_parameters: SmartStackParams,
         check_turning_points: bool,
     ) -> tuple[bool, list[CaptureInfo], int]:
+
+        self.logger.info(f"In smart_z_stack {time.time()}")
 
         # Move down by the height of the z stack, plus an overshoot
         # Better to start too low and take too many images than too high and need to refocus
@@ -91,8 +160,7 @@ class ContinuousAutofocus(AutofocusThing):
             if not frame_began:
                 self.logger.warning("Timed out waiting on event.set() for frames")
                 self._cam.continuous_capture_new_frame.clear()
-                result = "restart"
-                continue
+                break
                 
                 # raise RuntimeError("continuous capture timed out :(")
 
@@ -108,21 +176,23 @@ class ContinuousAutofocus(AutofocusThing):
                 self._cam.continuous_capture_new_frame.clear()
 
 
-            # Append a new image to the stack
-            captures = self._cam.continuous_capture_info[ims_to_check]
+            # Create captures slice with lock
+            with self._cam.capture_info_lock:
+                captures = self._cam.continuous_capture_info[ims_to_check]
 
-            # If the number of images is enough to test, test them
-            if len(captures) >= stack_parameters.min_images_to_test:
-                result, capture_id = self.check_stack_result(
-                    captures, check_turning_points=check_turning_points
-                )
-                if result in ("success", "restart"):
-                    break
-            # If reached here the result was "continue"
+                # If the number of images is enough to test, test them
+                if len(captures) >= stack_parameters.min_images_to_test:
+                    result, capture_id = self.check_stack_result(
+                        captures, check_turning_points=check_turning_points
+                    )
+                    if result in ("success", "restart"):
+                        break
+                # If reached here the result was "continue"
         self.logger.info(f"---Stack 5--- Z move loop exited at {time.time()} with result {result}")
 
         motor_thread.cancel()
         motor_thread.join()
+        self._cam.disable_z_stack_active(final_position = self._stage.position)
         self._cam.continuous_capture_new_frame.clear() # Reset event for next z-stack
 
         self.logger.info(f"---Stack 6-- Joined motor thread at {time.time()}\nFINISHED - FOUND SHARPEST FRAME #########################################\n")
@@ -132,20 +202,22 @@ class ContinuousAutofocus(AutofocusThing):
         self, z_steps: int, stack_parameters: SmartStackParams
     ) -> None:
 
-        self.logger.info(f"---Mot 1.0--- Entered motor_thread make_continuous_move callback")
-
+        self.logger.info(f"---Mot 1.0--- Entered motor_thread make_continuous_move callback Time: {time.time()}")
 
         with self._cam.capture_info_lock: 
+            self.logger.info(f"Got capture lock at time: {time.time()}")
             self._cam.continuous_capture_info.clear() # Prevent check_result from using previous frames 
+            self.logger.info(f"Continuous_capture_info cleared at time {time.time()}")
 
-        self._moving_flag = True
         self._start_time = time.time()
-        
         self.logger.info(f"---Mot 1.1--- Starting z stack move at {self._start_time}")
         self._cam.enable_z_stack_active(
             self._start_time, self._start_pos, z_steps, stack_parameters # Passing necessary parameters to SyncedPiCameraV2 Class
         ) 
+        self.logger.info(f"Enabled z-stack at time: {time.time()}")
         self.logger.info(f"---Mot 1.2--- Moving... Time: {time.time()}")
+
+        self._moving_flag = True
         try:
             self._stage.move_relative(z=z_steps)
 
@@ -154,12 +226,12 @@ class ContinuousAutofocus(AutofocusThing):
 
         except lt.exceptions.InvocationCancelledError:
             self.logger.info("---Mot 1.2a-- Move was cancelled.")
-            self._cam.disable_z_stack_active(final_position = self._stage.position)
             self.logger.info(f"---Mot 1.2b-- Z-stack disabled at time: {time.time()}.")
 
         finally:
             self.logger.info(f"---Mot 1.3--- Move completed in {(time.time() - self._start_time)}")
             self.logger.info(f"---Mot 1.4--- Final Position: {self._stage.position}")
+            self._cam.disable_z_stack_active(final_position = self._stage.position)
             self._moving_flag = False
 
     def reset_stack(
@@ -175,10 +247,35 @@ class ContinuousAutofocus(AutofocusThing):
         ``stage`` and ``sharpness_monitor`` are Thing dependencies passed through
         from the calling action.
         """
-        self.logger.info("Restarting stack")
+        self.logger.info(f"In reset_stack()... Time: {time.time()}")
         self._stage.move_absolute(z=initial_z_pos)
         self.looping_autofocus(dz=autofocus_dz)
         
 
+def _get_capture_by_id(captures: list[CaptureInfo], buffer_id: int) -> CaptureInfo:
+    """Return the capture from a list of CaptureInfo objects with the matching id.
+
+    :param captures: A list of capture objects
+    :param buffer_id: The buffer id of the image to return
+
+    :returns: the CaptureInfo object of the capture with matching id
+
+    :raises ValueError: if buffer_id does not match the buffer_id of any captures
+    """
+    return captures[_get_capture_index_by_id(captures, buffer_id)]
 
 
+def _get_capture_index_by_id(captures: list[CaptureInfo], buffer_id: int) -> int:
+    """Return the index of the capture with the matching id.
+
+    :param captures: A list of capture objects
+    :param buffer_id: The buffer id of the image to return
+
+    :returns: the list index of the capture with matching id
+
+    :raises ValueError: if buffer_id does not match the buffer_id of any captures
+    """
+    ids = [capture.buffer_id for capture in captures]
+    if buffer_id not in ids:
+        raise ValueError(f"No capture has a buffer id of {buffer_id}")
+    return ids.index(buffer_id)

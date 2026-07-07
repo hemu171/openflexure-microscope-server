@@ -124,6 +124,8 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                     sharpness=self.focus_fom,
                 )
             )
+            if len(self.continuous_capture_info) > self._continuous_capture_buffer_length:
+                self.continuous_capture_info.pop(0)
         self.logger.info(f"---Frame 6--- Appended to continuous_capture_info. Length: {len(self.continuous_capture_info)}")
 
         self.continuous_capture_new_frame.set() # Set event
@@ -149,18 +151,20 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
 
     def enable_z_stack_active(self, start_time, start_pos, z_steps, stack_params):
+        self.logger.info(f"In enable_z_stack_active... Time: {time.time()}")
         self._start_time = start_time
         self._start_pos = start_pos
         self.z_steps = z_steps
         self.stack_params = stack_params
-        
-        self.logger.info(f"METADATA: {self._metadata}")
-
         self._z_stack_active = True
+        self.logger.info(f"Exiting enable_z_stack_active... Time: {time.time()}")
+
 
     def disable_z_stack_active(self, final_position):
+        self.logger.info(f"In disable_z_stack_active... Time: {time.time()}")
         self._final_position = final_position
         self._z_stack_active = False
+        self.logger.info(f"Exiting disable_z_stack_active... Time: {time.time()}")
 
     @lt.property
     def streaming_modes(self) -> Mapping[str, PiCamera2StreamingMode]:

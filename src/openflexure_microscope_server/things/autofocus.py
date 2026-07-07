@@ -104,7 +104,7 @@ class SmartStackParams(StackParams):
     than too high and needing to autofocus and restart the stack
     """
 
-    max_attempts: int = 5
+    max_attempts: int = 3
     """Maximum number of times to attempt fast stack"""
 
     motor_speed: int = 1000
@@ -348,6 +348,7 @@ class JPEGSharpnessMonitor:
     async def monitor_sharpness(self) -> None:
         """Start monitoring sharpness metrics."""
         self.running = True
+        LOGGER.debug(f"In monitor_sharpness()...")
         async for frame in self.camera.lores_mjpeg_stream.frame_async_generator():
             self._jpeg_times.append(time.time())
 
@@ -362,11 +363,14 @@ class JPEGSharpnessMonitor:
 
             if not self.running:
                 break
+        LOGGER.debug(f"JPEG sizes list: {self.jpeg_sizes}")
+        LOGGER.debug(f"JPEG times list: {self.jpeg_times}")
 
     def __enter__(self) -> Self:
         """Start context manager, during which sharpness from the camera is monitored."""
         # Use the cameras _thing_server_interface to get access to the server event loop
         # and start a task.
+        LOGGER.debug(f"In JPEG Sharpness Monitor__enter__... Time: {time.time()}")
         self.camera._thing_server_interface.start_async_task_soon(
             self.monitor_sharpness
         )
@@ -392,6 +396,7 @@ class JPEGSharpnessMonitor:
         context manager so that sharpness data and timestamps are also
         collected.
         """
+        LOGGER.debug(f"In focus_rel()... Time: {time.time()}")
         # Store the start time and position
         self._stage_times.append(time.time())
         self._stage_positions.append(self.stage.position)
@@ -413,6 +418,7 @@ class JPEGSharpnessMonitor:
         self, istart: int, istop: Optional[int] = None
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Extract sharpness as a function of (interpolated) z."""
+        LOGGER.debug(f"In move_data... Time: {time.time()}")
         if istop is None:
             istop = istart + 2
         jpeg_times: np.ndarray = np.array(self.jpeg_times)
@@ -516,6 +522,7 @@ class AutofocusThing(lt.Thing):
         :returns: SharpnessDataArrays containing all recorded sharpness and
             stage position data for the sweep.
         """
+        LOGGER.debug(f"In fast_autofocus()... Time: {time.time()}")
         with JPEGSharpnessMonitor(
             self._stage,
             self._cam,
@@ -604,6 +611,8 @@ class AutofocusThing(lt.Thing):
         """
         attempt = 0
 
+        LOGGER.debug(f"In looping_autofocus()... Time: {time.time()}")
+
         with JPEGSharpnessMonitor(
             self._stage,
             self._cam,
@@ -671,6 +680,7 @@ class AutofocusThing(lt.Thing):
             * The z position of the sharpest image
         """
         attempt = 0
+        LOGGER.debug(f"In run_smart_stack()... Time: {time.time()}")
         while True:
             attempt += 1
             success, captures, sharpest_id = self.smart_z_stack(
