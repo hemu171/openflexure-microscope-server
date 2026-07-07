@@ -67,19 +67,21 @@
             <li>Created: {{ formatDate(itemData.created) }}</li>
             <li>Duration: {{ formatDuration(itemData.duration) }}</li>
           </ul>
-          <ul>
-            <li v-if="itemData.number_of_images < 2" class="warning-msg">
-              Not enough images to stitch
-            </li>
-            <li v-else-if="!itemData.dzi && itemData.stitch_available" class="alert-msg">
-              Interactive preview not available
-            </li>
-            <li v-else-if="!itemData.stitch_available" class="alert-msg">
-              High quality stitch not available
-            </li>
-          </ul>
         </div>
       </template>
+      <div :class="{ 'thumbnail-only-warning': thumbnailOnly }">
+        <ul>
+          <li v-if="itemData.number_of_images < 2" class="warning-msg">
+            Not enough images to stitch
+          </li>
+          <li v-else-if="!itemData.dzi && itemData.stitch_available" class="alert-msg">
+            Interactive preview not available
+          </li>
+          <li v-else-if="!itemData.stitch_available" class="alert-msg">
+            High quality stitch not available
+          </li>
+        </ul>
+      </div>
     </div>
   </div>
 </template>
@@ -228,6 +230,10 @@ ul {
 
 .thumbnail-only-container {
   height: 150px;
+  width: 150px;
+}
+
+.thumbnail-only-warning {
   width: 150px;
 }
 
