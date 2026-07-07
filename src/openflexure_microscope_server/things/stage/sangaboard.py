@@ -80,6 +80,37 @@ class SangaboardThing(BaseStage):
     )
     """Used to convert coordinates between the program frame and the hardware frame."""
 
+    z_axis_calibrated: bool = lt.setting(default=False, readonly=True)
+
+    @lt.property
+    def calibration_required(self) -> bool:
+        """Whether the stage requires calibration.
+
+        Return True only if z-direction has been calibrated.
+        """
+        return self.z_axis_calibrated
+
+    @lt.action
+    def calibrate_z_direction(
+        self, positive_motion: Literal["clockwise", "anti-clockwise"]
+    ) -> None:
+        """Calibrate the z motor direction based on the gear rotation direction.
+
+        Positive z motion should turn the exposed gear anti-clockwise. Calling this
+        action marks the z motor as calibrated.
+
+        :param positive_motion: The direction the gear moved during pisitive z motion.
+        """
+        if positive_motion == "clockwise":
+            # Wrong direction, mark as such.
+            self.invert_axis_direction(axis="z")
+        elif positive_motion != "anti-clockwise":
+            raise ValueError(
+                "Motion should be reported as either 'clockwise' or 'anti-clockwise'."
+            )
+        # Set z_axis_calibrated to true once this function is called.
+        self.z_axis_calibrated = True
+
     def _hardware_update_position(self) -> None:
         """Read position from the stage and set internal attribute _hardware_position.
 
