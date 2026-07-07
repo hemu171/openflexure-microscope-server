@@ -166,6 +166,15 @@ class BaseStage(lt.Thing):
     )
     """Used to convert coordinates between the program frame and the hardware frame."""
 
+    @lt.property
+    def calibration_required(self) -> bool:
+        """Whether the stage requires calibration.
+
+        Currently the only calibration method for the stage is the z-gear rotation
+        direction in the sangaboard stage.
+        """
+        return False
+
     def update_position(self) -> None:
         """Update the position property from the stage."""
         # Copy the position before the move.
