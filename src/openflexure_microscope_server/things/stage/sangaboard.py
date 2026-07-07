@@ -236,3 +236,6 @@ class SangaboardThing(BaseStage):
                 self._sangaboard.query(f"{led_command} {on_brightness}")
             else:
                 self._sangaboard.query(f"{led_command} 0")
+
+    calibration_required: bool = lt.setting(default=True)
+    """By default, Sangaboard stage will require calibration of z direction."""

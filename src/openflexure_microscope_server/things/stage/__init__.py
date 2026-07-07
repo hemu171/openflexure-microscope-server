@@ -166,6 +166,9 @@ class BaseStage(lt.Thing):
     )
     """Used to convert coordinates between the program frame and the hardware frame."""
 
+    calibration_required: bool = lt.setting(default=False)
+    """Whether calibration of the stage z axis is required."""
+
     def update_position(self) -> None:
         """Update the position property from the stage."""
         # Copy the position before the move.
@@ -535,3 +538,8 @@ class BaseStage(lt.Thing):
         This method provides the interface expected by the camera_stage_mapping.
         """
         self.move_absolute(x=xyz_pos[0], y=xyz_pos[1], z=xyz_pos[2])
+
+    @lt.action
+    def mark_calibration_complete(self) -> None:
+        """Mark stage calibration as complete."""
+        self.calibration_required = False
