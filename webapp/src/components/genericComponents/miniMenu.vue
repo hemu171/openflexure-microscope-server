@@ -1,9 +1,21 @@
 <template>
   <div ref="mini-menu" class="mini-menu">
-    <a class="icon" @click.prevent="isOpen = !isOpen">
-      <span class="material-symbols-outlined"> more_vert </span>
+    <a v-if="!withButton" class="icon" @click.prevent="isOpen = !isOpen">
+      <span class="material-symbols-outlined"> {{ icon }} </span>
     </a>
-    <div v-if="isOpen" class="dropdown-menu ofm-close-pars ofm-opaque-element">
+    <button
+      v-if="withButton"
+      class="ofm-top-nav-square-button material-icon uk-button uk-button-default"
+      type="button"
+      @click="isOpen = !isOpen"
+    >
+      <span class="material-symbols-outlined"> {{ icon }} </span>
+    </button>
+    <div
+      v-if="isOpen"
+      class="dropdown-menu ofm-close-pars ofm-opaque-element"
+      :class="{ 'with-button': withButton }"
+    >
       <slot :close="close"></slot>
     </div>
   </div>
@@ -13,7 +25,18 @@
 export default {
   name: "MiniMenu",
 
-  props: {},
+  props: {
+    icon: {
+      type: String,
+      default: "more_vert",
+      required: false,
+    },
+    withButton: {
+      type: Boolean,
+      default: false,
+      required: false,
+    },
+  },
 
   data() {
     return {
@@ -60,6 +83,10 @@ export default {
   overflow-y: auto;
   z-index: 1000;
   padding-top: 5px;
+}
+
+.dropdown-menu.with-button {
+  top: 40px;
 }
 
 .icon {
