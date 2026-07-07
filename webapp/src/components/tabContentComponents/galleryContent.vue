@@ -4,26 +4,45 @@
     <nav class="ofm-tab-navbar">
       <!-- Right side buttons -->
       <div class="uk-navbar-right">
-        <div class="uk-grid">
-          <div>
-            <button
-              class="uk-button uk-button-default uk-width-1-1 gallery-button"
-              type="button"
-              @click="refreshGallery()"
-            >
-              Refresh
-            </button>
-          </div>
-          <div>
-            <button
-              class="sidebar-toggle uk-button uk-button-default uk-width-1-1 gallery-button"
-              type="button"
-              @click="sidebarOpen = !sidebarOpen"
-            >
-              <div class="sidebar-toggle-text" :class="{ open: sidebarOpen }">❮</div>
-            </button>
-          </div>
-        </div>
+        <mini-menu v-slot="{ close }" icon="mobile_layout" :with-button="true">
+          <p>
+            <icon-button
+              icon="tile_small"
+              :show-label="true"
+              label="Detailed cards"
+              @click="
+                thumbnailOnly = false;
+                close();
+              "
+            />
+          </p>
+          <p>
+            <icon-button
+              icon="view_compact"
+              :show-label="true"
+              label="Thumbnail only"
+              @click="
+                thumbnailOnly = true;
+                close();
+              "
+            />
+          </p>
+        </mini-menu>
+        <button
+          class="uk-button uk-button-default ofm-top-nav-button"
+          type="button"
+          @click="refreshGallery()"
+        >
+          Refresh
+        </button>
+
+        <button
+          class="ofm-top-nav-square-button uk-button uk-button-default"
+          type="button"
+          @click="sidebarOpen = !sidebarOpen"
+        >
+          <div class="sidebar-toggle-text" :class="{ open: sidebarOpen }">❮</div>
+        </button>
       </div>
     </nav>
 
@@ -46,6 +65,7 @@
           <div v-for="itemData in paginatedItems" :key="itemData.id">
             <gallery-card
               :item-data="itemData"
+              :thumbnail-only="thumbnailOnly"
               @viewer-requested="showItem"
               @update-requested="refreshGallery"
             />
@@ -98,6 +118,8 @@ import PaginateLinks from "@/components/genericComponents/paginateLinks.vue";
 import MultiSelectDropdown from "@/components/genericComponents/multiSelectDropdown.vue";
 import actionButton from "@/components/labThingsComponents/actionButton.vue";
 import ServerSpecifiedActionButton from "@/components/labThingsComponents/serverSpecifiedActionButton.vue";
+import MiniMenu from "@/components/genericComponents/miniMenu.vue";
+import iconButton from "@/components/genericComponents/iconButton.vue";
 import galleryCard from "./galleryComponents/galleryCard.vue";
 import galleryModal from "./galleryComponents/galleryViewer.vue";
 import { eventBus } from "../../eventBus.js";
@@ -115,6 +137,8 @@ export default {
     PaginateLinks,
     MultiSelectDropdown,
     ServerSpecifiedActionButton,
+    MiniMenu,
+    iconButton,
   },
 
   emits: ["scrollTop"],
@@ -125,11 +149,11 @@ export default {
       selectedItem: null,
       osdViewer: null,
       currentPage: 1,
-      itemsPerPage: 18,
       selectedCardTypes: [],
       allCardTypes: [],
       bulkActions: [],
       sidebarOpen: false,
+      thumbnailOnly: false,
     };
   },
 
@@ -140,6 +164,9 @@ export default {
     },
     noItems() {
       return !this.filtered_items || this.filtered_items?.length === 0;
+    },
+    itemsPerPage() {
+      return this.thumbnailOnly ? 25 : 18;
     },
     totalPages() {
       return Math.ceil((this.filtered_items?.length || 0) / this.itemsPerPage);
@@ -266,15 +293,6 @@ export default {
   overflow-y: auto;
   padding-left: 20px;
   padding-top: 20px;
-}
-
-.gallery-button {
-  margin-top: 5px;
-  margin-bottom: 2px;
-}
-
-.sidebar-toggle {
-  width: 40px;
 }
 
 .sidebar-toggle-text {
