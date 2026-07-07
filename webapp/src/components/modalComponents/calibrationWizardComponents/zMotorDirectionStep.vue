@@ -69,7 +69,7 @@ export default {
   },
 
   mounted() {
-    this.$emit("awaiting-user", true);
+    this.checkCalibrationState();
   },
 
   methods: {
@@ -94,13 +94,19 @@ export default {
     },
     // Once a direction is selected, advance
     selectDir() {
-      this.$emit("advance");
+      this.invokeAction("stage", "mark_calibration_complete").then(() => {
+        this.$emit("advance");
+      });
     },
     // If motor moves clockwise, invert z direction, then progress to next step
     triggerClockwise() {
       this.invokeAction("stage", "invert_axis_direction", { axis: "z" }).then(() => {
         this.selectDir();
       });
+    },
+    async checkCalibrationState() {
+      const needsCal = await this.readThingProperty("stage", "calibration_required");
+      this.$emit("awaiting-user", needsCal);
     },
   },
 };
