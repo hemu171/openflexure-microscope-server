@@ -133,4 +133,17 @@ export const componentOverrides = {
   "cameraCalibrationSettings.vue": {
     props: { cameraUri: "" },
   },
+  "zMotorDirectionStep.vue": {
+    mocks: {
+      thingDescription: () => ({
+        properties: {
+          test_property_1: {},
+          test_property_2: {},
+        },
+        actions: {
+          calibrate_z_direction: {},
+        },
+      }),
+    },
+  },
 };
