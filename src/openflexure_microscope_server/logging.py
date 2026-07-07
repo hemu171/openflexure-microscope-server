@@ -55,7 +55,6 @@ def configure_logging(log_folder: str, debug: bool = False) -> None:
     ofm_format_str = "[%(asctime)s] [%(levelname)s] %(message)s"
     OFM_HANDLER.setFormatter(logging.Formatter(ofm_format_str))
     OFM_HANDLER.addFilter(UvicornAccessFilter())
-    OFM_HANDLER.addFilter(inject_invocation_id)
     OFM_HANDLER.level = root_logger.level
     root_logger.addHandler(OFM_HANDLER)
 
