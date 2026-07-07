@@ -19,6 +19,8 @@ from typing import Optional
 from fastapi import HTTPException
 from fastapi.responses import PlainTextResponse
 
+from labthings_fastapi.logs import inject_invocation_id
+
 LOGGER = logging.getLogger(__name__)
 OFM_LOG_FILE: Optional[str] = None
 
@@ -53,6 +55,7 @@ def configure_logging(log_folder: str, debug: bool = False) -> None:
     ofm_format_str = "[%(asctime)s] [%(levelname)s] %(message)s"
     OFM_HANDLER.setFormatter(logging.Formatter(ofm_format_str))
     OFM_HANDLER.addFilter(UvicornAccessFilter())
+    OFM_HANDLER.addFilter(inject_invocation_id)
     OFM_HANDLER.level = root_logger.level
     root_logger.addHandler(OFM_HANDLER)
 
@@ -65,9 +68,12 @@ def configure_logging(log_folder: str, debug: bool = False) -> None:
             maxBytes=1000000,
             backupCount=10,
         )
-        format_str = "[%(asctime)s] [%(levelname)s] <%(name)s> %(message)s"
+        format_str = (
+            "[%(asctime)s] [%(levelname)s] <%(name)s>%(invocation_id_str)s %(message)s"
+        )
         handler.setFormatter(OFMLogFileFormatter(format_str))
         handler.addFilter(UvicornAccessFilter())
+        handler.addFilter(inject_invocation_id)
         root_logger.addHandler(handler)
 
     except PermissionError as e:
@@ -114,7 +120,10 @@ def retrieve_log_from_file() -> PlainTextResponse:
 
 
 class OFMLogFileFormatter(logging.Formatter):
-    """The formatter used for the OpenFlexure Microscope Server log file."""
+    """The formatter used for the OpenFlexure Microscope Server log file.
+
+    This is the log that is then read by the GUI.
+    """
 
     def format(self, record: logging.LogRecord) -> str:
         """Adjust the logging formatting for uvicorn logs.
@@ -125,6 +134,11 @@ class OFMLogFileFormatter(logging.Formatter):
         such as server start up. This can lead to people erroneously thinking that
         there is an error with their miroscope.
         """
+        invocation_id = getattr(record, "invocation_id", None)
+        record.invocation_id_str = (
+            f" [invocation:{invocation_id}]" if invocation_id else ""
+        )
+
         if record.name == "uvicorn.error" and record.levelno < logging.ERROR:
             record.name = "uvicorn"
         return super().format(record)
