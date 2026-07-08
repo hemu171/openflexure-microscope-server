@@ -12,6 +12,7 @@
 
 <script>
 import calibrationWizardTask from "./calibrationWizardTask.vue";
+import illuminationAlignmentStep from "./cameraCalibrationSteps/illuminationAlignmentStep.vue";
 import camCalibrationExplanation from "./cameraCalibrationSteps/camCalibrationExplanation.vue";
 import cameraMainCalibrationStep from "./cameraCalibrationSteps/cameraMainCalibrationStep.vue";
 import { markRaw } from "vue";
@@ -38,6 +39,7 @@ export default {
   data: function () {
     return {
       steps: [
+        { component: markRaw(illuminationAlignmentStep) },
         { component: markRaw(camCalibrationExplanation) },
         { component: markRaw(CameraFocusStep) },
         { component: markRaw(cameraMainCalibrationStep) },
