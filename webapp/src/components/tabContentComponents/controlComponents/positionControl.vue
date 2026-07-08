@@ -11,31 +11,32 @@ and zero position buttons. It also includes the d-pad.
       <li class="uk-closed">
         <a class="uk-accordion-title" href="#">Position</a>
         <div class="uk-accordion-content">
-          <!-- Text boxes to set and view position -->
-          <div class="input-and-buttons-container">
-            <input
-              v-for="(_v, key) in setPosition"
-              :key="`setPosition_${key}`"
-              v-model="setPosition[key]"
-              class="uk-form-small numeric-setting-line-input"
-              type="number"
-              @keyup.enter="startMoveTask"
-            />
-            <icon-button icon="sync_alt" @click="updatePosition" />
-          </div>
-          <p>
-            <action-button
-              ref="moveButton"
-              thing="stage"
-              action="move_absolute"
-              :submit-data="setPosition"
-              :submit-label="'Move'"
-              :can-terminate="true"
-              :poll-interval="0.05"
-              @finished="moveComplete"
-              @error="modalError"
-            />
-          </p>
+          <form>
+            <!-- Text boxes to set and view position -->
+            <div class="input-and-buttons-container">
+              <input
+                v-for="(_v, key) in setPosition"
+                :key="`setPosition_${key}`"
+                v-model="setPosition[key]"
+                class="uk-form-small numeric-setting-line-input"
+                type="number"
+                @keyup.enter="startMoveTask"
+              />
+              <icon-button icon="sync_alt" @click="updatePosition" />
+            </div>
+            <p>
+              <action-button
+                ref="moveButton"
+                thing="stage"
+                action="move_absolute"
+                :submit-data="setPosition"
+                :submit-label="'Move'"
+                :can-terminate="true"
+                :poll-interval="0.05"
+                @finished="moveComplete"
+                @error="modalError"
+              />
+            </p>
           <p>
             <action-button
               thing="stage"
@@ -124,18 +125,6 @@ export default {
 
     onMoveImage(payload) {
       this.moveInImageCoordinatesRequest(payload.x, payload.y, payload.absolute);
-    },
-
-    async moveToOrigin() {
-      try {
-        await this.modalConfirm(
-          "<b>Remove your sample before clicking OK</b><br><br>Move the stage to (0, 0, 0)?",
-        );
-      } catch {
-        // user cancelled — do nothing
-        return;
-      }
-      await this.move({ x: 0, y: 0, z: 0, absolute: true });
     },
 
     async move(payload) {
