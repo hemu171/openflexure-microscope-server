@@ -4,11 +4,8 @@
       <p>
         <b> Before starting camera calibration: </b>
       </p>
-      <ul class="uk-list uk-list-bullet">
-        <li>Ensure your illumination is on, well focused, and centred.</li>
-        <li>Insert a slide with some empty areas.</li>
-        <li>If your slide has no empty areas, remove it and instead calibrate with no sample.</li>
-      </ul>
+      <p>Insert a slide with some empty areas within the coverslip.</p>
+      <p><i>If you don't have a slide with empty areas, don't insert a slide.</i></p>
     </div>
   </stepTemplateWithStream>
 </template>
