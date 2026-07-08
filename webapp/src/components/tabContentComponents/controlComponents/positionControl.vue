@@ -48,13 +48,19 @@ and zero position buttons. It also includes the d-pad.
               />
             </p>
             <p>
-              <button
-                type="button"
-                class="uk-button uk-button-primary uk-width-1-1"
-                @click="moveToOrigin"
+              <action-button
+                thing="stage"
+                action="move_absolute"
+                :submit-data="{ x: 0, y: 0, z: 0 }"
+                :submit-label="'Move Home'"
+                :can-terminate="true"
+                :poll-interval="0.05"
+                :requires-confirmation="true"
+                :confirmation-message="'<b>Remove your sample before clicking OK</b><br><br>Move the stage to (0, 0, 0)?'"
+                @finished="moveComplete"
+                @error="modalError"
               >
-                Move Home
-              </button>
+              </action-button>
             </p>
           </form>
           <div class="uk-flex uk-flex-center uk-margin">
@@ -126,18 +132,6 @@ export default {
 
     onMoveImage(payload) {
       this.moveInImageCoordinatesRequest(payload.x, payload.y, payload.absolute);
-    },
-
-    async moveToOrigin() {
-      try {
-        await this.modalConfirm(
-          "<b>Remove your sample before clicking OK</b><br><br>Move the stage to (0, 0, 0)?",
-        );
-      } catch {
-        // user cancelled — do nothing
-        return;
-      }
-      await this.move({ x: 0, y: 0, z: 0, absolute: true });
     },
 
     async move(payload) {
