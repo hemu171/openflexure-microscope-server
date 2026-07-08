@@ -17,7 +17,7 @@
           @update:task-status="taskStatus = $event"
           @update:log="log = $event"
           @task-started="$emit('prevent-navigation', true)"
-          @finished="$emit('prevent-navigation', false)"
+          @finished="csmFinished"
         />
       </div>
     </template>
@@ -52,9 +52,25 @@ export default {
   },
 
   methods: {
+    /**
+     * Check if camera stage mapping is calibrated and emit the result to awaiting-user.
+     *
+     * "awaiting-user" is used to signal that the user should perform an action before
+     * continuing. In practice it changes the next button to "skip".
+     */
     async checkCalibrationState() {
       const needsCal = await this.readThingProperty("camera_stage_mapping", "calibration_required");
       this.$emit("awaiting-user", needsCal);
+    },
+    /**
+     * Runs whenever CSM finishes. It re-enables navigation and checks calibration state.
+     *
+     * This happens if the action is cancelled, errors, or completes successfully as it
+     * is triggered by `finished`.
+     */
+    async csmFinished() {
+      this.$emit("prevent-navigation", false);
+      await this.checkCalibrationState();
     },
   },
 };
