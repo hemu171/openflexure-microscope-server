@@ -290,7 +290,7 @@ export default {
     },
 
     bootstrapTask: function () {
-      // Starts the process of creating a new Actiont ask
+      // Starts the process of creating a new Action task
       if (this.requiresConfirmation) {
         this.modalConfirm(this.confirmationMessage).then(
           () => {
