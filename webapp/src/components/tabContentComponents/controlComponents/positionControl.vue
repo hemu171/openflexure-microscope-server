@@ -38,23 +38,25 @@ and zero position buttons. It also includes the d-pad.
               />
             </p>
             <p>
+              <action-button
+                thing="stage"
+                action="set_zero_position"
+                submit-label="Set Home"
+                :can-terminate="false"
+                @finished="updatePosition"
+                @error="modalError"
+              />
+            </p>
+            <p>
               <button
                 type="button"
-                class="uk-button uk-button-primary"
+                class="uk-button uk-button-primary uk-width-1-1"
                 @click="moveToOrigin"
               >
-                Move to <span style="white-space: nowrap;">(0, 0, 0)</span>
+                Move Home
               </button>
             </p>
           </form>
-          <action-button
-            thing="stage"
-            action="set_zero_position"
-            submit-label="Zero Coordinates"
-            :can-terminate="false"
-            @finished="updatePosition"
-            @error="modalError"
-          />
           <div class="uk-flex uk-flex-center uk-margin">
             <hr class="uk-divider-small" />
           </div>
@@ -71,6 +73,7 @@ import ActionButton from "../../labThingsComponents/actionButton.vue";
 import syncPropertyButton from "../../labThingsComponents/syncPropertyButton.vue";
 import stageControlButtons from "./stageControlButtons.vue";
 import { eventBus } from "../../../eventBus.js";
+import modalMixin from "../../../mixins/modalMixins.js";
 
 export default {
   name: "PaneControl",
@@ -80,6 +83,8 @@ export default {
     syncPropertyButton,
     stageControlButtons,
   },
+
+  mixins: [modalMixin],
 
   data: function () {
     return {
@@ -122,17 +127,17 @@ export default {
     onMoveImage(payload) {
       this.moveInImageCoordinatesRequest(payload.x, payload.y, payload.absolute);
     },
+
     async moveToOrigin() {
-      if (this.moveLock || this.jogging) return;
-
-      this.setPosition = {
-        x: 0,
-        y: 0,
-        z: 0,
-      };
-
-      await this.$nextTick();
-      await this.startMoveTask();
+      try {
+        await this.modalConfirm(
+          "<b>Remove your sample before clicking OK</b><br><br>Move the stage to (0, 0, 0)?",
+        );
+      } catch {
+        // user cancelled — do nothing
+        return;
+      }
+      await this.move({ x: 0, y: 0, z: 0, absolute: true });
     },
 
     async move(payload) {
