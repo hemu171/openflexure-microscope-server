@@ -99,7 +99,7 @@ class SmartStackParams(StackParams):
 
     img_undershoot: int = 0
     """
-    How far below (in factors of stack_dz) the estimated optimal starting position to
+    How far below (in increments of stack_dz) the estimated optimal starting position to
     begin the stack. Better to start slightly too low and require many images, rather
     than too high and needing to autofocus and restart the stack. Default is 0, as when
     testing at 40x, this was sufficient to reliably capture stacks.
@@ -107,7 +107,7 @@ class SmartStackParams(StackParams):
 
     retry_img_undershoot: int = 3
     """
-    How far below (in factors of stack_dz) the estimated optimal starting position to
+    How far below (in increments of stack_dz) the estimated optimal starting position to
     begin stacks which have previously failed. Extends the stack slightly, covering greater
     range at the expense of some speed.
     """

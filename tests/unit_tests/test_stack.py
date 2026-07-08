@@ -936,7 +936,7 @@ def test_run_smart_stack_sets_retry_flag(
     failed = (False, fake_captures, "pick_me")
 
     # Ensure the mocked stack succeeds on the right attempt
-    autofocus_thing.smart_z_stack = mocker.Mock(
+    mock_z_stack = autofocus_thing.smart_z_stack = mocker.Mock(
         side_effect=[failed] * (pass_on - 1) + [successful]
     )
     autofocus_thing.looping_autofocus = mocker.Mock()
@@ -948,9 +948,7 @@ def test_run_smart_stack_sets_retry_flag(
     )
 
     # Check that retry is set to True when appropriate
-    retry_flags = [
-        call.kwargs["is_retry"] for call in autofocus_thing.smart_z_stack.call_args_list
-    ]
+    retry_flags = [call.kwargs["is_retry"] for call in mock_z_stack.call_args_list]
 
     assert retry_flags == expected_retry_flags
 
