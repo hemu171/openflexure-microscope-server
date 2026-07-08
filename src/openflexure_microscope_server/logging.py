@@ -86,7 +86,7 @@ def configure_logging(log_folder: str, debug: bool = False) -> None:
     )
 
 
-def retrieve_log() -> PlainTextResponse:
+def retrieve_log() -> JSONResponse:
     """Return logs since the server started, up to a maximum of 250 messages.
 
     This log is the one shown in the UI and on the logging page.
