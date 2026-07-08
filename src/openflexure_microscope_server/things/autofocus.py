@@ -97,11 +97,19 @@ class SmartStackParams(StackParams):
     for focus before assuming the focus was passed, and restarting the stack
     """
 
-    img_undershoot: int = 5
+    img_undershoot: int = 0
     """
-    How far below (in factors of stack_dz) the estimated optimal starting position to
+    How far below (in increments of stack_dz) the estimated optimal starting position to
     begin the stack. Better to start slightly too low and require many images, rather
-    than too high and needing to autofocus and restart the stack
+    than too high and needing to autofocus and restart the stack. Default is 0, as when
+    testing at 40x, this was sufficient to reliably capture stacks.
+    """
+
+    retry_img_undershoot: int = 3
+    """
+    How far below (in increments of stack_dz) the estimated optimal starting position to
+    begin stacks which have previously failed. Extends the stack slightly, covering greater
+    range at the expense of some speed.
     """
 
     max_attempts: int = 3
@@ -165,10 +173,16 @@ class SmartStackParams(StackParams):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
+    def retry_steps_undershoot(self) -> int:
+        """The distance to deliberately undershoot a stack that previously failed to find focus."""
+        return self.stack_dz * self.retry_img_undershoot
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
     def max_images_to_test(self) -> int:
         """The maximum number of images that will be captured and tested in a stack.
 
-        This is 15 images more then the minimum number that are captured.
+        This is 15 images more than the minimum number that are captured.
         """
         return self.min_images_to_test + EXTRA_STACK_CAPTURES
 
@@ -672,6 +686,7 @@ class AutofocusThing(lt.Thing):
             success, captures, sharpest_id = self.smart_z_stack(
                 stack_parameters=stack_parameters,
                 check_turning_points=stack_parameters.check_turning_points,
+                is_retry=(attempt > 1),
             )
 
             if success or attempt >= stack_parameters.max_attempts:
@@ -746,6 +761,7 @@ class AutofocusThing(lt.Thing):
         self,
         stack_parameters: SmartStackParams,
         check_turning_points: bool,
+        is_retry: bool = False,
     ) -> tuple[bool, list[CaptureInfo], int]:
         """Capture a series of images checking that sharpest image central.
 
@@ -762,6 +778,8 @@ class AutofocusThing(lt.Thing):
         :param check_turning_points: Whether to check the number of turning points in
             the sharpnesses of the images in the stack is exactly 1. (May fail with
             thick samples)
+        :param is_retry: Whether the current stack is in a site which has previously
+            failed to find focus, necessitating slightly different stack settings.
 
         :returns: A tuple of
 
@@ -769,12 +787,16 @@ class AutofocusThing(lt.Thing):
             * a list of CaptureInfo objects,
             * the buffer_id of the sharpest image
         """
-        # Move down by the height of the z stack, plus an overshoot
+        # Move down by the height of the z stack, possibly plus an overshoot
         # Better to start too low and take too many images than too high and need to refocus
+        undershoot = (
+            stack_parameters.retry_steps_undershoot
+            if is_retry
+            else stack_parameters.steps_undershoot
+        )
+
         self._stage.move_relative(
-            z=-int(
-                stack_parameters.steps_undershoot + stack_parameters.stack_z_range / 2
-            ),
+            z=-int(undershoot + stack_parameters.stack_z_range / 2),
             backlash_compensation=BacklashCompensation.Z_ONLY,
         )
 
