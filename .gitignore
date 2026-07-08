@@ -56,7 +56,6 @@ pytest_report.xml
 .coverage.picamera
 .coverage.main
 picamera_test_hashes.json
-webapp/src/tests/fixtures/*
 
 # Translations
 *.mo
