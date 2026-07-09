@@ -162,7 +162,7 @@ class ContinuousAutofocus(AutofocusThing):
 
         # Cycle through loops during move, waiting on new frame each time
         while True:
-            
+
             # Wait for new frame event to be set in frame callback
             frame_began = self._cam.continuous_capture_new_frame.wait(timeout=1) 
 
@@ -178,17 +178,6 @@ class ContinuousAutofocus(AutofocusThing):
                 # Retry the stack if something took too long
                 result = "retry"
                 break
-                
-            # If no capture info in list, clear the new_frame event flag, continue so new frames may be added
-            if not self._cam.continuous_capture_info: 
-                self.logger.warning(
-                    "Frame event set but capture_info empty "
-                    f"(moving={self._moving_flag}, event={self._cam.continuous_capture_new_frame.is_set()})"
-                )
-                self._cam.continuous_capture_new_frame.clear()
-                continue
-            else:
-                self._cam.continuous_capture_new_frame.clear()
 
             # Using capture_info lock, assign a pointer to a slice of the StackCaptureInfo list and check the stack result
             with self._cam.capture_info_lock:
