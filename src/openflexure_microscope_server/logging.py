@@ -208,8 +208,7 @@ class OFMHandler(logging.Handler):
         """
         output = ""
         for entry in self._log:
-            print(entry)
-            output += f"[{entry.timestamp}] [{entry.level}] <{entry.logger}> {entry.message}\n"
+            output += f"[{entry['timestamp']} [{entry['level']}] <{entry['logger']}> {entry['message']}\n"
         return output
 
 
