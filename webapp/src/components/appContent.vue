@@ -281,11 +281,25 @@ export default {
   margin: 0;
   padding: 0;
   overflow: hidden auto;
+  scrollbar-gutter: stable both-edges;
   height: 100%;
   background-color: rgba(180, 180, 180, 0.1);
   border-width: 0 1px 0 0;
   border-style: solid;
   border-color: rgba(180, 180, 180, 0.25);
+
+  &::-webkit-scrollbar {
+    width: 4px; // much thinner than a native scrollbar
+  }
+  // add some contrast to the background
+  &::-webkit-scrollbar-thumb {
+    background: rgba(180, 180, 180, 0.4);
+    border-radius: 2px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 
 #switcher-left a {
