@@ -1,5 +1,5 @@
 <template>
-  <div class="action-log-display">
+  <div v-if="log.length" class="action-log-display">
     <!-- Toggle button -->
     <button
       class="log-toggle"
