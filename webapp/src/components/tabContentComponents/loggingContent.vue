@@ -258,7 +258,9 @@ export default {
         if (!currentGroup || invocationId !== currentInvocationId) {
           // Logs without an invocation_id fall into their own one-off "gap"
           // group
-          const key = invocationId ? `invocation:${invocationId}` : `gap:${log.sequence}`;
+          const key = invocationId
+            ? `invocation:${invocationId}:${log.sequence}`
+            : `gap:${log.sequence}`;
 
           currentGroup = {
             key,
