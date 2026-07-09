@@ -75,7 +75,6 @@ class ContinuousAutofocus(AutofocusThing):
             * The z position of the sharpest image
         """
         attempt = 0
-        LOGGER.debug(f"In run_smart_stack()... Time: {time.time()}")
         while True:
             attempt += 1
             success, captures, sharpest_id = self.smart_z_stack(
@@ -118,7 +117,6 @@ class ContinuousAutofocus(AutofocusThing):
         check_turning_points: bool,
     ) -> tuple[bool, list[StackCaptureInfo], int]:
 
-        self.logger.info(f"In smart_z_stack {time.time()}")
 
         # Move down by the height of the z stack, plus an overshoot
         # Better to start too low and take too many images than too high and need to refocus
@@ -136,22 +134,18 @@ class ContinuousAutofocus(AutofocusThing):
         capture_id: int = -1
 
         self._start_pos = self._stage.position
-        self.logger.info(f"---Stack 0--- Starting Position: {self._start_pos}")
         z_steps = stack_parameters.stack_dz * stack_parameters.max_images_to_test
 
         # Initialise motor thread here
         motor_thread = lt.ThreadWithInvocationID(
             target=self._make_continuous_move, args=(z_steps, stack_parameters)
         )
-        self.logger.info("---Stack 1--- Z stack starting")
         motor_thread.start()
-        self.logger.info(f"---Stack 2--- Z move thread ({z_steps=}) started at {time.time()}")
         time.sleep(0.05) # Give time for move to start
         result = "not evaluated"
         while True:
 
             frame_began = self._cam.continuous_capture_new_frame.wait(timeout=1)  # Wait before moving test so that we break
-            self.logger.info(f"---Stack (L1) 3--- Passed Event.wait() with {frame_began}")
 
 
             if not self._moving_flag and not self._cam.continuous_capture_new_frame.is_set():
@@ -172,71 +166,52 @@ class ContinuousAutofocus(AutofocusThing):
                 self._cam.continuous_capture_new_frame.clear()
                 continue
             else:
-                self.logger.info(f"---Stack (L2) 4--- Got a new frame with sharpness {self._cam.continuous_capture_info[-1].sharpness}, Time: {time.time()}")
                 self._cam.continuous_capture_new_frame.clear()
-                self.logger.info(f"---Stack (L3) 4.1--- Cleared continuous_capture_new_frame, Time: {time.time()}")
 
             # Create captures slice with lock
             with self._cam.capture_info_lock:
-                self.logger.info(f"---Stack (L4) 4.2--- Got capture_info_lock to assign captures at Time: {time.time()}")
                 captures = self._cam.continuous_capture_info[ims_to_check]
 
                 # If the number of images is enough to test, test them
                 if len(captures) >= stack_parameters.min_images_to_test:
-                    self.logger.info(f"---Stack (L5) 4.3--- Checking stack results, Time: {time.time()}")
                     result, capture_id = self.check_stack_result(
                         captures, check_turning_points=check_turning_points
                     )
-                    self.logger.info(f"---Stack (L6) 4.4--- Checked stack results, Time: {time.time()}")
                     if result in ("success", "restart"):
                         break
                 # If reached here the result was "continue"
-        self.logger.info(f"---Stack 5--- Z move loop exited at {time.time()} with result {result}")
 
         motor_thread.cancel()
-        self.logger.info(f"---Stack 5.1--- Cancelled motor thread, Time: {time.time()}")
         motor_thread.join(timeout=4)
-        self.logger.info(f"---Stack 5.2--- Joined motor thread, Time: {time.time()}")
+
         self._cam.disable_z_stack_active(final_position = self._stage.position)
         self._cam.continuous_capture_new_frame.clear() # Reset event for next z-stack
 
-        self.logger.info(f"---Stack 6-- Joined motor thread at {time.time()}\nFINISHED - FOUND SHARPEST FRAME #########################################\n")
         return result=="success", captures, capture_id
 
     def _make_continuous_move(
         self, z_steps: int, stack_parameters: SmartStackParams
     ) -> None:
 
-        self.logger.info(f"---Mot 1.0--- Entered motor_thread make_continuous_move callback Time: {time.time()}")
 
         with self._cam.capture_info_lock: 
-            self.logger.info(f"Got capture lock at time: {time.time()}")
             self._cam.continuous_capture_info.clear() # Prevent check_result from using previous frames 
-            self.logger.info(f"Continuous_capture_info cleared at time {time.time()}")
 
         self._start_time = time.time()
-        self.logger.info(f"---Mot 1.1--- Starting z stack move at {self._start_time}")
         self._cam.enable_z_stack_active(
             self._start_time, self._start_pos, z_steps, stack_parameters # Passing necessary parameters to SyncedPiCameraV2 Class
         ) 
-        self.logger.info(f"Enabled z-stack at time: {time.time()}")
-        self.logger.info(f"---Mot 1.2--- Moving... Time: {time.time()}")
 
         self._moving_flag = True
         try:
             self._stage.move_relative(z=z_steps)
-            self.logger.info(f"Finished move_relative at time: {time.time()}")
 
         except Exception as e:
-            self.logger.exception(f"The move failed with an errror {e}")
+            self.logger.exception(f"The move failed with an error {e}")
 
         except lt.exceptions.InvocationCancelledError:
-            self.logger.info("---Mot 1.2a-- Move was cancelled.")
-            self.logger.info(f"---Mot 1.2b-- Z-stack disabled at time: {time.time()}.")
 
         finally:
-            self.logger.info(f"---Mot 1.3--- Move completed in {(time.time() - self._start_time)}")
-            self.logger.info(f"---Mot 1.4--- Final Position: {self._stage.position}")
             self._cam.disable_z_stack_active(final_position = self._stage.position)
             self._moving_flag = False
 
@@ -253,7 +228,6 @@ class ContinuousAutofocus(AutofocusThing):
         ``stage`` and ``sharpness_monitor`` are Thing dependencies passed through
         from the calling action.
         """
-        self.logger.info(f"In reset_stack()... Time: {time.time()}")
         self._stage.move_absolute(z=initial_z_pos)
         self.looping_autofocus(dz=autofocus_dz)
         
