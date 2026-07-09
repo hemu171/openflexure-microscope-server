@@ -32,18 +32,17 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
         self._z_stack_active = False
         self._led_flash_duration_us = 300
+        self._continuous_capture_buffer_length = 30
 
-        # Thread coordination
+        # Objects used by Threads
         self.continuous_capture_info: list[StackCaptureInfo] = []
         self.capture_info_lock = threading.Lock()
         self.continuous_capture_new_frame = threading.Event()
 
-        self._continuous_capture_buffer_length = 30
-
     def __enter__(self):
         super().__enter__()
 
-        # Collect initial metadata to avoid calling collect_ofm_metadata 21 times a second - too slow; causes event to timeout after 1 sec.
+        # Collect initial metadata to avoid calling collect_ofm_metadata 21 times a second - too slow; causes event to timeout.
         self._metadata = self._collect_ofm_metadata()
         self._metadata_im_to_stage_matrix = self._metadata["things_states"]["camera_stage_mapping"]["image_to_stage_displacement_matrix"]
         self._metadata_im_resolution = self._metadata["things_states"]["camera_stage_mapping"]["image_resolution"]
@@ -60,29 +59,37 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
     @exposure_time.setter
     def _set_exposure_time(self, value: int) -> None:
-        self._exposure_time = 999_999  # By default for LED syncing, exposure time of the Pi camer a should be maximised.
+        self._exposure_time = 999_999  # By default for LED syncing, exposure time of the Pi camera should be maximised.
         if self.streaming:
-            with (
-                self._streaming_picamera() as cam
-            ):  # Is _streaming_picamera still valid for this Synced subclass?
+            with (self._streaming_picamera() as cam):  
                 cam.set_controls({"ExposureTime": self._exposure_time})
 
-        # with self._sangaboard._hardware_lock:
-        #    self._sangaboard._sangaboard.query(f"set_flash_duration {value}") # Duration that the LED is on for in microseconds. Always have zero delay.
+        # PROBLEM: Sangaboard Thing is not initialised before the Camera Thing. 
+        # Need way to control the setup order of Things for this to work.
+        ## with self._sangaboard._hardware_lock:
+              # Effective exposure time setting. Duration that the LED is on for in microseconds. Always have zero delay.
+        ##    self._sangaboard._sangaboard.query(f"set_flash_duration {value}") 
         self._led_flash_duration_us = value
 
     def _on_frame_complete(self, request: Request) -> None:
+
+        # First get time that the frame finished.
+        # z-estimate might be off by a few steps because of time between the LED flash and the callback function being called. 
+        # Offsetting frame_time backwards by a few micro/milli secs could improve z-estimate accuracy?
         frame_time = time.time()
         current_time = datetime.now()
         super()._on_frame_complete(request)
 
+        # Prevent program below here from running if z-stack not happening 
         if not self._z_stack_active:
             return
         
+        # Calculate z-position when frame was captured
         estimated_position = self.get_estimated_position(frame_time, self._start_time, self.z_steps)
         
-
+        # Grab the image from the "main" stream before JPEG processing
         image = request.make_image("main")
+        # Must provide current position and frame_time in datetime format to metadata
         buffer_id = self._memory_buffer.add_image(
             image=image,
             metadata={
@@ -104,6 +111,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             buffer_max=self._continuous_capture_buffer_length 
         )
 
+        # Using the capture info lock, append the new frame information to the StackCaptureInfo list
         with self.capture_info_lock:
             self.continuous_capture_info.append(
                 StackCaptureInfo(
@@ -113,17 +121,20 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                 )
             )
             if len(self.continuous_capture_info) > self._continuous_capture_buffer_length:
-                self.continuous_capture_info.pop(0)
+                self.logger.warning(f"Warning: continuous_capture_info list length exceeded max buffer length: {self._continuous_capture_buffer_length}")
 
-        self.continuous_capture_new_frame.set() # Set event
+        # Set event flag to tell the autofocus while loop that a new frame is available 
+        self.continuous_capture_new_frame.set() 
 
 
     def get_estimated_position(self, 
         t: float, 
         t0: float, 
         z_steps:int
-        ) -> dict[str, float]:
+        ) -> Mapping[str, int]:
         """
+        Use the elapsed time since starting the move and motor
+        speed to estimate the z-position of this current frame.
         Params:
             t: Time that the current frame was captured
             t0: Time when we started the motor move
@@ -131,15 +142,18 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         """
         elapsed: float = t - t0
         
+        # Warning! Assumption: Time for motor move, and hence capturing frames, is not longer than the duration it takes for the motor to move z_steps
+        # Does not account for any delay 
         duration: float = (self.z_steps / self.stack_params.motor_speed)
 
         frac: float = elapsed / duration
 
         # Fraction of z-stack completed should be bounded [0, 1]
-        frac: float = max(0, min(1.0, frac))  
+        frac = max(0, min(1.0, frac))  
 
         estimated_z: float = self._start_pos["z"] + frac * self.z_steps
 
+        # Cast estimated_z to integer to prevent regex error in image file naming
         return {"x": self._start_pos["x"], "y": self._start_pos["y"], "z": int(estimated_z)}
 
 
