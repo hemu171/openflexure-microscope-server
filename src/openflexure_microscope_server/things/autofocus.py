@@ -173,8 +173,8 @@ class SmartStackParams(StackParams):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
-    def retry_steps_undershoot(self) -> int:
-        """The distance to deliberately undershoot a stack that previously failed to find focus."""
+    def retry_extra_undershoot(self) -> int:
+        """The extra distance to undershoot when retrying a stack."""
         return self.stack_dz * self.retry_img_undershoot
 
     @computed_field  # type: ignore[prop-decorator]
@@ -686,7 +686,7 @@ class AutofocusThing(lt.Thing):
             success, captures, sharpest_id = self.smart_z_stack(
                 stack_parameters=stack_parameters,
                 check_turning_points=stack_parameters.check_turning_points,
-                is_retry=(attempt > 1),
+                attempt=attempt,
             )
 
             if success or attempt >= stack_parameters.max_attempts:
@@ -761,7 +761,7 @@ class AutofocusThing(lt.Thing):
         self,
         stack_parameters: SmartStackParams,
         check_turning_points: bool,
-        is_retry: bool = False,
+        attempt: int = 1,
     ) -> tuple[bool, list[CaptureInfo], int]:
         """Capture a series of images checking that sharpest image central.
 
@@ -778,8 +778,8 @@ class AutofocusThing(lt.Thing):
         :param check_turning_points: Whether to check the number of turning points in
             the sharpnesses of the images in the stack is exactly 1. (May fail with
             thick samples)
-        :param is_retry: Whether the current stack is in a site which has previously
-            failed to find focus, necessitating slightly different stack settings.
+        :param attempt: The attempt number (starting at 1) for this scan. Each attempt
+            the undershoot will increase.
 
         :returns: A tuple of
 
@@ -787,13 +787,11 @@ class AutofocusThing(lt.Thing):
             * a list of CaptureInfo objects,
             * the buffer_id of the sharpest image
         """
-        # Move down by the height of the z stack, possibly plus an overshoot
-        # Better to start too low and take too many images than too high and need to refocus
-        undershoot = (
-            stack_parameters.retry_steps_undershoot
-            if is_retry
-            else stack_parameters.steps_undershoot
-        )
+        # Move down by the height of the z stack, plus an undershoot. The undershoot
+        # increases the number of images taken but reduce the risk of starting above
+        # the peak. A greater undershoot is used each retry after a failed stack.
+        extra_undershoot = (attempt - 1) * stack_parameters.retry_extra_undershoot
+        undershoot = stack_parameters.steps_undershoot + extra_undershoot
 
         self._stage.move_relative(
             z=-int(undershoot + stack_parameters.stack_z_range / 2),
