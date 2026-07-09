@@ -200,12 +200,17 @@ class OFMHandler(logging.Handler):
             self.handleError(record)
 
     @property
-    def log_history(self) -> list[dict]:
-        """Return the log history up to the maximum number of logs.
+    def get_formatted_log_history(self) -> str:
+        """Return the log history as a formatted string.
 
-        Order is reversed so most recent logs are at the top.
+        This is to be used for the fallback server, the formatting does not contain invocation
+        IDs as no actions should have started.
         """
-        return list(reversed(self._log))
+        output = ""
+        for entry in self._log:
+            print(entry)
+            output += f"[{entry.timestamp}] [{entry.level}] <{entry.logger}> {entry.message}\n"
+        return output
 
 
 class UvicornAccessFilter(logging.Filter):
