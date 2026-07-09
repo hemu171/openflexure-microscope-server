@@ -168,6 +168,7 @@ class ContinuousAutofocus(AutofocusThing):
 
             # If move stopped and extra frame processing stopped, exit the loop - smart_z_stack has completed.
             if not self._moving_flag and not self._cam.continuous_capture_new_frame.is_set():
+                self.logger.info(f"In not moving and no frame has been set. Breaking")
                 break
 
             # If new frame never set, something took too long. Reset flag for next time and exit loop. 
@@ -176,8 +177,11 @@ class ContinuousAutofocus(AutofocusThing):
                 self.logger.warning("Timed out waiting on event.set() for frames")
                 self._cam.continuous_capture_new_frame.clear()
                 # Retry the stack if something took too long
-                result = "retry"
+                result = "restart"
                 break
+            
+            else:
+                self._cam.continuous_capture_new_frame.clear()
 
             # Using capture_info lock, assign a pointer to a slice of the StackCaptureInfo list and check the stack result
             with self._cam.capture_info_lock:
@@ -229,12 +233,12 @@ class ContinuousAutofocus(AutofocusThing):
         try:
             self._stage.move_relative(z=z_steps)
 
+        except lt.exceptions.InvocationCancelledError:
+            self.logger.info(f"Motor thread cancelled. Time: {time.time()}")
+            
         except Exception as e:
             self.logger.exception(f"The move failed with an error: {e}")
-
-        except lt.exceptions.InvocationCancelledError as lte:
-            self.logger.exception(f"The move failed with a LabThings error: {lte}")
-
+        
         finally:
             # Stop extra frame processing once move complete 
             self._cam.disable_z_stack_active(final_position = self._stage.position)

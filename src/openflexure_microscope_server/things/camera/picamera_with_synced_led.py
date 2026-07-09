@@ -3,6 +3,7 @@ import threading
 import time
 import labthings_fastapi as lt
 from typing import Mapping
+import logging
 
 from libcamera import Request
 from openflexure_microscope_server.things.camera.picamera import (
@@ -16,6 +17,8 @@ from openflexure_microscope_server.things.autofocus import (
     CaptureInfo as StackCaptureInfo,
 )
 from . import picamera_recalibrate_utils as recalibrate_utils
+
+LOGGER = logging.getLogger(__name__)
 
 
 class SyncedPiCameraV2(StreamingPiCamera2):
@@ -88,6 +91,8 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         # Prevent program below here from running if z-stack not happening 
         if not self._z_stack_active:
             return
+
+        LOGGER.debug(f"New frame received at time: {time.time()}")
         
         # Calculate z-position when frame was captured
         estimated_position = self.get_estimated_position(frame_time, self._start_time, self.z_steps)
@@ -126,7 +131,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                 )
             )
             if len(self.continuous_capture_info) > self._continuous_capture_buffer_length:
-                self.logger.warning(f"Warning: continuous_capture_info list length exceeded max buffer length: {self._continuous_capture_buffer_length}")
+                LOGGER.debug(f"Warning: continuous_capture_info list length exceeded max buffer length: {self._continuous_capture_buffer_length}")
 
         # Set event flag to tell the autofocus while loop that a new frame is available 
         self.continuous_capture_new_frame.set() 
@@ -147,7 +152,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         """
         elapsed: float = t - t0
         
-        # Warning! Assumption: Time for motor move, and hence capturing frames, is not longer than the duration it takes for the motor to move z_steps
+        # Warning! Assumption: Time for motor move, and hence capturing frames, is not longer than the duration (1.2s) it takes for the motor to move z_steps
         # Does not account for any delay 
         duration: float = (self.z_steps / self.stack_params.motor_speed)
 
