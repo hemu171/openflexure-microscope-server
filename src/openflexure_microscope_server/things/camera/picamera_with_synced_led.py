@@ -38,8 +38,6 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         self.capture_info_lock = threading.Lock()
         self.continuous_capture_new_frame = threading.Event()
 
-        
-
         self._continuous_capture_buffer_length = 30
         self.i_counter = -1
 
@@ -94,6 +92,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
 
         image = request.make_image("main")
+        self.logger.info(f"---Frame 4.1--- Adding imahe to memory buffer, time: {time.time()}")
         buffer_id = self._memory_buffer.add_image(
             image=image,
             metadata={
@@ -114,9 +113,11 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             mode="standard",  # Not 100% sure if this is right, or if it matters
             buffer_max=self._continuous_capture_buffer_length 
         )
+        self.logger.info(f"---Frame 4.2--- Added image to memory buffer, time: {time.time()}")
 
-        self.logger.info(f"---Frame 5--- Added frame id {buffer_id} to buffer")
+        self.logger.info(f"---Frame 5--- Added frame id {buffer_id} to buffer, Time: {time.time()}")
         with self.capture_info_lock:
+            self.logger.info(f"---Frame 5.1--- Got capture_info_lock to append StackCaptureInfo Time: {time.time()}")
             self.continuous_capture_info.append(
                 StackCaptureInfo(
                     buffer_id=buffer_id,
@@ -126,7 +127,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             )
             if len(self.continuous_capture_info) > self._continuous_capture_buffer_length:
                 self.continuous_capture_info.pop(0)
-        self.logger.info(f"---Frame 6--- Appended to continuous_capture_info. Length: {len(self.continuous_capture_info)}")
+        self.logger.info(f"---Frame 6--- Appended to continuous_capture_info. Length: {len(self.continuous_capture_info)}, Time: {time.time()}")
 
         self.continuous_capture_new_frame.set() # Set event
         self.logger.info(f"---Frame 7 -> Stack (L1) 3--- New Frame Event has been set\n")

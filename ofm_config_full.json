@@ -1,8 +1,8 @@
 {
     "things": {
         "stage": "openflexure_microscope_server.things.stage.sangaboard:SangaboardThing",
-        "camera": "openflexure_microscope_server.things.camera.picamera_with_synced_led:SyncedPiCameraV2",
-        "autofocus": "openflexure_microscope_server.things.autofocus_with_continuous_capture:ContinuousAutofocus",
+        "camera": "openflexure_microscope_server.things.camera.picamera:PiCameraV2",
+        "autofocus": "openflexure_microscope_server.things.autofocus:AutofocusThing",
         "gallery": "openflexure_microscope_server.things.gallery.GalleryThing",
         "camera_stage_mapping": "openflexure_microscope_server.things.camera_stage_mapping:CameraStageMapper",
         "system": "openflexure_microscope_server.things.system:OpenFlexureSystem",

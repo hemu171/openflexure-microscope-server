@@ -19,7 +19,7 @@ from .stage import BacklashCompensation, BaseStage
 from openflexure_microscope_server.things.autofocus import (
     AutofocusThing,
     SmartStackParams,
-    CaptureInfo,
+    CaptureInfo as StackCaptureInfo,
     SharpnessMethod,
     AutofocusParams,
     CaptureParams,
@@ -116,7 +116,7 @@ class ContinuousAutofocus(AutofocusThing):
         self,
         stack_parameters: SmartStackParams,
         check_turning_points: bool,
-    ) -> tuple[bool, list[CaptureInfo], int]:
+    ) -> tuple[bool, list[StackCaptureInfo], int]:
 
         self.logger.info(f"In smart_z_stack {time.time()}")
 
@@ -129,17 +129,17 @@ class ContinuousAutofocus(AutofocusThing):
             backlash_compensation=BacklashCompensation.Z_ONLY,
         )
 
-        captures: list[CaptureInfo] = []
-        capture_id: int = -1
         # Always check for focus using the the last `min_images_to_test` in the
         # stack so check is fair
         ims_to_check = slice(-stack_parameters.min_images_to_test, None)
+        captures: list[StackCaptureInfo] = []
+        capture_id: int = -1
 
         self._start_pos = self._stage.position
         self.logger.info(f"---Stack 0--- Starting Position: {self._start_pos}")
         z_steps = stack_parameters.stack_dz * stack_parameters.max_images_to_test
 
-        # START MOTOR MOVE AND THREAD HERE
+        # Initialise motor thread here
         motor_thread = lt.ThreadWithInvocationID(
             target=self._make_continuous_move, args=(z_steps, stack_parameters)
         )
@@ -172,26 +172,33 @@ class ContinuousAutofocus(AutofocusThing):
                 self._cam.continuous_capture_new_frame.clear()
                 continue
             else:
-                self.logger.info(f"---Stack (L2) 4--- Got a new frame with sharpness {self._cam.continuous_capture_info[-1].sharpness}")
+                self.logger.info(f"---Stack (L2) 4--- Got a new frame with sharpness {self._cam.continuous_capture_info[-1].sharpness}, Time: {time.time()}")
                 self._cam.continuous_capture_new_frame.clear()
+                self.logger.info(f"---Stack (L3) 4.1--- Cleared continuous_capture_new_frame, Time: {time.time()}")
+
 
 
             # Create captures slice with lock
             with self._cam.capture_info_lock:
+                self.logger.info(f"---Stack (L4) 4.2--- Got capture_info_lock to assign captures at Time: {time.time()}")
                 captures = self._cam.continuous_capture_info[ims_to_check]
 
                 # If the number of images is enough to test, test them
                 if len(captures) >= stack_parameters.min_images_to_test:
+                    self.logger.info(f"---Stack (L5) 4.3--- Checking stack results, Time: {time.time()}")
                     result, capture_id = self.check_stack_result(
                         captures, check_turning_points=check_turning_points
                     )
+                    self.logger.info(f"---Stack (L6) 4.4--- Checked stack results, Time: {time.time()}")
                     if result in ("success", "restart"):
                         break
                 # If reached here the result was "continue"
         self.logger.info(f"---Stack 5--- Z move loop exited at {time.time()} with result {result}")
 
         motor_thread.cancel()
-        motor_thread.join()
+        self.logger.info(f"---Stack 5.1--- Cancelled motor thread, Time: {time.time()}")
+        motor_thread.join(timeout=4)
+        self.logger.info(f"---Stack 5.2--- Joined motor thread, Time: {time.time()}")
         self._cam.disable_z_stack_active(final_position = self._stage.position)
         self._cam.continuous_capture_new_frame.clear() # Reset event for next z-stack
 
@@ -220,6 +227,7 @@ class ContinuousAutofocus(AutofocusThing):
         self._moving_flag = True
         try:
             self._stage.move_relative(z=z_steps)
+            self.logger.info(f"Finished move_relative at time: {time.time()}")
 
         except Exception as e:
             self.logger.exception(f"The move failed with an errror {e}")
@@ -252,20 +260,20 @@ class ContinuousAutofocus(AutofocusThing):
         self.looping_autofocus(dz=autofocus_dz)
         
 
-def _get_capture_by_id(captures: list[CaptureInfo], buffer_id: int) -> CaptureInfo:
-    """Return the capture from a list of CaptureInfo objects with the matching id.
+def _get_capture_by_id(captures: list[StackCaptureInfo], buffer_id: int) -> StackCaptureInfo:
+    """Return the capture from a list of StackCaptureInfo objects with the matching id.
 
     :param captures: A list of capture objects
     :param buffer_id: The buffer id of the image to return
 
-    :returns: the CaptureInfo object of the capture with matching id
+    :returns: the StackCaptureInfo object of the capture with matching id
 
     :raises ValueError: if buffer_id does not match the buffer_id of any captures
     """
     return captures[_get_capture_index_by_id(captures, buffer_id)]
 
 
-def _get_capture_index_by_id(captures: list[CaptureInfo], buffer_id: int) -> int:
+def _get_capture_index_by_id(captures: list[StackCaptureInfo], buffer_id: int) -> int:
     """Return the index of the capture with the matching id.
 
     :param captures: A list of capture objects

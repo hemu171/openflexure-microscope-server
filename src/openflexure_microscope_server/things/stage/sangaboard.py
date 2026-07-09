@@ -14,6 +14,8 @@ import sangaboard
 
 from . import BaseStage
 
+import time
+
 REQUIRED_VERSION = semver.Version.parse("1.0.0")
 RECOMMENDED_VERSION = semver.Version.parse("1.0.4")
 WIKI_URL = "https://openflexure.miraheze.org/wiki/Sangaboard"
@@ -160,6 +162,7 @@ class SangaboardThing(BaseStage):
         """Make a relative move in the coordinate system used by the sangaboard."""
         displacement = [kwargs.get(axis, 0) for axis in self.axis_names]
         duration = self._estimate_move_duration(displacement)
+        start_time = time.time()
         with self._hardware_lock:
             try:
                 self._sangaboard.move_rel(displacement)
@@ -171,6 +174,8 @@ class SangaboardThing(BaseStage):
                             duration - 0.1
                         )  # Avoid unnecessary polling
                     while self._sangaboard.query("moving?") == "true":
+                        if time.time() - start_time > duration + 0.5:
+                            raise Exception(f"Sangaboard did not complete move on time. Time: {time.time()}")
                         lt.cancellable_sleep(0.1)
             except lt.exceptions.InvocationCancelledError as e:
                 # If the move has been cancelled, stop it but don't handle the exception.

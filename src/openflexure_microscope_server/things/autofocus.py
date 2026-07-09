@@ -572,6 +572,7 @@ class AutofocusThing(lt.Thing):
             value (see sharpness_metric).
             If None, defaults to recording only the selected sharpness_metric.
         """
+        LOGGER.debug(f"In z_move_and_measure_sharpness...(contains sleep) Time: {time.time()}")
         with JPEGSharpnessMonitor(
             self._stage, self._cam, sharpness_metric, record
         ) as sharpness_monitor:
@@ -985,6 +986,7 @@ class AutofocusThing(lt.Thing):
 
         This is useful to see how long to wait for the sharpness value to converge
         """
+        LOGGER.debug(f"In measure_settling_time...(contains sleep) Time:{time.time()}")
         with JPEGSharpnessMonitor(self._stage, self._cam) as sharpness_monitor:
             sharpness_monitor.focus_rel(-dz)
             sharpness_monitor.focus_rel(dz)
