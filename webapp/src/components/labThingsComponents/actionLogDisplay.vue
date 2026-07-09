@@ -2,6 +2,7 @@
   <div class="action-log-display">
     <!-- Toggle button -->
     <button
+      v-show="log.length"
       class="log-toggle"
       :title="isCollapsed ? 'Show full log' : 'Hide full log'"
       :aria-label="isCollapsed ? 'Show full log' : 'Hide full log'"
