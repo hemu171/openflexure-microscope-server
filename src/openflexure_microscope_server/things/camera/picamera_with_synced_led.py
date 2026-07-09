@@ -123,30 +123,58 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         self.continuous_capture_new_frame.set() # Set event
 
 
-    def get_estimated_position(self, t: float, t0: float, z_steps:int, i_counter: int) -> dict[str, float]:
+    def get_estimated_position(self, 
+        t: float, 
+        t0: float, 
+        z_steps:int, 
+        i_counter: int
+        ) -> dict[str, float]:
+        """
+        Params:
+            t: Time that the current frame was captured
+            t0: Time when we started the motor move
+            z_steps: Number of steps passed to the motor for the relative move
+            i_counter: 
+        """
         elapsed: float = t - t0
         
         duration: float = (self.z_steps / self.stack_params.motor_speed)
 
         frac: float = elapsed / duration
 
-        frac: float = max(0, min(1.0, frac))  # Fraction of z-stack completed should be bounded [0, 1]
+        # Fraction of z-stack completed should be bounded [0, 1]
+        frac: float = max(0, min(1.0, frac))  
 
         estimated_z: float = self._start_pos["z"] + frac * self.z_steps
 
         return {"x": self._start_pos["x"], "y": self._start_pos["y"], "z": int(estimated_z)}
 
 
-    def enable_z_stack_active(self, start_time, start_pos, z_steps, stack_params):
+    def enable_z_stack_active(self, 
+        start_time: float, 
+        start_pos: Mapping[str, int], 
+        z_steps: int, 
+        stack_params: SmartStackParams
+        ) -> None:
+        """ 
+        Pass in values from ContinuousAutofocus for estimating z-position and enable frame callback function
+            to reach smart z-stack processing.
+        Params:
+            start_time: Time.time() immediately before scheduling move to sangaboard
+            start_pos: stage position after having moved to current position but before flying z-stack
+            z_steps: motor steps used to schedule z-move
+            stack_params: SmartStackParams for this move. Used to get motor speed.
+        """
         self._start_time = start_time
         self._start_pos = start_pos
         self.z_steps = z_steps
         self.stack_params = stack_params
+        # Enable extra processing in frame callback
         self._z_stack_active = True
 
 
-    def disable_z_stack_active(self, final_position):
-        self._final_position = final_position
+    def disable_z_stack_active(self, final_position) -> None:
+        self._final_position = final_position # Final position not yet used, but available if needed in future
         self._z_stack_active = False
 
     @lt.property

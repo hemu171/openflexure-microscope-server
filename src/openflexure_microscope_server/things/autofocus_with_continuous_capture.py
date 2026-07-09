@@ -193,7 +193,7 @@ class ContinuousAutofocus(AutofocusThing):
                         break
                     # If reached here the result was "continue"
 
-        # Stop motor moving immediately once we break from loop
+        # Stop motor moving immediately once we break from loop as we have found sharpest result
         motor_thread.cancel()
         # Motor thread joins after 4 seconds by default to prevent hanging
         motor_thread.join(timeout=4) 
