@@ -50,8 +50,7 @@ and zero position buttons. It also includes the d-pad.
             <p>
               <action-button
                 thing="stage"
-                action="move_absolute"
-                :submit-data="{ x: 0, y: 0, z: 0 }"
+                action="move_to_origin"
                 :submit-label="'Move Home'"
                 :can-terminate="true"
                 :poll-interval="0.05"
