@@ -127,38 +127,60 @@ class ContinuousAutofocus(AutofocusThing):
             backlash_compensation=BacklashCompensation.Z_ONLY,
         )
 
+        # ASSIGNING FUNC VARIABLES
+
         # Always check for focus using the the last `min_images_to_test` in the
         # stack so check is fair
         ims_to_check = slice(-stack_parameters.min_images_to_test, None)
+
+        # Points to slice of results to check
         captures: list[StackCaptureInfo] = []
+
+        # Indicates there are no captures in list if capture_id is -1 in IndexError
         capture_id: int = -1
 
+        # If we never checked stack results, this value will instead appear in the error message
+        result = "not evaluated"
+
+        # Pass starting position to frame callback to estimate z in camera class 
         self._start_pos = self._stage.position
+
+        # Total steps for motor to move
         z_steps = stack_parameters.stack_dz * stack_parameters.max_images_to_test
 
-        # Initialise motor thread here
+        # Initialise motor thread
         motor_thread = lt.ThreadWithInvocationID(
-            target=self._make_continuous_move, args=(z_steps, stack_parameters)
+            target=self._make_continuous_move, 
+            args=(z_steps, stack_parameters)
         )
+
+        # Starting motor move
         motor_thread.start()
-        time.sleep(0.05) # Give time for move to start
-        result = "not evaluated"
+        # Give time for move to start, otherwise throws error in loop.
+        # Likely space to optimally decrease sleep time further.
+        time.sleep(0.05) 
+
+        # Cycle through loops during move, waiting on new frame each time
         while True:
+            
+            # Wait for new frame event to be set in frame callback
+            frame_began = self._cam.continuous_capture_new_frame.wait(timeout=1) 
 
-            frame_began = self._cam.continuous_capture_new_frame.wait(timeout=1)  # Wait before moving test so that we break
-
-
+            # If move stopped and extra frame processing stopped, exit the loop - smart_z_stack has completed.
             if not self._moving_flag and not self._cam.continuous_capture_new_frame.is_set():
                 break
 
+            # If new frame never set, something took too long. Reset flag for next time and exit loop. 
+            # Motor thread/sangaboard most likely to take too long
             if not frame_began:
                 self.logger.warning("Timed out waiting on event.set() for frames")
                 self._cam.continuous_capture_new_frame.clear()
+                # Retry the stack if something took too long
+                result = "retry"
                 break
                 
-                # raise RuntimeError("continuous capture timed out :(")
-
-            if not self._cam.continuous_capture_info: # If list empty [], clear the new_frame event flag, continue so new frames may be added
+            # If no capture info in list, clear the new_frame event flag, continue so new frames may be added
+            if not self._cam.continuous_capture_info: 
                 self.logger.warning(
                     "Frame event set but capture_info empty "
                     f"(moving={self._moving_flag}, event={self._cam.continuous_capture_new_frame.is_set()})"
@@ -168,52 +190,67 @@ class ContinuousAutofocus(AutofocusThing):
             else:
                 self._cam.continuous_capture_new_frame.clear()
 
-            # Create captures slice with lock
+            # Using capture_info lock, assign a pointer to a slice of the StackCaptureInfo list and check the stack result
             with self._cam.capture_info_lock:
                 captures = self._cam.continuous_capture_info[ims_to_check]
 
                 # If the number of images is enough to test, test them
                 if len(captures) >= stack_parameters.min_images_to_test:
                     result, capture_id = self.check_stack_result(
-                        captures, check_turning_points=check_turning_points
+                        captures, 
+                        check_turning_points=check_turning_points
                     )
                     if result in ("success", "restart"):
                         break
-                # If reached here the result was "continue"
+                    # If reached here the result was "continue"
 
+        # Stop motor moving immediately once we break from loop
         motor_thread.cancel()
-        motor_thread.join(timeout=4)
+        # Motor thread joins after 4 seconds by default to prevent hanging
+        motor_thread.join(timeout=4) 
 
-        self._cam.disable_z_stack_active(final_position = self._stage.position)
-        self._cam.continuous_capture_new_frame.clear() # Reset event for next z-stack
+        # Stop the extra processing on every frame
+        self._cam.disable_z_stack_active(final_position = self._stage.position) 
+        # Defensively reset event flag for the next smart_z_stack
+        self._cam.continuous_capture_new_frame.clear() 
 
         return result=="success", captures, capture_id
 
     def _make_continuous_move(
-        self, z_steps: int, stack_parameters: SmartStackParams
+        self, 
+        z_steps: int, 
+        stack_parameters: SmartStackParams
     ) -> None:
 
-
         with self._cam.capture_info_lock: 
-            self._cam.continuous_capture_info.clear() # Prevent check_result from using previous frames 
+            # Clear StackCaptureInfo list so we don't use data from previous x-y position to check the sharpness result
+            self._cam.continuous_capture_info.clear() 
 
         self._start_time = time.time()
+        # Passing necessary parameters to SyncedPiCameraV2 Class and enable extra frame callback processing
         self._cam.enable_z_stack_active(
-            self._start_time, self._start_pos, z_steps, stack_parameters # Passing necessary parameters to SyncedPiCameraV2 Class
+            self._start_time, 
+            self._start_pos, 
+            z_steps, 
+            stack_parameters 
         ) 
 
+        # Indicate to while loop that we are moving
         self._moving_flag = True
         try:
             self._stage.move_relative(z=z_steps)
 
         except Exception as e:
-            self.logger.exception(f"The move failed with an error {e}")
+            self.logger.exception(f"The move failed with an error: {e}")
 
-        except lt.exceptions.InvocationCancelledError:
+        except lt.exceptions.InvocationCancelledError as lte:
+            self.logger.exception(f"The move failed with a LabThings error: {lte}")
 
         finally:
+            # Stop extra frame processing once move complete 
             self._cam.disable_z_stack_active(final_position = self._stage.position)
-            self._moving_flag = False
+            # Exit while loop using moving flag
+            self._moving_flag = False 
 
     def reset_stack(
         self,
