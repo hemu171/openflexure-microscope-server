@@ -92,7 +92,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         if not self._z_stack_active:
             return
 
-        LOGGER.debug(f"New frame received at time: {time.time()}")
+        self.logger.info(f"New frame received at time: {time.time()}")
         
         # Calculate z-position when frame was captured
         estimated_position = self.get_estimated_position(frame_time, self._start_time, self.z_steps)
@@ -131,7 +131,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                 )
             )
             if len(self.continuous_capture_info) > self._continuous_capture_buffer_length:
-                LOGGER.debug(f"Warning: continuous_capture_info list length exceeded max buffer length: {self._continuous_capture_buffer_length}")
+                self.logger.info(f"Warning: continuous_capture_info list length exceeded max buffer length: {self._continuous_capture_buffer_length}")
 
         # Set event flag to tell the autofocus while loop that a new frame is available 
         self.continuous_capture_new_frame.set() 

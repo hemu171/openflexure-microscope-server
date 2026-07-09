@@ -94,6 +94,7 @@ class ContinuousAutofocus(AutofocusThing):
             initial_z_pos = captures[0].position["z"]
             # If a stack is not successful, move to the start and autofocus
             try:
+                self.logger.info(f"Resetting stack at time: {time.time()}")
                 self.reset_stack(initial_z_pos, autofocus_parameters.dz)
             except NoFocusFoundError:
                 break
@@ -164,21 +165,19 @@ class ContinuousAutofocus(AutofocusThing):
         while True:
 
             # Wait for new frame event to be set in frame callback
-            frame_began = self._cam.continuous_capture_new_frame.wait(timeout=1) 
+            frame_began = self._cam.continuous_capture_new_frame.wait(timeout=1.5) 
 
             # If move stopped and extra frame processing stopped, exit the loop - smart_z_stack has completed.
             if not self._moving_flag and not self._cam.continuous_capture_new_frame.is_set():
                 self.logger.info(f"In not moving and no frame has been set. Breaking")
                 break
 
-            # If new frame never set, something took too long. Reset flag for next time and exit loop. 
+            # If new frame never set, something took too long. Reset flag for next time and continue loop. 
             # Motor thread/sangaboard most likely to take too long
             if not frame_began:
                 self.logger.warning("Timed out waiting on event.set() for frames")
                 self._cam.continuous_capture_new_frame.clear()
-                # Retry the stack if something took too long
-                result = "restart"
-                break
+                continue
             
             else:
                 self._cam.continuous_capture_new_frame.clear()
@@ -231,7 +230,9 @@ class ContinuousAutofocus(AutofocusThing):
         # Indicate to while loop that we are moving
         self._moving_flag = True
         try:
+            self.logger.info(f"Moving at time: {time.time()}")
             self._stage.move_relative(z=z_steps)
+            self.logger.info(f"Returned move_relative at time: {time.time()}")
 
         except lt.exceptions.InvocationCancelledError:
             self.logger.info(f"Motor thread cancelled. Time: {time.time()}")
