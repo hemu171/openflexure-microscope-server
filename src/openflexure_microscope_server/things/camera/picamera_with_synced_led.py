@@ -39,8 +39,6 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         self.continuous_capture_new_frame = threading.Event()
 
         self._continuous_capture_buffer_length = 30
-        self.i_counter = -1
-
 
     def __enter__(self):
         super().__enter__()
@@ -79,12 +77,9 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         super()._on_frame_complete(request)
 
         if not self._z_stack_active:
-            self.i_counter = -1
             return
         
-        self.i_counter += 1
-
-        estimated_position = self.get_estimated_position(frame_time, self._start_time, self.z_steps, self.i_counter)
+        estimated_position = self.get_estimated_position(frame_time, self._start_time, self.z_steps)
         
 
         image = request.make_image("main")
@@ -126,15 +121,13 @@ class SyncedPiCameraV2(StreamingPiCamera2):
     def get_estimated_position(self, 
         t: float, 
         t0: float, 
-        z_steps:int, 
-        i_counter: int
+        z_steps:int
         ) -> dict[str, float]:
         """
         Params:
             t: Time that the current frame was captured
             t0: Time when we started the motor move
             z_steps: Number of steps passed to the motor for the relative move
-            i_counter: 
         """
         elapsed: float = t - t0
         
