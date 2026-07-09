@@ -17,7 +17,8 @@ from logging.handlers import RotatingFileHandler
 from typing import Optional
 
 from fastapi import HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from labthings_fastapi.logs import inject_invocation_id
 
@@ -53,8 +54,9 @@ def configure_logging(log_folder: str, debug: bool = False) -> None:
     # Add OFM_HANDLER first so it can capture the error log if the
     # log file can't be accessed.
     ofm_format_str = "[%(asctime)s] [%(levelname)s] %(message)s"
-    OFM_HANDLER.setFormatter(logging.Formatter(ofm_format_str))
+    OFM_HANDLER.setFormatter(OFMLogFileFormatter(ofm_format_str))
     OFM_HANDLER.addFilter(UvicornAccessFilter())
+    OFM_HANDLER.addFilter(inject_invocation_id)
     OFM_HANDLER.level = root_logger.level
     root_logger.addHandler(OFM_HANDLER)
 
@@ -84,7 +86,7 @@ def configure_logging(log_folder: str, debug: bool = False) -> None:
     )
 
 
-def retrieve_log() -> PlainTextResponse:
+def retrieve_log() -> JSONResponse:
     """Return logs since the server started, up to a maximum of 250 messages.
 
     This log is the one shown in the UI and on the logging page.
@@ -95,7 +97,7 @@ def retrieve_log() -> PlainTextResponse:
     All logs, including ``uvicorn.access`` are logged to the OFM_LOG_FILE (see above)
     this is the best place to get logs about crashes.
     """
-    return PlainTextResponse(OFM_HANDLER.log_history)
+    return JSONResponse(content=jsonable_encoder(OFM_HANDLER.log_history))
 
 
 def retrieve_log_from_file() -> PlainTextResponse:
@@ -155,23 +157,39 @@ class OFMHandler(logging.Handler):
             how many can be returned over HTTP.
         """
         super().__init__(level=level)
-        self._log: list[str] = []
+        self._log: list[dict] = []
         self._max_logs = max_logs
+        # start at -1 so first record is 0
+        self._running_counter = -1
+
+    def _as_record_dict(self, record: logging.LogRecord) -> dict:
+        """Format the record into the dictionary structure expected by the server."""
+        msg = record.message
+        self._running_counter += 1
+        return {
+            "timestamp": record.asctime,
+            "level": record.levelname,
+            "summary": msg.split("\n")[0],
+            "message": msg,
+            "invocation_id": getattr(record, "invocation_id", None),
+            "logger": record.name,
+            "sequence": self._running_counter,
+        }
 
     def append_record(self, record: logging.LogRecord) -> None:
-        """Format message and append it to a list of records.
-
-        The built in formatter is used to format the record.
+        """Append the record as a dictionary to a log of records.
 
         Any records in excess of the maximum number of logs are removed.
         """
-        self._log.append(self.format(record))
+        self._log.append(self._as_record_dict(record))
         while len(self._log) > self._max_logs:
             self._log.pop(0)
 
     def emit(self, record: logging.LogRecord) -> None:
         """Emit will save the logged record to the log."""
         try:
+            # Always format before trying to read or the attributes are not set.
+            self.format(record)
             if record.levelno >= self.level:
                 self.append_record(record)
         except RecursionError as e:
@@ -182,9 +200,24 @@ class OFMHandler(logging.Handler):
             self.handleError(record)
 
     @property
-    def log_history(self) -> str:
-        """Return the log history up to the maximum number of logs."""
-        return "\n".join(self._log)
+    def log_history(self) -> list[dict]:
+        """Return the log history up to the maximum number of logs.
+
+        Order is reversed so most recent logs are at the top.
+        """
+        return list(reversed(self._log))
+
+    @property
+    def get_formatted_log_history(self) -> str:
+        """Return the log history as a formatted string.
+
+        This is to be used for the fallback server, the formatting does not contain invocation
+        IDs as no actions should have started.
+        """
+        output = ""
+        for entry in self._log:
+            output += f"[{entry['timestamp']} [{entry['level']}] <{entry['logger']}> {entry['message']}\n"
+        return output
 
 
 class UvicornAccessFilter(logging.Filter):
