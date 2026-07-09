@@ -30,9 +30,9 @@ class SyncedPiCameraV2(StreamingPiCamera2):
     ):
         super().__init__(thing_server_interface)
 
-        self._z_stack_active = False
-        self._led_flash_duration_us = 300
-        self._continuous_capture_buffer_length = 30
+        self._z_stack_active = False # Not in a z-stack until autofocus tells us
+        self._led_flash_duration_us = 300 # Autoset value to 300 microseconds for the flash duration. Free to change.
+        self._continuous_capture_buffer_length = 27 # We expect to capture, at most, 25 frames in the 1.2 seconds for a motor move.
 
         # Objects used by Threads
         self.continuous_capture_info: list[StackCaptureInfo] = []
@@ -42,7 +42,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
     def __enter__(self):
         super().__enter__()
 
-        # Collect initial metadata to avoid calling collect_ofm_metadata 21 times a second - too slow; causes event to timeout.
+        # Collect initial metadata to avoid calling collect_ofm_metadata 21 times a second - too slow; causes event.wait() to timeout.
         self._metadata = self._collect_ofm_metadata()
         self._metadata_im_to_stage_matrix = self._metadata["things_states"]["camera_stage_mapping"]["image_to_stage_displacement_matrix"]
         self._metadata_im_resolution = self._metadata["things_states"]["camera_stage_mapping"]["image_resolution"]
@@ -72,6 +72,11 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         self._led_flash_duration_us = value
 
     def _on_frame_complete(self, request: Request) -> None:
+        """
+        Callback function is executed every time the camera captures a new frame. Selectively
+        exits the callback early if we are not currently doing a z-stack, since function is called 
+        whenever camera is on.
+        """
 
         # First get time that the frame finished.
         # z-estimate might be off by a few steps because of time between the LED flash and the callback function being called. 
@@ -89,7 +94,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         
         # Grab the image from the "main" stream before JPEG processing
         image = request.make_image("main")
-        # Must provide current position and frame_time in datetime format to metadata
+        # Must provide current position and frame_time in datetime format to metadata. Other metadata is missing but isn't affecting scans.
         buffer_id = self._memory_buffer.add_image(
             image=image,
             metadata={
