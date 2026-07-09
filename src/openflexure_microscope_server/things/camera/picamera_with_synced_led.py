@@ -79,20 +79,15 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         super()._on_frame_complete(request)
 
         if not self._z_stack_active:
-            #self.logger.info("SKIPPING FRAME CALLBACK: Z-STACK NOT ACTIVE")
             self.i_counter = -1
             return
         
         self.i_counter += 1
-        self.logger.info(f"---Frame -1--- Frame {self.i_counter} Time: {frame_time}")
 
         estimated_position = self.get_estimated_position(frame_time, self._start_time, self.z_steps, self.i_counter)
         
-        self.logger.info(f"---Frame 4--- Estimated Position: {estimated_position}")
-
 
         image = request.make_image("main")
-        self.logger.info(f"---Frame 4.1--- Adding imahe to memory buffer, time: {time.time()}")
         buffer_id = self._memory_buffer.add_image(
             image=image,
             metadata={
@@ -113,11 +108,8 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             mode="standard",  # Not 100% sure if this is right, or if it matters
             buffer_max=self._continuous_capture_buffer_length 
         )
-        self.logger.info(f"---Frame 4.2--- Added image to memory buffer, time: {time.time()}")
 
-        self.logger.info(f"---Frame 5--- Added frame id {buffer_id} to buffer, Time: {time.time()}")
         with self.capture_info_lock:
-            self.logger.info(f"---Frame 5.1--- Got capture_info_lock to append StackCaptureInfo Time: {time.time()}")
             self.continuous_capture_info.append(
                 StackCaptureInfo(
                     buffer_id=buffer_id,
@@ -127,10 +119,8 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             )
             if len(self.continuous_capture_info) > self._continuous_capture_buffer_length:
                 self.continuous_capture_info.pop(0)
-        self.logger.info(f"---Frame 6--- Appended to continuous_capture_info. Length: {len(self.continuous_capture_info)}, Time: {time.time()}")
 
         self.continuous_capture_new_frame.set() # Set event
-        self.logger.info(f"---Frame 7 -> Stack (L1) 3--- New Frame Event has been set\n")
 
 
     def get_estimated_position(self, t: float, t0: float, z_steps:int, i_counter: int) -> dict[str, float]:
@@ -140,32 +130,24 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
         frac: float = elapsed / duration
 
-        self.logger.info(f"---Frame 1 (Est P)--- Fraction of z-range: {frac}")
         frac: float = max(0, min(1.0, frac))  # Fraction of z-stack completed should be bounded [0, 1]
-        self.logger.info(f"---Frame 2 (Est P)--- Truncated frac value: {frac}")
 
         estimated_z: float = self._start_pos["z"] + frac * self.z_steps
-        self.logger.info(f"---Frame 3 (Est P) -> Frame 4--- Estimated z: {estimated_z}")
-        self.logger.info(f"self.stack_params.stack_z_range: {self.stack_params.stack_z_range}")
 
         return {"x": self._start_pos["x"], "y": self._start_pos["y"], "z": int(estimated_z)}
 
 
     def enable_z_stack_active(self, start_time, start_pos, z_steps, stack_params):
-        self.logger.info(f"In enable_z_stack_active... Time: {time.time()}")
         self._start_time = start_time
         self._start_pos = start_pos
         self.z_steps = z_steps
         self.stack_params = stack_params
         self._z_stack_active = True
-        self.logger.info(f"Exiting enable_z_stack_active... Time: {time.time()}")
 
 
     def disable_z_stack_active(self, final_position):
-        self.logger.info(f"In disable_z_stack_active... Time: {time.time()}")
         self._final_position = final_position
         self._z_stack_active = False
-        self.logger.info(f"Exiting disable_z_stack_active... Time: {time.time()}")
 
     @lt.property
     def streaming_modes(self) -> Mapping[str, PiCamera2StreamingMode]:
@@ -220,11 +202,3 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                 stream_name="main",
             ),
         }
-
-    # @lt.action
-    # def start_continuous_capture(self, buffer_count: int):
-    #     self.logger.info(f"Printing memory buffer (?): {_memory_buffer}")
-
-    # @lt.action
-    # def stop_continuous_capture(self):
-    #     ...

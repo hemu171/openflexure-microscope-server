@@ -176,8 +176,6 @@ class ContinuousAutofocus(AutofocusThing):
                 self._cam.continuous_capture_new_frame.clear()
                 self.logger.info(f"---Stack (L3) 4.1--- Cleared continuous_capture_new_frame, Time: {time.time()}")
 
-
-
             # Create captures slice with lock
             with self._cam.capture_info_lock:
                 self.logger.info(f"---Stack (L4) 4.2--- Got capture_info_lock to assign captures at Time: {time.time()}")
