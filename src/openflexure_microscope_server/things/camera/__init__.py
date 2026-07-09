@@ -266,7 +266,6 @@ class BaseCamera(OFMThing, ABC):
             selected=self._background_detector_name,
             default=self._default_background_detector,
         )
-        gr4egergre
         return self
 
     def __exit__(

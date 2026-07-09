@@ -200,6 +200,14 @@ class OFMHandler(logging.Handler):
             self.handleError(record)
 
     @property
+    def log_history(self) -> list[dict]:
+        """Return the log history up to the maximum number of logs.
+
+        Order is reversed so most recent logs are at the top.
+        """
+        return list(reversed(self._log))
+
+    @property
     def get_formatted_log_history(self) -> str:
         """Return the log history as a formatted string.
 
