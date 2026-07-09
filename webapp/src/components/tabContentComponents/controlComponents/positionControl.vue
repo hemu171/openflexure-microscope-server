@@ -37,25 +37,31 @@ and zero position buttons. It also includes the d-pad.
                 @error="modalError"
               />
             </p>
-          <p>
-            <action-button
-              thing="stage"
-              action="set_zero_position"
-              submit-label="Set Home"
-              :can-terminate="false"
-              @finished="updatePosition"
-              @error="modalError"
-            />
-          </p>
-          <p>
-            <button
-              type="button"
-              class="uk-button uk-button-primary uk-width-1-1"
-              @click="moveToOrigin"
-            >
-              Move Home
-            </button>
-          </p>
+            <p>
+              <action-button
+                thing="stage"
+                action="set_zero_position"
+                submit-label="Set Home"
+                :can-terminate="false"
+                @finished="updatePosition"
+                @error="modalError"
+              />
+            </p>
+            <p>
+              <action-button
+                thing="stage"
+                action="move_to_origin"
+                :submit-label="'Move Home'"
+                :can-terminate="true"
+                :poll-interval="0.05"
+                :requires-confirmation="true"
+                :confirmation-message="'<b>Remove your sample before clicking OK</b><br><br>Move the stage to (0, 0, 0)?'"
+                @finished="moveComplete"
+                @error="modalError"
+              >
+              </action-button>
+            </p>
+          </form>
           <div class="uk-flex uk-flex-center uk-margin">
             <hr class="uk-divider-small" />
           </div>
