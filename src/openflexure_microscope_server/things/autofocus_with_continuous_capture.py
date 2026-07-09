@@ -177,7 +177,7 @@ class ContinuousAutofocus(AutofocusThing):
             if not frame_began:
                 self.logger.warning("Timed out waiting on event.set() for frames")
                 self._cam.continuous_capture_new_frame.clear()
-                continue
+                break
             
             else:
                 self._cam.continuous_capture_new_frame.clear()

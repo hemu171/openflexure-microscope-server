@@ -62,7 +62,8 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
     @exposure_time.setter
     def _set_exposure_time(self, value: int) -> None:
-        #self._exposure_time = 999_999  # By default for LED syncing, exposure time of the Pi camera should be maximised.
+        # Warning: hard-coding exposure time breaks camera calibration. Flat field correction will not work correctly.
+        ### self._exposure_time = 999_999  # By default for LED syncing, exposure time of the Pi camera should be maximised.
         self._exposure_time = value
         if self.streaming:
             with (self._streaming_picamera() as cam):  
