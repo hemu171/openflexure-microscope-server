@@ -82,13 +82,19 @@ class ContinuousAutofocus(AutofocusThing):
                 check_turning_points=stack_parameters.check_turning_points,
             )
 
-            if success or attempt >= stack_parameters.max_attempts:
+            if success:
                 break
-            # New statement allows smart_z_stack to retry if some motor thread setup delay meant the event flag timed out and exited with no captures.
+
             if not captures:
                 self.logger.warning("Stack attempt produced no captures; retrying from current position.")
+                if attempt >= stack_parameters.max_attempts:
+                    self.logger.error("MAx attempts reached with no captures - skipping this tile")
+                    return False, None
                 continue  # Skip reset_stack entirely, try again without a position to reset to
 
+            if attempt >= stack_parameters.max_attempts:
+                break
+            # New statement allows smart_z_stack to retry if some motor thread setup delay meant the event flag timed out and exited with no captures.
 
             # The z position of the first images in the previous attempt.
             initial_z_pos = captures[0].position["z"]
@@ -110,7 +116,13 @@ class ContinuousAutofocus(AutofocusThing):
                 capture_parameters=capture_parameters,
             )
 
-        return success, _get_capture_by_id(captures, sharpest_id).position["z"]
+        capture = _get_capture_by_id(captures, sharpest_id)
+        if capture is None:
+            self.logger.error("No valid capture found - tile failed")
+            # Scan_workflows says focus height should be None if not focussed
+            # Tile will be marked as background
+            return False, None
+        return success, capture.position["z"]
 
     def smart_z_stack(
         self,
@@ -193,6 +205,7 @@ class ContinuousAutofocus(AutofocusThing):
                         check_turning_points=check_turning_points
                     )
                     if result in ("success", "restart"):
+                        self.logger.info(f"Breaking smart_z_stack with result: {result}. Time: {time.time()}")
                         break
                     # If reached here the result was "continue"
 
@@ -260,6 +273,7 @@ class ContinuousAutofocus(AutofocusThing):
         from the calling action.
         """
         self._stage.move_absolute(z=initial_z_pos)
+        self.logger.info(f"Entering looping_autofocus. Time: {time.time()}")
         self.looping_autofocus(dz=autofocus_dz)
         
 
@@ -273,6 +287,8 @@ def _get_capture_by_id(captures: list[StackCaptureInfo], buffer_id: int) -> Stac
 
     :raises ValueError: if buffer_id does not match the buffer_id of any captures
     """
+    if not captures:
+        return None
     return captures[_get_capture_index_by_id(captures, buffer_id)]
 
 
