@@ -101,10 +101,10 @@ class PicameraStreamOutput(Output):
         if timestamp is None or self.encoder.firsttimestamp is None:
             frame_timestamp = None
         else:
-            # Reconstruct full CPU time of the frame in ns
+            # Reconstruct full CPU time of the frame in us
             timestamp += self.encoder.firsttimestamp
             # Convert to datetime
-            frame_timestamp = datetime.fromtimestamp(self.cpu_dt + timestamp / 1e9)
+            frame_timestamp = datetime.fromtimestamp(self.cpu_dt + timestamp / 1e6)
         self.stream.add_frame(frame, frame_timestamp)
 
 

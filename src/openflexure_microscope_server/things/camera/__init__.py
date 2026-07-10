@@ -16,7 +16,7 @@ from abc import ABC, abstractmethod
 from copy import deepcopy
 from datetime import datetime
 from types import TracebackType
-from typing import Any, Literal, Mapping, Optional, Self
+from typing import Any, Literal, Mapping, Optional, Self, Union, overload
 
 import numpy as np
 import piexif
@@ -223,7 +223,7 @@ class MJPEGStreamWithTimestamp(lt.outputs.MJPEGStream):
     rather than take the time it is added into the ring buffer.
     """
 
-    def add_frame(self, frame: bytes, timestamp: Optional[datetime]) -> None:
+    def add_frame(self, frame: bytes, timestamp: Optional[datetime] = None) -> None:
         """Add a JPEG to the MJPEG stream.
 
         Modify the standard function to have an option to send in the capture time.
@@ -250,12 +250,23 @@ class MJPEGStreamWithTimestamp(lt.outputs.MJPEGStream):
                 self.notify_new_frame, entry.index
             )
 
+
 class MJPEGStreamDescriptorWithTimestamp(lt.outputs.MJPEGStreamDescriptor):
     """Subclass the Labthings descriptor to return our own class."""
 
+    @overload
+    def __get__(self, obj: Literal[None], type: type | None = None) -> Self: ...
+
+    @overload
     def __get__(
-        self, obj: Optional[lt.Thing], type: type[lt.Thing] | None = None  # noqa: A002
-    ) -> MJPEGStreamWithTimestamp | Self:
+        self, obj: lt.Thing, type: type | None = None
+    ) -> MJPEGStreamWithTimestamp: ...
+
+    def __get__(
+        self,
+        obj: Optional[lt.Thing],
+        type: type[lt.Thing] | None = None,  # noqa: A002
+    ) -> Union[MJPEGStreamWithTimestamp | Self]:
         """Return our own MJPEG Stream with timestamp."""
         if obj is None:
             return self
