@@ -23,7 +23,9 @@ from typing import (
     overload,
 )
 
+import numpy as np
 from pydantic import BaseModel
+from scipy.optimize import curve_fit
 
 import labthings_fastapi as lt
 from labthings_fastapi.invocation_contexts import get_invocation_id
@@ -626,3 +628,39 @@ def save_invocation_logs(
             msg = record.getMessage()
             log_file.write(f"[{date_str}] [{level}] {msg}\n")
     return 0.0 if not logs else logs[-1].created
+
+
+def asymmetric_lorentzian(
+    x: np.ndarray,
+    a: float,
+    x0: float,
+    hwhm_left: float,
+    hwhm_right: float,
+    baseline: float,
+) -> np.ndarray:
+    """Generate an asymmetric lorentzian curve.
+
+    :param x: x coordinates to generate the curve from
+    :param a: Amplitude
+    :param x0: The centre of the peak in x
+    :param hwhm_left:
+    :param hwhm_right:
+    :param baseline:
+    :return: The y values for the curve
+    """
+    fwhm = np.where(x < x0, hwhm_left * 2, hwhm_right * 2)
+    return a * fwhm**2 / (fwhm**2 + (x - x0) ** 2) + baseline
+
+
+def fit_asymmetric_lorentzian(
+    x: np.ndarray, y: np.ndarray, estimate: list[float]
+) -> list[float]:
+    """Fit an asymmetric lorentzian to data.
+
+    :param x: Array of x values to fit
+    :param y: Array of y values to fit
+    :param estimate: A list of the estimated parameters a, x0, hwhm_left, hwhm_right,
+        and baseline. These are documented in ``asymmetric_lorentzian``.
+    """
+    params, _ = curve_fit(asymmetric_lorentzian, x, y, estimate)
+    return params
