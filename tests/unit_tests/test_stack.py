@@ -900,22 +900,23 @@ def test_invalid_capture_dir_raises(bad_path, error_type):
 
 
 @pytest.mark.parametrize(
-    ("pass_on", "expected_retry_flags"),
+    ("pass_on", "expected_attempts", "expected_success"),
     [
-        (1, [False]),
-        (2, [False, True]),
-        (3, [False, True, True]),
-        (4, [False, True, True]),  # stops after max_attempts
+        (1, [1], True),
+        (2, [1, 2], True),
+        (3, [1, 2, 3], True),
+        (4, [1, 2, 3], False),  # Only 1,2,3 as this as 3 is the maximum attempts.
     ],
 )
 def test_run_smart_stack_sets_retry_flag(
     pass_on,
-    expected_retry_flags,
+    expected_attempts,
+    expected_success,
     histo_scan_workflow,
     autofocus_thing,
     mocker,
 ):
-    """Test that the retry flag responds correctly to failed stacks."""
+    """Test that the attempt number iterates each failed stack."""
     scan_settings, _, _ = histo_scan_workflow.all_settings(RelativeDataPath("dummy"))
 
     # Set up returns from successful and failed stacks
@@ -941,27 +942,29 @@ def test_run_smart_stack_sets_retry_flag(
     )
     autofocus_thing.looping_autofocus = mocker.Mock()
 
-    autofocus_thing.run_smart_stack(
+    success, _ = autofocus_thing.run_smart_stack(
         stack_parameters=scan_settings.smart_stack_params,
         capture_parameters=scan_settings.capture_params,
         autofocus_parameters=scan_settings.autofocus_params,
     )
+    assert success == expected_success
 
     # Check that retry is set to True when appropriate
-    retry_flags = [call.kwargs["is_retry"] for call in mock_z_stack.call_args_list]
+    attempts = [call.kwargs["attempt"] for call in mock_z_stack.call_args_list]
 
-    assert retry_flags == expected_retry_flags
+    assert attempts == expected_attempts
 
 
 @pytest.mark.parametrize(
-    ("is_retry", "expected_undershoot"),
+    ("attempt", "expected_undershoot"),
     [
-        (False, 0),
-        (True, 3),
+        (1, 0),
+        (2, 3),
+        (3, 6),
     ],
 )
-def test_smart_z_stack_uses_retry_undershoot(
-    is_retry,
+def test_smart_z_stack_uses_increments_undershoot(
+    attempt,
     expected_undershoot,
     histo_scan_workflow,
     autofocus_thing,
@@ -979,7 +982,7 @@ def test_smart_z_stack_uses_retry_undershoot(
     autofocus_thing.smart_z_stack(
         stack_parameters=stack_params,
         check_turning_points=True,
-        is_retry=is_retry,
+        attempt=attempt,
     )
 
     expected_move = -(
