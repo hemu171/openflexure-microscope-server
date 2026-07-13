@@ -20,8 +20,7 @@
           :value="option"
           :checked="modelValue.includes(option)"
           @change="toggleOption(option)"
-        />
-        {{ option }}
+        />{{ option }}
       </label>
     </div>
   </div>
