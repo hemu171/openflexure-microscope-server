@@ -650,6 +650,7 @@ class AutofocusThing(lt.Thing):
     calibrated_autofocus_dz: Optional[int] = lt.setting(default=None, readonly=True)
     calibrated_stack_dz: Optional[int] = lt.setting(default=None, readonly=True)
 
+    @lt.action
     def calibrate_focus_range(self) -> tuple[int, int]:
         """Perform larger and larger focus sweeps until the peak is 1/5 of the sweep.
 
