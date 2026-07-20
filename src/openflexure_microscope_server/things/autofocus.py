@@ -20,6 +20,8 @@ from pydantic import BaseModel, Field, computed_field, field_validator, model_va
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
 
+from openflexure_microscope_server.utilities import fit_asymmetric_lorentzian
+
 from .camera import BaseCamera, CaptureParams
 from .stage import BacklashCompensation, BaseStage
 
@@ -645,6 +647,55 @@ class AutofocusThing(lt.Thing):
             "Looping autofocus couldn't converge on a focus location."
         )
 
+    calibrated_autofocus_dz: Optional[int] = lt.setting(default=None, readonly=True)
+    calibrated_stack_dz: Optional[int] = lt.setting(default=None, readonly=True)
+
+    @lt.action
+    def calibrate_focus_range(self) -> tuple[int, int]:
+        """Perform larger and larger focus sweeps until the peak is 1/5 of the sweep.
+
+        Sets the ``calibrated_autofocus_dz`` and ``calibrated_stack_dz`` settings.
+        """
+        peak_width = None
+        for dz in [i * 500 for i in range(1, 10)]:
+            self.logger.info(f"Sweeping with range {dz}")
+            fwhm, z_range = self._check_autofoucs_range(dz)
+            self.logger.info(f"Peak width estimated as {fwhm}")
+            if fwhm / z_range < 0.2:
+                self.logger.info("Peak width less than 20% of range. Confirming.")
+                # and again to check
+                fwhm_c, z_range_c = self._check_autofoucs_range(dz)
+                if fwhm_c / z_range_c < 0.2:
+                    self.logger.info("Confirmed.")
+                    peak_width = (fwhm + fwhm_c) / 2
+                    break
+                self.logger.info("Failed to confirm.")
+            else:
+                self.logger.info("Peak width greater than 20% of range.")
+
+        if peak_width is None:
+            raise RuntimeError("Couldn't estimate focus range")
+
+        self.calibrated_autofocus_dz = dz
+        # step size is 1/5 of the peak width rounded to the nearest 5 steps
+        self.calibrated_stack_dz = int(5 * round(peak_width / 25))
+        self.logger.info(f"Focus dz: {dz}; Stack dz {self.calibrated_stack_dz}")
+        return self.calibrated_autofocus_dz, self.calibrated_stack_dz
+
+    def _check_autofoucs_range(self, dz: int) -> tuple[float, float]:
+        """Run a looping autofocs, fit it, and report the fwhm and the measured z range.
+
+        :param dz: The dz value for the looping autofocus.
+        """
+        data = self.looping_autofocus(dz=dz)
+        jpeg_sizes = np.array(data[1])
+        pos_interp = np.array(data[0])
+        params = _fit_autofocus_sweep(pos_interp, jpeg_sizes)
+        z_range = float(pos_interp.max() - pos_interp.min())
+        fwhm = abs(params[2]) + abs(params[3])
+
+        return fwhm, z_range
+
     @lt.action
     def run_smart_stack(
         self,
@@ -1028,3 +1079,25 @@ def _count_turning_points(sharpnesses: np.ndarray) -> int:
     d_sharpnesses = d_sharpnesses[prominent]
     # count the sign changes
     return int(np.sum(d_sharpnesses[1:] * d_sharpnesses[:-1] < 0))
+
+
+def _fit_autofocus_sweep(pos_interp: np.ndarray, jpeg_sizes: np.ndarray) -> list[float]:
+    """Fit an asymmetric lorentzian to the autofocus curve.
+
+    :param pos_interp: The interpolated z positions.
+    :param jpeg_sizes: The jpeg sizes,
+    :return: the parameter list a, x0, hwhm_left, hwhm_right, and baseline. These are
+        documented in ``utilities.asymmetric_lorentzian``.
+    """
+    min_size = jpeg_sizes.min()
+    amplitude = jpeg_sizes.max() - min_size
+    half_max = amplitude / 2 + min_size
+
+    max_ind = np.argmax(jpeg_sizes)
+    centre = pos_interp[max_ind]
+    half_max_ind = np.argmin(np.abs(jpeg_sizes - half_max))
+    width = 2 * abs(centre - pos_interp[half_max_ind])
+
+    return fit_asymmetric_lorentzian(
+        pos_interp, jpeg_sizes, [amplitude, centre, width / 2, width / 2, min_size]
+    )
