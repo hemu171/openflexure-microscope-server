@@ -658,13 +658,20 @@ class AutofocusThing(lt.Thing):
         """
         peak_width = None
         for dz in [i * 500 for i in range(1, 10)]:
+            self.logger.info(f"Sweeping with range {dz}")
             fwhm, z_range = self._check_autofoucs_range(dz)
+            self.logger.info(f"Peak width estimated as {fwhm}")
             if fwhm / z_range < 0.2:
+                self.logger.info("Peak width less than 20% of range. Confirming.")
                 # and again to check
                 fwhm_c, z_range_c = self._check_autofoucs_range(dz)
                 if fwhm_c / z_range_c < 0.2:
+                    self.logger.info("Confirmed.")
                     peak_width = (fwhm + fwhm_c) / 2
                     break
+                self.logger.info("Failed to confirm.")
+            else:
+                self.logger.info("Peak width greater than 20% of range.")
 
         if peak_width is None:
             raise RuntimeError("Couldn't estimate focus range")
@@ -672,6 +679,7 @@ class AutofocusThing(lt.Thing):
         self.calibrated_autofocus_dz = dz
         # step size is 1/5 of the peak width rounded to the nearest 5 steps
         self.calibrated_stack_dz = int(5 * round(peak_width / 25))
+        self.logger.info(f"Focus dz: {dz}; Stack dz {self.calibrated_stack_dz}")
         return self.calibrated_autofocus_dz, self.calibrated_stack_dz
 
     def _check_autofoucs_range(self, dz: int) -> tuple[float, float]:
