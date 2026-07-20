@@ -281,10 +281,21 @@ class ScanPlanner:
         next_location = self._remaining_locations[0].xy_tuple
 
         # Each scanner defines its own method of choosing a representative nearby site
-        closest_pos = self.select_nearby_focus_site(next_location)
-        z = None if closest_pos is None else closest_pos[2]
+        z = self.predict_z_from_quadratic(next_location)
+
+        if z is None:
+            closest_pos = self.select_nearby_focus_site(next_location)
+            z = None if closest_pos is None else closest_pos[2]
 
         return next_location, z
+
+    def predict_z_from_quadratic(
+        self,
+        xy_pos: XYPos,
+        max_points: int = 20,
+        max_distance: Optional[float] = None,
+    ) -> Optional[int]:
+        return None
 
     def select_nearby_focus_site(self, next_location: XYPos) -> Optional[XYZPos]:
         """Return the focused site near xy_pos according to the tiebreak."""
@@ -420,6 +431,81 @@ class RectGridPlanner(ScanPlanner):
 
         # Pick the most recent nearby site
         return nearby_focus_locations[-1].xyz_tuple
+
+    def predict_z_from_quadratic(
+        self,
+        xy_pos: XYPos,
+        max_points: int = 20,
+        max_distance: Optional[float] = None,
+    ) -> Optional[int]:
+        """Estimate Z at xy_pos using a local quadratic surface fit.
+
+        Fits:
+            z = ax^2 + by^2 + cxy + dx + ey + f
+
+        Only nearby focused points are used.
+
+        :param xy_pos: XY position to predict.
+        :param max_points: Maximum number of points used in fit.
+        :param max_distance: Maximum XY distance for points used.
+        :return: Predicted Z or None if no reliable estimate is possible.
+        """
+        focused = self.focused_locations_xyz
+
+        # Need at least 14 points for the 6 coefficients
+        if len(focused) < 14:
+            return None
+
+        points = np.asarray(focused, dtype=float)
+        target = np.asarray(xy_pos, dtype=float)
+
+        distances = np.linalg.norm(points[:, :2] - target, axis=1)
+
+        if max_distance is None:
+            max_distance = max(self._dx, self._dy) * 3
+
+        nearby = points[distances <= max_distance]
+
+        if len(nearby) < 14:
+            return None
+
+        # Keep closest points
+        if len(nearby) > max_points:
+            order = np.argsort(np.linalg.norm(nearby[:, :2] - target, axis=1))
+            nearby = nearby[order[:max_points]]
+
+        # Work in local coordinates to avoid huge stage coordinates
+        origin = np.mean(nearby[:, :2], axis=0)
+
+        x = nearby[:, 0] - origin[0]
+        y = nearby[:, 1] - origin[1]
+        z = nearby[:, 2]
+
+        # z = ax² + by² + cxy + dx + ey + f
+        fit_column = np.column_stack(
+            (
+                x**2,
+                y**2,
+                x * y,
+                x,
+                y,
+                np.ones_like(x),
+            )
+        )
+
+        try:
+            coefficients, *_ = np.linalg.lstsq(fit_column, z, rcond=None)
+        except np.linalg.LinAlgError:
+            return None
+
+        a, b, c, d, e, f = coefficients
+
+        px = target[0] - origin[0]
+        py = target[1] - origin[1]
+
+        predicted_z = a * px**2 + b * py**2 + c * px * py + d * px + e * py + f
+
+        return int(round(predicted_z))
 
 
 class SmartSpiral(RectGridPlanner):
