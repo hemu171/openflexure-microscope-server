@@ -37,6 +37,7 @@ from openflexure_microscope_server.things.autofocus import (
 )
 from openflexure_microscope_server.things.background_detect import (
     ChannelDeviationLUV,
+    LuminanceDeviation,
 )
 from openflexure_microscope_server.things.camera import BaseCamera, CaptureParams
 from openflexure_microscope_server.things.camera_stage_mapping import CameraStageMapper
@@ -505,7 +506,12 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
     _settings_model = HistoScanSettingsModel
     _planner_cls = SmartSpiral
     # Thing Slots
-    _background_detector: ChannelDeviationLUV = lt.thing_slot()
+
+    # Directly target the ``bg_channel_deviations_luv`` as there are multiple detectors
+    # that are ``ChannelDeviationLUV`` or child classes of.
+    _background_detector: ChannelDeviationLUV = lt.thing_slot(
+        "bg_channel_deviations_luv"
+    )
 
     # Scan settings
 
@@ -726,6 +732,31 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
                 ),
             ]
         )
+
+
+class RainbowArtifactHistoScanWorkflow(HistoScanWorkflow):
+    """A workflow optimised for scanning Histopathology samples with rainbow artifacts.
+
+    This workflow automatically plans its own path around a sample spiralling out from
+    the centre position, scanning only where it detects sample. The background detect
+    is optimised for when empty areas of the sample show a rainbow effect from
+    coverslip issues.
+    """
+
+    display_name: str = lt.property(
+        default="Histo Scan (Rainbow Background)", readonly=True
+    )
+    ui_blurb: str = lt.property(
+        default=(
+            "This scan workflow is optimised for scanning H&E stained biopsies, where "
+            "empty areas of the sample have a rainbow artifact from coverslip issues. "
+            "It spirals out from the starting location, scanning only where it detects "
+            "sample. It also works well for many other flat, well-featured samples."
+        ),
+        readonly=True,
+    )
+
+    _background_detector: LuminanceDeviation = lt.thing_slot()
 
 
 class RegularGridSettingsModel(RectGridSettingsModel):
