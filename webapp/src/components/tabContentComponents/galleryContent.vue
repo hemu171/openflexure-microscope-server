@@ -260,7 +260,11 @@ export default {
     },
     showItem(itemData) {
       if (itemData.card_type === "Scan") {
-        if (itemData.dzi) {
+        // A scan is viewable if it has either a main stitched dzi, or (for
+        // z-stack scans) at least one per-depth dzi - see
+        // `ScanGalleryInfo.z_stack_dzis` and `galleryCard.vue`'s
+        // `viewerAvailable`.
+        if (itemData.dzi || itemData.z_stack_dzis?.length) {
           this.selectedItem = itemData;
           this.$refs.viewerModal.show();
         } else {

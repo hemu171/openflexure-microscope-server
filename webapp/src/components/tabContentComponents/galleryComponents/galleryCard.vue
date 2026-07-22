@@ -54,7 +54,7 @@
             @error="modalError"
           />
           <button
-            v-if="itemData.dzi"
+            v-if="itemData.dzi || itemData.z_stack_dzis?.length"
             class="uk-button uk-button-default uk-width-1-1"
             @click="requestViewer"
           >
@@ -74,7 +74,10 @@
           <li v-if="itemData.number_of_images < 2" class="warning-msg">
             Not enough images to stitch
           </li>
-          <li v-else-if="!itemData.dzi && itemData.stitch_available" class="alert-msg">
+          <li
+            v-else-if="!itemData.dzi && !itemData.z_stack_dzis?.length && itemData.stitch_available"
+            class="alert-msg"
+          >
             Interactive preview not available
           </li>
           <li v-else-if="!itemData.stitch_available" class="alert-msg">
@@ -128,9 +131,15 @@ export default {
     },
     /**
      * Return True if there is a viewer available for this card's data.
+     *
+     * For scans, this means either the main stitched DZI is available, or
+     * (failing that) at least one z-stack depth-level DZI is available (see
+     * `itemData.z_stack_dzis`, from `ScanGalleryInfo.z_stack_dzis`).
      */
     viewerAvailable() {
-      if (this.itemData.card_type === "Scan") return Boolean(this.itemData?.dzi);
+      if (this.itemData.card_type === "Scan") {
+        return Boolean(this.itemData?.dzi) || Boolean(this.itemData?.z_stack_dzis?.length);
+      }
       return true;
     },
   },

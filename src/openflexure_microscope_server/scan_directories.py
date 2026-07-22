@@ -36,6 +36,12 @@ SCAN_ZERO_PAD_DIGITS = 4
 
 STITCH_REGEX = re.compile(r"stitched\.jpe?g$")
 IMAGE_REGEX = re.compile(r"-?[0-9]+_-?[0-9]+\.jpe?g$")
+Z_STACK_DZI_REGEX = re.compile(r"_z(\d+)_stitched\.dzi$")
+"""Matches per-depth-level dzi files produced by a z-stack stitch, e.g.
+``scan_z00_stitched.dzi``. See
+`openflexure_stitching.pipeline.save_z_stack_stitches`. The captured group
+is the (zero-padded) depth index, used to sort the files shallowest-first.
+"""
 
 SCAN_DATA_FILENAME = "scan_data.json"
 SCAN_DATA_SCHEMA_VERSION = 2
@@ -55,6 +61,11 @@ class ScanGalleryInfo(BaseModel):
     number_of_images: int
     stitch_available: bool
     dzi: Optional[str]
+    z_stack_dzis: list[str] = []
+    """Per-depth-level dzi filenames from a z-stack stitch (see
+    `openflexure_stitching.pipeline.save_z_stack_stitches`), ordered from
+    shallowest to deepest. Empty if this scan has no z-stack stitch.
+    """
     thing: str = "smart_scan"
     card_type: Literal["Scan"] = "Scan"
 
@@ -537,13 +548,34 @@ class ScanDirectory:
         return [i for i in file_list if STITCH_REGEX.search(i)]
 
     def _extract_dzi_files(self, file_list: list[str]) -> list[str]:
-        """Extract files which match the naming convention for dzi_files.
+        """Extract files which match the naming convention for the main stitched dzi.
+
+        Excludes per-depth-level z-stack dzi files, see `_extract_z_stack_dzi_files`.
 
         :param file_list: The list of files to search.
 
         :returns: The list of files that match the naming convention for dzi_files
         """
-        return [i for i in file_list if i.endswith("dzi")]
+        return [
+            i
+            for i in file_list
+            if i.endswith("dzi") and not Z_STACK_DZI_REGEX.search(i)
+        ]
+
+    def _extract_z_stack_dzi_files(self, file_list: list[str]) -> list[str]:
+        """Extract per-depth-level dzi files from a z-stack stitch, sorted by depth.
+
+        These are named e.g. ``scan_z00_stitched.dzi``, ``scan_z01_stitched.dzi``
+        by `openflexure_stitching.pipeline.save_z_stack_stitches`.
+
+        :param file_list: The list of files to search.
+
+        :returns: The dzi filenames sorted from shallowest to deepest. Empty if
+            this scan has no z-stack stitch.
+        """
+        matches = ((i, Z_STACK_DZI_REGEX.search(i)) for i in file_list)
+        levels = [(int(m.group(1)), i) for i, m in matches if m is not None]
+        return [i for _level, i in sorted(levels)]
 
     def get_final_stitch_name(self) -> Optional[str]:
         """Return the filename for the final stitch (in the images dir).
@@ -597,6 +629,7 @@ class ScanDirectory:
         scan_images = self._extract_scan_images(scan_files)
         stitches = self._extract_final_stitches(scan_files)
         dzi_files = self._extract_dzi_files(scan_files)
+        z_stack_dzi_files = self._extract_z_stack_dzi_files(scan_files)
         number_of_images = len(scan_images)
         stitch_available = len(stitches) > 0
         dzi = None if not dzi_files else str(dzi_files[0])
@@ -616,6 +649,7 @@ class ScanDirectory:
             number_of_images=number_of_images,
             stitch_available=stitch_available,
             dzi=dzi,
+            z_stack_dzis=z_stack_dzi_files,
         )
 
     def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:
@@ -678,6 +712,7 @@ class ScanDirectory:
 
         # For each `filename.dzi` we need to skip the `filename_files` directory
         dzi_files = self._extract_dzi_files(self.get_scan_files())
+        dzi_files += self._extract_z_stack_dzi_files(self.get_scan_files())
         dzi_dirs = [dzi[:-4] + "_files" for dzi in dzi_files]
 
         with zipfile.ZipFile(zip_fname, mode="a") as scan_zip:

@@ -12,11 +12,12 @@
       </h2>
 
       <!-- Viewer -->
-      <div v-if="imageSource" id="viewer_container" class="viewer_container">
+      <div v-if="hasViewer" id="viewer_container" class="viewer_container">
         <OpenSeadragonViewer
           id="openseadragon"
           ref="openseadragon"
           :src="imageSource"
+          :z-stack="zStackSources"
           :brightness="brightness"
           :contrast="contrast"
           :saturation="saturation"
@@ -25,7 +26,7 @@
       </div>
 
       <!-- Controls -->
-      <div v-if="imageSource" class="viewer-controls">
+      <div v-if="hasViewer" class="viewer-controls">
         <div class="controlsContainer">
           <label>
             Brightness
@@ -56,6 +57,8 @@
 <script>
 import UIkit from "uikit";
 import OpenSeadragonViewer from "./openSeadragonViewer.vue";
+import { mapState } from "pinia";
+import { useSettingsStore } from "@/stores/settings.js";
 
 export default {
   name: "GalleryModal",
@@ -79,6 +82,7 @@ export default {
     };
   },
   computed: {
+    ...mapState(useSettingsStore, ["baseUri"]),
     imageSource() {
       if (this.selectedItem?.card_type === "Scan" && this.selectedItem?.dzi) {
         return `${this.baseUri}/data/smart_scan/${this.selectedItem.name}/images/${this.selectedItem.dzi}`;
@@ -89,6 +93,25 @@ export default {
         };
       }
       return null;
+    },
+    /**
+     * Ordered list of DZI urls for each depth level of a z-stack stitch
+     * (shallowest to deepest), or an empty array if this scan has no
+     * z-stack stitch. See `ScanGalleryInfo.z_stack_dzis` on the backend.
+     */
+    zStackSources() {
+      if (this.selectedItem?.card_type !== "Scan" || !this.selectedItem?.z_stack_dzis?.length) {
+        return [];
+      }
+      return this.selectedItem.z_stack_dzis.map(
+        (filename) =>
+          `${this.baseUri}/data/smart_scan/${this.selectedItem.name}/images/${filename}`,
+      );
+    },
+    // Whether there's anything at all to show - a main stitched dzi, or (for
+    // z-stack scans with no main dzi, like `thick`) at least one z-stack level.
+    hasViewer() {
+      return Boolean(this.imageSource) || this.zStackSources.length > 0;
     },
   },
   mounted() {
