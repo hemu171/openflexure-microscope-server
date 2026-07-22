@@ -728,6 +728,28 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
         )
 
 
+class RoseScanWorkflow(HistoScanWorkflow):
+    """A customised version of Histo Scan with RoseLab defaults."""
+
+    display_name: str = lt.property(default="Rose Scan", readonly=True)
+    ui_blurb: str = lt.property(
+        default=(
+            "Rose Scan is a customised Histo Scan workflow with "
+            "optimised default settings for Dr Gabriel's ROSE samples."
+        ),
+        readonly=True,
+    )
+
+    # Custom defaults
+    overlap: float = lt.setting(default=0.30, ge=0.1, le=0.7)
+    max_range: int = lt.setting(default=15000, ge=0)
+
+    equal_distances: bool = lt.setting(default=False)
+
+    stack_images_to_save: int = lt.setting(default=1, ge=1, le=9)
+    stack_dz: int = lt.setting(default=100, ge=10, le=400)
+
+
 class RegularGridSettingsModel(RectGridSettingsModel):
     """The settings for a scan with a regular grid of dx and dy for x_count, y_count steps.
 
