@@ -269,10 +269,12 @@ class ScanPlanner:
         # Ensure tuple for correct matching!
         return position in self._remaining_locations
 
+    _Z_PREDICTION_MAX_ERROR = 300
+
     def get_next_location_and_z_estimate(self) -> tuple[XYPos, Optional[int]]:
         """Return the next location to scan and its estimated z-position.
 
-        Note z-position may be None! This indicates that the current z, position
+        Note z-position may be None! This indicates that the current z-position
         should be used.
         """
         if self.scan_complete:
@@ -280,12 +282,47 @@ class ScanPlanner:
 
         next_location = self._remaining_locations[0].xy_tuple
 
-        # Each scanner defines its own method of choosing a representative nearby site
-        z = self.predict_z_from_quadratic(next_location)
+        predicted_z = self.predict_z_from_quadratic(next_location)
 
-        if z is None:
-            closest_pos = self.select_nearby_focus_site(next_location)
-            z = None if closest_pos is None else closest_pos[2]
+        closest_pos = self.select_nearby_focus_site(next_location)
+        nearest_z = None if closest_pos is None else closest_pos[2]
+
+        nearest_distance = None
+        if closest_pos is not None:
+            nearest_distance = np.linalg.norm(
+                np.asarray(next_location) - np.asarray(closest_pos[:2])
+            )
+
+        if predicted_z is None:
+            z = nearest_z
+            choice = "nearest"
+        elif (
+            nearest_z is not None
+            and abs(predicted_z - nearest_z) > self._Z_PREDICTION_MAX_ERROR
+        ):
+            z = nearest_z
+            choice = "nearest (prediction rejected)"
+        else:
+            z = predicted_z
+            choice = "quadratic"
+
+        LOGGER.warning(
+            "Z prediction: target_xy=%s | "
+            "quadratic_z=%s | "
+            "nearest_xy=%s nearest_z=%s nearest_distance=%.2f | "
+            "difference=%s | "
+            "chosen_z=%s (%s)",
+            next_location,
+            predicted_z,
+            None if closest_pos is None else closest_pos[:2],
+            nearest_z,
+            -1 if nearest_distance is None else nearest_distance,
+            None
+            if predicted_z is None or nearest_z is None
+            else abs(predicted_z - nearest_z),
+            z,
+            choice,
+        )
 
         return next_location, z
 
@@ -294,8 +331,9 @@ class ScanPlanner:
         xy_pos: XYPos,
         max_points: int = 20,
         max_distance: Optional[float] = None,
-    ) -> Optional[int]:
-        return None
+    ) -> Optional[int]:  # noqa
+        """Estimate Z at xy_pos using a local quadratic surface fit."""
+        raise NotImplementedError("Did you call the ScanPlanner base class?")
 
     def select_nearby_focus_site(self, next_location: XYPos) -> Optional[XYZPos]:
         """Return the focused site near xy_pos according to the tiebreak."""
@@ -466,6 +504,16 @@ class RectGridPlanner(ScanPlanner):
 
         nearby = points[distances <= max_distance]
 
+        LOGGER.warning(
+            "Quadratic Z fit: target_xy=%s | total_points=%d | nearby_points=%d | "
+            "used_points=%d | max_distance=%.1f",
+            xy_pos,
+            len(focused),
+            len(nearby),
+            len(nearby),
+            max_distance,
+        )
+
         if len(nearby) < 14:
             return None
 
@@ -504,6 +552,18 @@ class RectGridPlanner(ScanPlanner):
         py = target[1] - origin[1]
 
         predicted_z = a * px**2 + b * py**2 + c * px * py + d * px + e * py + f
+
+        predicted_values = fit_column @ coefficients
+        rmse = np.sqrt(np.mean((predicted_values - z) ** 2))
+
+        LOGGER.warning(
+            "Quadratic fit result: target_xy=%s | predicted_z=%.1f | rmse=%.2f | "
+            "coefficients=%s",
+            xy_pos,
+            predicted_z,
+            rmse,
+            coefficients,
+        )
 
         return int(round(predicted_z))
 
