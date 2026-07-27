@@ -54,12 +54,22 @@ AnyModel = Annotated[
 
 
 class LiveScanDetails(BaseModel):
-    """Details of ongoing scan used for the UI."""
+    """Details of ongoing scan used for the UI.
+
+    This is also used to populate the "current scan settings" info modal in the
+    scan tab, so it contains the workflow name and strings / dicts of the
+    workflow/stitching settings.
+    """
 
     name: str
     stitch_timestamp: Optional[float] = None
     image_count: int = 0
     scan_phase: Literal["Setup", "Scanning", "Stitching", "Complete"] = "Setup"
+    start_time: Optional[datetime] = None
+    workflow: Optional[str] = None
+    settings: Optional[dict[str, Any]] = None
+    stitching_settings: Optional[dict[str, Any]] = None
+    save_resolution: Optional[tuple[int, int]] = None
 
 
 class ActiveScanData(scan_directories.BaseScanData):
@@ -294,9 +304,22 @@ class SmartScanThing(OFMThing):
         """The details of any ongoing scan, or the previous scan if no scan ongoing."""
         if self._latest_scan_live_details is None:
             return None
-        # Update image count and stitch timestamp if scan is ongoing.
+        # Update image count and settings if scan is ongoing.
         if self._scan_data is not None:
             self._latest_scan_live_details.image_count = self._scan_data.image_count
+            self._latest_scan_live_details.workflow = self._scan_data.workflow
+            self._latest_scan_live_details.settings = (
+                self._scan_data.workflow_settings.model_dump(mode="json")
+            )
+            if self._scan_data.stitching_settings is not None:
+                self._latest_scan_live_details.stitching_settings = (
+                    self._scan_data.stitching_settings.model_dump(mode="json")
+                )
+            else:
+                self._latest_scan_live_details.stitching_settings = None
+            self._latest_scan_live_details.save_resolution = (
+                self._scan_data.save_resolution
+            )
 
         # Use walrus operator to not need to read filesystem timestamp twice
         if (stitch_time := self.latest_preview_stitch_time) is not None:
@@ -326,7 +349,8 @@ class SmartScanThing(OFMThing):
             workflow.check_before_start(scan_name)
             self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
             self._latest_scan_live_details = LiveScanDetails(
-                name=self.ongoing_scan.name
+                name=self.ongoing_scan.name,
+                start_time=datetime.now(),
             )
             self._run_scan(workflow)
             # Save any final messages.
