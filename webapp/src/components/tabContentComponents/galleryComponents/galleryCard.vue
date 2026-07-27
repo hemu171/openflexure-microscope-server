@@ -77,7 +77,10 @@
           <li v-else-if="!itemData.dzi && itemData.stitch_available" class="alert-msg">
             Interactive preview not available
           </li>
-          <li v-else-if="!itemData.stitch_available" class="alert-msg">
+          <li
+            v-else-if="itemData.card_type === 'Scan' && !itemData.stitch_available"
+            class="alert-msg"
+          >
             High quality stitch not available
           </li>
         </ul>
