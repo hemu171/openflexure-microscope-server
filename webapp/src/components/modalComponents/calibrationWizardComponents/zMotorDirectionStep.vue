@@ -12,43 +12,46 @@
         <span>Turn z motor</span>
       </button>
     </div>
-    <p>Which way does the z gear turn?</p>
-    <!-- Direction selection -->
-    <div class="uk-margin uk-flex">
-      <!-- Anti-clockwise column -->
-      <div class="uk-width-1-2 dir-option">
-        <img
-          src="/direction_AC.png"
-          alt="Anti-clockwise"
-          class="dir-image clickable"
-          @click="reportDirection('anti-clockwise')"
-        />
 
-        <button
-          class="uk-button uk-button-default uk-width-1-1 uk-button-primary"
-          type="button"
-          @click="reportDirection('anti-clockwise')"
-        >
-          Anti-clockwise
-        </button>
-      </div>
+    <div :style="{ visibility: hasJogged ? 'visible' : 'hidden' }">
+      <p>Which way does the z gear turn?</p>
+      <!-- Direction selection -->
+      <div class="uk-margin uk-flex">
+        <!-- Anti-clockwise column -->
+        <div class="uk-width-1-2 dir-option">
+          <img
+            src="/direction_AC.png"
+            alt="Anti-clockwise"
+            class="dir-image clickable"
+            @click="reportDirection('anti-clockwise')"
+          />
 
-      <!-- Clockwise column -->
-      <div class="uk-width-1-2 dir-option">
-        <img
-          src="/direction_CW.png"
-          alt="Clockwise"
-          class="dir-image clickable"
-          @click="reportDirection('clockwise')"
-        />
+          <button
+            class="uk-button uk-button-default uk-width-1-1 uk-button-primary"
+            type="button"
+            @click="reportDirection('anti-clockwise')"
+          >
+            Anti-clockwise
+          </button>
+        </div>
 
-        <button
-          class="uk-button uk-button-default uk-width-1-1 uk-button-primary"
-          type="button"
-          @click="reportDirection('clockwise')"
-        >
-          Clockwise
-        </button>
+        <!-- Clockwise column -->
+        <div class="uk-width-1-2 dir-option">
+          <img
+            src="/direction_CW.png"
+            alt="Clockwise"
+            class="dir-image clickable"
+            @click="reportDirection('clockwise')"
+          />
+
+          <button
+            class="uk-button uk-button-default uk-width-1-1 uk-button-primary"
+            type="button"
+            @click="reportDirection('clockwise')"
+          >
+            Clockwise
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -65,6 +68,7 @@ export default {
       jogIntervalId: null,
       jogDistance: 100,
       jogTime: 300,
+      hasJogged: false,
     };
   },
 
@@ -75,6 +79,8 @@ export default {
   methods: {
     jogZ(pointerEvent) {
       if (pointerEvent.button !== 0) return;
+
+      this.hasJogged = true;
 
       if (this.jogIntervalId) {
         clearInterval(this.jogIntervalId);
