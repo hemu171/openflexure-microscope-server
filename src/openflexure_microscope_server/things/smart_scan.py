@@ -304,22 +304,9 @@ class SmartScanThing(OFMThing):
         """The details of any ongoing scan, or the previous scan if no scan ongoing."""
         if self._latest_scan_live_details is None:
             return None
-        # Update image count and settings if scan is ongoing.
+        # Update image count and stitch timestamp if scan is ongoing.
         if self._scan_data is not None:
             self._latest_scan_live_details.image_count = self._scan_data.image_count
-            self._latest_scan_live_details.workflow = self._scan_data.workflow
-            self._latest_scan_live_details.settings = (
-                self._scan_data.workflow_settings.model_dump(mode="json")
-            )
-            if self._scan_data.stitching_settings is not None:
-                self._latest_scan_live_details.stitching_settings = (
-                    self._scan_data.stitching_settings.model_dump(mode="json")
-                )
-            else:
-                self._latest_scan_live_details.stitching_settings = None
-            self._latest_scan_live_details.save_resolution = (
-                self._scan_data.save_resolution
-            )
 
         # Use walrus operator to not need to read filesystem timestamp twice
         if (stitch_time := self.latest_preview_stitch_time) is not None:
@@ -500,6 +487,22 @@ class SmartScanThing(OFMThing):
                 raise RuntimeError(
                     "Couldn't run scan, images directory was not created."
                 )
+
+            # Populate static workflow & stitching settings at start
+            if self._latest_scan_live_details is not None:
+                self._latest_scan_live_details.workflow = self._scan_data.workflow
+                self._latest_scan_live_details.settings = (
+                    self._scan_data.workflow_settings.model_dump(mode="json")
+                )
+                self._latest_scan_live_details.stitching_settings = (
+                    self._scan_data.stitching_settings.model_dump(mode="json")
+                    if self._scan_data.stitching_settings is not None
+                    else None
+                )
+                self._latest_scan_live_details.save_resolution = (
+                    self._scan_data.save_resolution
+                )
+                self._latest_scan_live_details.scan_phase = "Scanning"
 
             self.ongoing_scan.save_scan_data(self._scan_data)
             workflow.pre_scan_routine(self._scan_data.workflow_settings)
