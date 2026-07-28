@@ -2,7 +2,7 @@
 
 Do not reuse this component until we remove global listeners for move.
 
-This component shows themotor positions in a closed accordion along with the move
+This component shows the motor positions in a closed accordion along with the move
 and zero position buttons. It also includes the d-pad.
 -->
 <template>
