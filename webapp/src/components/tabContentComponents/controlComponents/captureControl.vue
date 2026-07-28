@@ -2,11 +2,11 @@
   <div id="captureControl">
     <p><b>Image Capture</b></p>
 
-    <label for="saveLocation">Save captured images to:</label>
+    <label for="saveLocation">On capture:</label>
 
-    <select id="saveLocation" v-model="saveLocation" class="uk-select">
-      <option value="gallery">Gallery</option>
-      <option value="download">Downloads</option>
+    <select id="saveLocation" v-model="saveLocation" class="uk-select uk-width-1-1">
+      <option value="gallery">Save to gallery</option>
+      <option value="download">Download</option>
     </select>
 
     <div class="uk-margin">
