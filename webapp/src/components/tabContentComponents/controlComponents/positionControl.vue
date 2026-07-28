@@ -23,43 +23,39 @@ and zero position buttons. It also includes the d-pad.
             />
             <icon-button icon="sync_alt" @click="updatePosition" />
           </div>
-          <p>
-            <action-button
-              ref="moveButton"
-              thing="stage"
-              action="move_absolute"
-              :submit-data="setPosition"
-              :submit-label="'Move'"
-              :can-terminate="true"
-              :poll-interval="0.05"
-              @finished="moveComplete"
-              @error="modalError"
-            />
-          </p>
-          <p>
-            <action-button
-              thing="stage"
-              action="set_zero_position"
-              submit-label="Set Home"
-              :can-terminate="false"
-              @finished="updatePosition"
-              @error="modalError"
-            />
-          </p>
-          <p>
-            <action-button
-              thing="stage"
-              action="move_to_origin"
-              :submit-label="'Move Home'"
-              :can-terminate="true"
-              :poll-interval="0.05"
-              :requires-confirmation="true"
-              :confirmation-message="'<b>Remove your sample before continuing</b><br><br>Move the stage to (0, 0, 0)?'"
-              @finished="moveComplete"
-              @error="modalError"
-            >
-            </action-button>
-          </p>
+          <action-button
+            ref="moveButton"
+            class="uk-margin"
+            thing="stage"
+            action="move_absolute"
+            :submit-data="setPosition"
+            :submit-label="'Move'"
+            :can-terminate="true"
+            :poll-interval="0.05"
+            @finished="moveComplete"
+            @error="modalError"
+          />
+          <action-button
+            class="uk-margin"
+            thing="stage"
+            action="set_zero_position"
+            submit-label="Set Home"
+            :can-terminate="false"
+            @finished="updatePosition"
+            @error="modalError"
+          />
+          <action-button
+            class="uk-margin"
+            thing="stage"
+            action="move_to_origin"
+            :submit-label="'Move Home'"
+            :can-terminate="true"
+            :poll-interval="0.05"
+            :requires-confirmation="true"
+            :confirmation-message="'<b>Remove your sample before continuing</b><br><br>Move the stage to (0, 0, 0)?'"
+            @finished="moveComplete"
+            @error="modalError"
+          />
           <div class="uk-flex uk-flex-center uk-margin">
             <hr class="uk-divider-small" />
           </div>

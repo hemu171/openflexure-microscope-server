@@ -1,5 +1,5 @@
 <template>
-  <div class="uk-margin-remove uk-padding-remove">
+  <div class="uk-padding-remove">
     <button
       ref="actionButton"
       type="button"
