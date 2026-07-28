@@ -11,57 +11,55 @@ and zero position buttons. It also includes the d-pad.
       <li class="uk-closed">
         <a class="uk-accordion-title" href="#">Position</a>
         <div class="uk-accordion-content">
-          <form>
-            <!-- Text boxes to set and view position -->
-            <div class="input-and-buttons-container">
-              <input
-                v-for="(_v, key) in setPosition"
-                :key="`setPosition_${key}`"
-                v-model="setPosition[key]"
-                class="uk-form-small numeric-setting-line-input"
-                type="number"
-                @keyup.enter="startMoveTask"
-              />
-              <icon-button icon="sync_alt" @click="updatePosition" />
-            </div>
-            <p>
-              <action-button
-                ref="moveButton"
-                thing="stage"
-                action="move_absolute"
-                :submit-data="setPosition"
-                :submit-label="'Move'"
-                :can-terminate="true"
-                :poll-interval="0.05"
-                @finished="moveComplete"
-                @error="modalError"
-              />
-            </p>
-            <p>
-              <action-button
-                thing="stage"
-                action="set_zero_position"
-                submit-label="Set Home"
-                :can-terminate="false"
-                @finished="updatePosition"
-                @error="modalError"
-              />
-            </p>
-            <p>
-              <action-button
-                thing="stage"
-                action="move_to_origin"
-                :submit-label="'Move Home'"
-                :can-terminate="true"
-                :poll-interval="0.05"
-                :requires-confirmation="true"
-                :confirmation-message="'<b>Remove your sample before clicking OK</b><br><br>Move the stage to (0, 0, 0)?'"
-                @finished="moveComplete"
-                @error="modalError"
-              >
-              </action-button>
-            </p>
-          </form>
+          <!-- Text boxes to set and view position -->
+          <div class="input-and-buttons-container">
+            <input
+              v-for="(_v, key) in setPosition"
+              :key="`setPosition_${key}`"
+              v-model="setPosition[key]"
+              class="uk-form-small numeric-setting-line-input"
+              type="number"
+              @keyup.enter="startMoveTask"
+            />
+            <icon-button icon="sync_alt" @click="updatePosition" />
+          </div>
+          <p>
+            <action-button
+              ref="moveButton"
+              thing="stage"
+              action="move_absolute"
+              :submit-data="setPosition"
+              :submit-label="'Move'"
+              :can-terminate="true"
+              :poll-interval="0.05"
+              @finished="moveComplete"
+              @error="modalError"
+            />
+          </p>
+          <p>
+            <action-button
+              thing="stage"
+              action="set_zero_position"
+              submit-label="Set Home"
+              :can-terminate="false"
+              @finished="updatePosition"
+              @error="modalError"
+            />
+          </p>
+          <p>
+            <action-button
+              thing="stage"
+              action="move_to_origin"
+              :submit-label="'Move Home'"
+              :can-terminate="true"
+              :poll-interval="0.05"
+              :requires-confirmation="true"
+              :confirmation-message="'<b>Remove your sample before continuing</b><br><br>Move the stage to (0, 0, 0)?'"
+              @finished="moveComplete"
+              @error="modalError"
+            >
+            </action-button>
+          </p>
           <div class="uk-flex uk-flex-center uk-margin">
             <hr class="uk-divider-small" />
           </div>
