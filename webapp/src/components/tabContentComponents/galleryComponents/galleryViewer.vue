@@ -11,6 +11,11 @@
         </button>
       </h2>
 
+      <span v-if="selectedItem.card_type === 'Scan'" class="scan-info">
+          Images: {{ selectedItem.gallery_info.number_of_images }}
+          | Duration: {{ selectedItem.gallery_info.duration }}s
+      </span>
+
       <!-- Viewer -->
       <div v-if="imageSource" id="viewer_container" class="viewer_container">
         <OpenSeadragonViewer
@@ -145,6 +150,13 @@ input[type="range"] {
 
 #viewer-modal-title {
   flex: 0 0 auto;
+}
+
+.scan-info {
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: normal;
+  margin-bottom: 0.1rem;
 }
 
 .controlsContainer {
