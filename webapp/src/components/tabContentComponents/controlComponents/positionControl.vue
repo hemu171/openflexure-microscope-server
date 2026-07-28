@@ -9,7 +9,7 @@ and zero position buttons. It also includes the d-pad.
   <div>
     <ul uk-accordion="multiple: true">
       <li class="uk-closed">
-        <a class="uk-accordion-title" href="#"><b>Position</b></a>
+        <a class="uk-accordion-title" href="#">Position</a>
         <div class="uk-accordion-content">
           <!-- Text boxes to set and view position -->
           <div class="input-and-buttons-container">
@@ -193,9 +193,5 @@ export default {
 .numeric-setting-line-input::-webkit-outer-spin-button,
 .numeric-setting-line-input::-webkit-inner-spin-button {
   appearance: none;
-}
-
-.uk-accordion-title {
-  color: inherit;
 }
 </style>
