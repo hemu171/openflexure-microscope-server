@@ -2,14 +2,14 @@
 
 Do not reuse this component until we remove global listeners for move.
 
-This component shows themotor positions in a closed accordion along with the move
+This component shows the motor positions in a closed accordion along with the move
 and zero position buttons. It also includes the d-pad.
 -->
 <template>
   <div>
     <ul uk-accordion="multiple: true">
       <li class="uk-closed">
-        <a class="uk-accordion-title" href="#">Position</a>
+        <a class="uk-accordion-title" href="#"><b>Position</b></a>
         <div class="uk-accordion-content">
           <!-- Text boxes to set and view position -->
           <div class="input-and-buttons-container">
@@ -193,5 +193,9 @@ export default {
 .numeric-setting-line-input::-webkit-outer-spin-button,
 .numeric-setting-line-input::-webkit-inner-spin-button {
   appearance: none;
+}
+
+.uk-accordion-title {
+  color: inherit;
 }
 </style>
