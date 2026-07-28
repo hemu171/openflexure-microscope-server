@@ -36,14 +36,30 @@ and zero position buttons. It also includes the d-pad.
               @error="modalError"
             />
           </p>
-          <action-button
-            thing="stage"
-            action="set_zero_position"
-            submit-label="Zero Coordinates"
-            :can-terminate="false"
-            @finished="updatePosition"
-            @error="modalError"
-          />
+          <p>
+            <action-button
+              thing="stage"
+              action="set_zero_position"
+              submit-label="Set Home"
+              :can-terminate="false"
+              @finished="updatePosition"
+              @error="modalError"
+            />
+          </p>
+          <p>
+            <action-button
+              thing="stage"
+              action="move_to_origin"
+              :submit-label="'Move Home'"
+              :can-terminate="true"
+              :poll-interval="0.05"
+              :requires-confirmation="true"
+              :confirmation-message="'<b>Remove your sample before continuing</b><br><br>Move the stage to (0, 0, 0)?'"
+              @finished="moveComplete"
+              @error="modalError"
+            >
+            </action-button>
+          </p>
           <div class="uk-flex uk-flex-center uk-margin">
             <hr class="uk-divider-small" />
           </div>
@@ -60,6 +76,7 @@ import ActionButton from "../../labThingsComponents/actionButton.vue";
 import iconButton from "@/components/genericComponents/iconButton.vue";
 import stageControlButtons from "./stageControlButtons.vue";
 import { eventBus } from "../../../eventBus.js";
+import modalMixin from "../../../mixins/modalMixins.js";
 
 export default {
   name: "PaneControl",
@@ -69,6 +86,8 @@ export default {
     iconButton,
     stageControlButtons,
   },
+
+  mixins: [modalMixin],
 
   data: function () {
     return {

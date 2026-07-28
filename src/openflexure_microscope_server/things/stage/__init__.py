@@ -305,6 +305,21 @@ class BaseStage(lt.Thing):
                 **self._apply_axis_direction(kwargs),
             )
 
+    @lt.action
+    def move_to_origin(
+        self,
+        block_cancellation: bool = False,
+        backlash_compensation: Optional[BacklashCompensation] = None,
+    ) -> None:
+        """Move to position (0,0,0), calling move_absolute."""
+        self.move_absolute(
+            block_cancellation=block_cancellation,
+            backlash_compensation=backlash_compensation,
+            x=0,
+            y=0,
+            z=0,
+        )
+
     def _hardware_move_absolute(
         self,
         block_cancellation: bool = False,
