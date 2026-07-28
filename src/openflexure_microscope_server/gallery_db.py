@@ -13,7 +13,7 @@ GALLERY_DB_SCHEMA_VERSION = 1
 GALLERY_DB_NAME = "gallery.db"
 
 
-class OFMGalleryBase(orm.DeclarativeBase):
+class OFMGalleryBase(orm.MappedAsDataclass, orm.DeclarativeBase):
     """Create a base class for all ofm gallery databases.
 
     This is required by sqlalchemy, it will not allow tables to directly subclass
@@ -64,7 +64,9 @@ class GalleryEntry(OFMGalleryBase):
     thumbnail_b64: orm.Mapped[str | None] = orm.mapped_column(default=None)
     """The base64 thumbnail if ``thumbnail_source`` is "://blob". """
 
-    gallery_added_data: orm.Mapped[dict] = orm.mapped_column(sa.JSON)
+    gallery_added_data: orm.Mapped[dict] = orm.mapped_column(
+        sa.JSON, default_factory=dict
+    )
     """Extra data added by the gallery UI.
 
     This should not be changed server side, or affect the hash.
@@ -72,7 +74,7 @@ class GalleryEntry(OFMGalleryBase):
 
 
 def _new_gallery_db_engine(db_file: str) -> sa.Engine:
-    """Create a new databse engine with the correct schema ther the Gallery.
+    """Create a new database engine with the correct schema for the Gallery.
 
     Note that no migration yet exists as this is on the first schema.
     """
@@ -104,7 +106,20 @@ class OFMGalleryDBEngine(ABC):
         self._data_dir = data_dir
         db_file = os.path.join(data_dir, GALLERY_DB_NAME)
         self._engine = _new_gallery_db_engine(db_file)
-        self.sync_db_with_file_sytstem()
+        self.sync_db_with_file_system()
+
+    @contextmanager
+    def session(self, write: bool) -> Iterator[orm.Session]:
+        """Yield a database session. Commit on completion, rollback on error."""
+        with orm.Session(self._engine) as session:
+            try:
+                yield session
+                if write:
+                    session.commit()
+            except:
+                if write:
+                    session.rollback()
+                raise
 
     def sync_db_with_file_system(self) -> None:
         """Sync the database with the file system.
@@ -112,23 +127,36 @@ class OFMGalleryDBEngine(ABC):
         This is run when the microscope first loads. It can also be manually called if
         the data is changed on disk. It shouldn't be needed in other situations.
         """
-        # TODO
+        fs_items = self._list_all_items_on_file_system()
+        unchecked_db_items = {entry.path: entry for entry in self.get_all()}
 
-    @contextmanager
-    def session(self) -> Iterator[sa.Session]:
-        """Yeild a database session. Commit on completion, rollback on error."""
-        with sa.Session(self._engine) as session:
-            try:
-                yield session
-                session.commit()
-            except:
-                # Rollback on unhandled error
-                session.rollback()
-                raise
+        with self.session(write=True) as session:
+            for fs_item in fs_items:
+                if fs_item not in unchecked_db_items:
+                    session.add(self._generate_entry(fs_item))
+                    continue
+
+                # Pop form unchecked as we are now checking the item
+                db_item = unchecked_db_items.pop(fs_item)
+                expected_hash = self._hash(fs_item)
+
+                if db_item.hash != expected_hash:
+                    session.merge(
+                        self._generate_entry(
+                            fs_item, gallery_added_data=db_item.gallery_added_data
+                        )
+                    )
+
+            # Remove any items from database that are no longer on disk
+            for item in unchecked_db_items.values():
+                session.delete(item)
 
     @abstractmethod
     def _list_all_items_on_file_system(self) -> list[str]:
-        """List all the items on this file system."""
+        """List all the items on this file system.
+
+        :return: A list of paths.
+        """
 
     @abstractmethod
     def _hash(self, path: str) -> str:
@@ -142,6 +170,19 @@ class OFMGalleryDBEngine(ABC):
             unchanged.
         """
 
+    @abstractmethod
+    def _generate_entry(
+        self, path: str, gallery_added_data: Optional[dict] = None
+    ) -> GalleryEntry:
+        """Create a GalleryEntry for an item based on the data on disk.
+
+        :param path: The normalised relative posixpath for the item to hash.
+        :param gallery_added_data: Any data added ny the gallery, this can be used to
+            persist gallery added data even if item is modified on disk.
+
+        :return: A GalleryEntry for the item.
+        """
+
     def get(self, path: str) -> Optional[GalleryEntry]:
         """Get a single item from the gallery database.
 
@@ -149,13 +190,21 @@ class OFMGalleryDBEngine(ABC):
 
         :return: The GalleryEntry that matches the path, or None if nothing matches.
         """
-        with self.session() as session:
+        with self.session(write=False) as session:
             return session.get(GalleryEntry, path)
+
+    def get_all(self) -> list[GalleryEntry]:
+        """Get a list of all Gallery Entries."""
+        with self.session(write=False) as session:
+            return list(session.scalars(sa.select(GalleryEntry)))
 
     @abstractmethod
     def add(self, item: GalleryEntry) -> None:
-        """Add an item to the gallery database."""
+        """Add an item to the gallery database.
+
+        This should be called when an item is added to disk.
+        """
 
     @abstractmethod
     def delete(self, path: str) -> None:
-        """Delete an item from the gallery database."""
+        """Delete an item from the gallery database and the disk."""
