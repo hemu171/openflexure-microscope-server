@@ -91,7 +91,16 @@ export default {
     const { stop } = useIntersectionObserver(
       this.$refs.streamDisplay,
       ([{ isIntersecting }]) => {
+        if (isIntersecting === this.isVisible) {
+          return;
+        }
         this.isVisible = isIntersecting;
+        // Let interested listeners (e.g. keyboard jog handling in App.vue) know
+        // whether this stream is actually visible on screen.
+        eventBus.emit("globalStreamVisibilityChanged", {
+          streamId: this.streamId,
+          isVisible: isIntersecting,
+        });
       },
       { threshold: 0.0 },
     );
@@ -129,6 +138,14 @@ export default {
     // Kill the Intersection Observer
     if (this.stopIntersectionObserver) {
       this.stopIntersectionObserver();
+    }
+
+    // Make sure nothing is left thinking this (now gone) stream is still visible
+    if (this.isVisible) {
+      eventBus.emit("globalStreamVisibilityChanged", {
+        streamId: this.streamId,
+        isVisible: false,
+      });
     }
 
     // Unregister the event bus listener
