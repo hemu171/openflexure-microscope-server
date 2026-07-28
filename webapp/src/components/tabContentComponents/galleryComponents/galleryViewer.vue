@@ -5,11 +5,11 @@
         <h2 id="viewer-modal-title" class="uk-modal-title">
           {{ selectedItem.name }}
         </h2>
-          
+
         <!-- Scan information -->
         <span v-if="selectedItem.card_type === 'Scan'" class="scan-info">
-            Images: {{ selectedItem.number_of_images }}
-            | Duration: {{ selectedItem.duration }}s
+          Images: {{ selectedItem.number_of_images }} | Duration:
+          {{ formatDuration(selectedItem.duration) }}
         </span>
 
         <!-- Fullscreen and close buttons -->
@@ -22,7 +22,7 @@
             <span class="material-symbols-outlined">fullscreen</span>
           </button>
         </div>
-      </div>    
+      </div>
 
       <!-- Viewer -->
       <div v-if="imageSource" id="viewer_container" class="viewer_container">
@@ -69,6 +69,7 @@
 <script>
 import UIkit from "uikit";
 import OpenSeadragonViewer from "./openSeadragonViewer.vue";
+import { formatDuration } from "@/js_utils/formatter.mjs";
 
 export default {
   name: "GalleryModal",
@@ -120,6 +121,8 @@ export default {
     }
   },
   methods: {
+    formatDuration,
+
     show() {
       UIkit.modal(this.$refs.viewerModal).show();
     },
