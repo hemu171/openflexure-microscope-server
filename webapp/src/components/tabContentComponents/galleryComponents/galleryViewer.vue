@@ -8,7 +8,7 @@
 
         <!-- Scan information -->
         <span v-if="selectedItem.card_type === 'Scan'" class="scan-info">
-          Images: {{ selectedItem.gallery_info.number_of_images }} | Duration:
+          {{ selectedItem.gallery_info.number_of_images }} images | Duration:
           {{ formatDuration(selectedItem.gallery_info.duration) }}
         </span>
 
