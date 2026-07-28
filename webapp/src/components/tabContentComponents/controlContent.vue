@@ -33,6 +33,6 @@ export default {
 
 <style scoped>
 .control-component {
-  width: 160px;
+  width: 180px;
 }
 </style>
