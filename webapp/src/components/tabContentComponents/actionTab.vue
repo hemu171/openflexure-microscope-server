@@ -46,7 +46,7 @@ component to set the `taskId` and `taskUrl` props back to `null`, returning the 
 mode.
 -->
 <template>
-  <div ref="actionTab" uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
+  <ResizableSidebar storage-key="actionTabSidebar">
     <div class="control-component uk-padding-small">
       <div v-if="!taskStarted" class="uk-padding-small">
         <slot name="controls"></slot>
@@ -85,10 +85,13 @@ mode.
         <slot name="task-info"></slot>
       </div>
     </div>
-    <div class="main-view uk-width-expand uk-height-1-1">
-      <slot></slot>
-    </div>
-  </div>
+
+    <template #content>
+      <div class="main-view uk-width-expand uk-height-1-1">
+        <slot></slot>
+      </div>
+    </template>
+  </ResizableSidebar>
 </template>
 
 <script>
@@ -96,6 +99,7 @@ import actionLogDisplay from "../labThingsComponents/actionLogDisplay.vue";
 import MiniStreamDisplay from "../genericComponents/miniStreamDisplay.vue";
 import ActionButton from "../labThingsComponents/actionButton.vue";
 import { useIntersectionObserver } from "@vueuse/core";
+import ResizableSidebar from "../genericComponents/resizableSidebar.vue";
 
 export default {
   name: "ActionTab",
@@ -104,6 +108,7 @@ export default {
     actionLogDisplay,
     MiniStreamDisplay,
     ActionButton,
+    ResizableSidebar,
   },
 
   props: {
@@ -224,6 +229,9 @@ export default {
 
 <style scoped>
 .control-component {
-  width: 33%;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  box-sizing: border-box;
 }
 </style>
