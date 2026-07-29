@@ -17,6 +17,7 @@
 <script>
 import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
+import { eventBus } from "../../eventBus.js";
 import { mapState } from "pinia";
 
 const ONE_PIXEL_FALLBACK = "data:image/PNG;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
@@ -66,8 +67,19 @@ export default {
     const { stop } = useIntersectionObserver(
       this.$refs.streamDisplay,
       ([{ isIntersecting }]) => {
+        const visibilityChanged = isIntersecting !== this.isVisible;
+
         // Always update local visibility instantly
         this.isVisible = isIntersecting;
+
+        // Let interested listeners (e.g. keyboard jog handling in App.vue) know
+        // whether this stream is actually visible on screen.
+        if (visibilityChanged) {
+          eventBus.emit("globalStreamVisibilityChanged", {
+            streamId: this.streamId,
+            isVisible: isIntersecting,
+          });
+        }
 
         // Clear any previous pending timers to prevent ghost fires
         clearTimeout(this.observerTimeout);
@@ -95,6 +107,15 @@ export default {
       this.stopIntersectionObserver();
     }
     this.store.removeStream(this.streamId);
+
+    // Make sure nothing is left thinking this (now gone) stream is still visible
+    if (this.isVisible) {
+      eventBus.emit("globalStreamVisibilityChanged", {
+        streamId: this.streamId,
+        isVisible: false,
+      });
+    }
+
     // Override img source to single pixel and drop MJPEG stream
     const imgElement = this.$refs["click-frame"];
     if (imgElement) {
