@@ -296,7 +296,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
             full_path = os.path.join(self._data_dir, filename)
             if os.path.isfile(full_path) and _file_is_capture(filename):
                 # Normalise to posix to keep database consistent across OSes
-                normalised_path = self._fullpath_to_normpath(full_path)
+                normalised_path = self.fullpath_to_normpath(full_path)
                 captures.append(normalised_path)
         return captures
 
@@ -314,7 +314,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
             this is slow. Instead hash just enough information about the item is
             unchanged.
         """
-        st = os.stat(self._normpath_to_fullpath(path))
+        st = os.stat(self.normpath_to_fullpath(path))
 
         h = hashlib.blake2b(digest_size=8)
         h.update(st.st_size.to_bytes(8, "little"))
@@ -332,7 +332,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
 
         :return: A GalleryEntry for the item.
         """
-        st = os.stat(self._normpath_to_fullpath(path))
+        st = os.stat(self.normpath_to_fullpath(path))
         return GalleryEntry(
             path=path,
             hash=self._hash(path),
@@ -342,10 +342,6 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
             thumbnail_source=path,
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
-
-    def delete(self, path: str) -> None:
-        """Delete an item from the gallery database and the disk."""
-        # TODO
 
     def _mounted_path(self, path: str) -> str:
         """Return the mount point for the normalised path.
@@ -448,15 +444,18 @@ class BaseCamera(OFMThing, ABC):
             raise RuntimeError("Gallery engine has not been created yet.")
         return self._gallery_db_engine
 
-    def delete_all_gallery_items(self) -> None:  # TODO: Remove and use database engine
+    def delete_all_gallery_items(self) -> None:
         """Delete all the captures on the microscope.
 
         Use with extreme caution.
         """
-        for capture in self._all_captures():
+        for path in self.gallery_db_engine.get_all_paths():
             lt.raise_if_cancelled()
-            self.logger.info(f"Deleting: {capture}")
-            os.remove(capture)
+            self.logger.info(f"Deleting: {path}")
+            fullpath = self.gallery_db_engine.normpath_to_fullpath(path)
+            os.remove(fullpath)
+            # Remove the database entry too
+            self.gallery_db_engine.delete(path)
 
     def get_gallery_bulk_actions(self) -> list[ActionButton]:
         """Return the bulk gallery actions for cameras.
@@ -487,6 +486,7 @@ class BaseCamera(OFMThing, ABC):
 
         try:
             os.remove(full_path)
+            self.gallery_db_engine.delete(name)
         except IOError as e:
             self.logger.warning(f"Failed to delete {name}.")
             raise HTTPException(
