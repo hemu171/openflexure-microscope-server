@@ -1,13 +1,17 @@
 """Defines the database used by Things providing data to the gallery."""
 
 import os
+import posixpath
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
-from datetime import datetime
-from typing import Iterator, Optional
+from pathlib import PureWindowsPath
+from typing import Any, Iterator, Optional
 
 import sqlalchemy as sa
+from pydantc import BaseModel
 from sqlalchemy import orm
+
+import labthings_fastapi as lt
 
 GALLERY_DB_SCHEMA_VERSION = 1
 GALLERY_DB_NAME = "gallery.db"
@@ -42,27 +46,21 @@ class GalleryEntry(OFMGalleryBase):
     Each gallery providing Thing can choose its own hashing method.
     """
 
-    created: orm.Mapped[datetime] = orm.mapped_column()
+    created: orm.Mapped[float] = orm.mapped_column()
     """The created time.
 
     This is separated from gallery_info so it can be used for sorting and filtering."""
 
-    modified: orm.Mapped[datetime] = orm.mapped_column()
-    """The created time.
+    modified: orm.Mapped[float] = orm.mapped_column()
+    """The modifiedtime.
 
     This is separated from gallery_info so it can be used for sorting and filtering."""
-
-    card_type: orm.Mapped[str] = orm.mapped_column()
-    """Name of the card type for the UI so it can interpret the metadata."""
 
     gallery_info: orm.Mapped[dict] = orm.mapped_column(sa.JSON)
-    """The information that is shared with the gallery for the card."""
+    """Card type specific information that is shared with the gallery."""
 
     thumbnail_source: orm.Mapped[str | None] = orm.mapped_column(default=None)
-    """Either the path on disk (relative to the base data dir) or "://blob". """
-
-    thumbnail_b64: orm.Mapped[str | None] = orm.mapped_column(default=None)
-    """The base64 thumbnail if ``thumbnail_source`` is "://blob". """
+    """The path on disk (relative to the base data dir) or None for no thumbnail."""
 
     gallery_added_data: orm.Mapped[dict] = orm.mapped_column(
         sa.JSON, default_factory=dict
@@ -71,6 +69,45 @@ class GalleryEntry(OFMGalleryBase):
 
     This should not be changed server side, or affect the hash.
     """
+
+
+# Developer note: This model largley duplicates the structure of the GalleryEntry.
+# It is used to provide a document API. It also explicitly includes the name of the
+# Thing which is needed by the UI but should not be stored in the database as it would
+# cause issues if the thing name is updated and the data is migrated.
+# It contains extra information such as the url for deleting the file.
+class GalleryEntryModel(BaseModel):
+    """The data required for each entry in the gallery."""
+
+    path: str
+    """The mounted path for this entry."""
+
+    thing: str
+    """The name of the thing that created this object."""
+
+    delete_endpoint: str
+    """The endpoint for deleting this item with a DELETE request.
+
+    This is relative to the base URI
+    """
+
+    created: float
+    """The created time."""
+
+    modified: float
+    """The modified time."""
+
+    card_type: str
+    """Name of the card type for the UI so it can interpret the metadata."""
+
+    gallery_info: dict[str, Any]
+    """Card type specific information that is shared with the gallery."""
+
+    thumbnail_source: Optional[str]
+    """The path on disk (relative to the base data dir) or None for no thumbnail."""
+
+    gallery_added_data: dict[str, Any]
+    """Extra data added by the gallery UI."""
 
 
 def _new_gallery_db_engine(db_file: str) -> sa.Engine:
@@ -101,9 +138,14 @@ def _new_gallery_db_engine(db_file: str) -> sa.Engine:
 class OFMGalleryDBEngine(ABC):
     """A database engine that can be subclassed for different Gallery providers."""
 
-    def __init__(self, data_dir: str) -> None:
-        """Initialise the database engine."""
+    def __init__(self, data_dir: str, thing: lt.Thing) -> None:
+        """Initialise the database engine.
+
+        :param data_dir: The directory of the data.
+        :param thing: The thing that is managing this data source.
+        """
         self._data_dir = data_dir
+        self._thing = thing
         db_file = os.path.join(data_dir, GALLERY_DB_NAME)
         self._engine = _new_gallery_db_engine(db_file)
         self.sync_db_with_file_system()
@@ -120,6 +162,21 @@ class OFMGalleryDBEngine(ABC):
                 if write:
                     session.rollback()
                 raise
+
+    def _fullpath_to_normpath(self, fullpath: str) -> str:
+        """Convert the abs native path to the relative posix path for the database.
+
+        The database requires normalised POSIX paths.
+        """
+        rel = os.path.relpath(fullpath, self._data_dir)
+        # Use PureWindowsPath's as_posix function as it is reliable across OS at
+        # turning both windows paths and linux paths into posix.
+        return posixpath.normpath(PureWindowsPath(rel).as_posix())
+
+    def _normpath_to_fullpath(self, normpath: str) -> str:
+        """Convert the relative posix path from the database to the abs native path."""
+        native_path = os.path.normpath(normpath)
+        return os.path.join(self._data_dir, native_path)
 
     def sync_db_with_file_system(self) -> None:
         """Sync the database with the file system.
@@ -150,6 +207,35 @@ class OFMGalleryDBEngine(ABC):
             # Remove any items from database that are no longer on disk
             for item in unchecked_db_items.values():
                 session.delete(item)
+
+    def get(self, path: str) -> Optional[GalleryEntry]:
+        """Get a single item from the gallery database.
+
+        :param path: The normalised relative posixpath for the item to hash.
+
+        :return: The GalleryEntry that matches the path, or None if nothing matches.
+        """
+        with self.session(write=False) as session:
+            return session.get(GalleryEntry, path)
+
+    def get_all(self) -> list[GalleryEntry]:
+        """Get a list of all Gallery Entries."""
+        with self.session(write=False) as session:
+            return list(session.scalars(sa.select(GalleryEntry)))
+
+    def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
+        """Convert GalleryEntry to GalleryEntryModel."""
+        return GalleryEntryModel(
+            path=self._mounted_path(entry.path),  # TODO create function
+            thing=self._thing.name,
+            delete_endpoint=self._delete_endpoint(entry.path),  # TODO create function
+            created=entry.created,
+            modified=entry.modified,
+            card_type=self.card_type,  # TODO create
+            gallery_info=entry.gallery_info,
+            thumbnail_source=entry.thumbnail_source,
+            gallery_added_data=entry.gallery_added_data,
+        )
 
     @abstractmethod
     def _list_all_items_on_file_system(self) -> list[str]:
@@ -183,23 +269,8 @@ class OFMGalleryDBEngine(ABC):
         :return: A GalleryEntry for the item.
         """
 
-    def get(self, path: str) -> Optional[GalleryEntry]:
-        """Get a single item from the gallery database.
-
-        :param path: The normalised relative posixpath for the item to hash.
-
-        :return: The GalleryEntry that matches the path, or None if nothing matches.
-        """
-        with self.session(write=False) as session:
-            return session.get(GalleryEntry, path)
-
-    def get_all(self) -> list[GalleryEntry]:
-        """Get a list of all Gallery Entries."""
-        with self.session(write=False) as session:
-            return list(session.scalars(sa.select(GalleryEntry)))
-
     @abstractmethod
-    def add(self, item: GalleryEntry) -> None:
+    def add(self, path: str) -> None:
         """Add an item to the gallery database.
 
         This should be called when an item is added to disk.
