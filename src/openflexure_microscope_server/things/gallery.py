@@ -5,12 +5,14 @@ the Things that capture the Data. This thing just provides a unified way for the
 front end to access the data.
 """
 
-from typing import Any, Mapping, Optional, Protocol, Self, cast, runtime_checkable
-
-from pydantic import BaseModel
+from typing import Mapping, Optional, Protocol, Self, cast, runtime_checkable
 
 import labthings_fastapi as lt
 
+from openflexure_microscope_server.gallery_db import (
+    GalleryEntryModel,
+    OFMGalleryDBEngine,
+)
 from openflexure_microscope_server.things import OFMThing
 from openflexure_microscope_server.ui import ActionButton
 
@@ -32,10 +34,9 @@ class GalleryCompatibleThing(Protocol):
     # Ensure it is an OFMThing:
     show_data_in_gallery: bool
 
-    gallery_data_schema: type[BaseModel]
-
     # Ignore D102: No docstrings for the protocol.
-    def get_data_for_gallery(self) -> list[BaseModel]: ...  # noqa: D102
+    @property
+    def gallery_db_engine(self) -> OFMGalleryDBEngine: ...  # noqa: D102
 
     def delete_all_gallery_items(self) -> None: ...  # noqa: D102
 
@@ -49,7 +50,7 @@ class GalleryThing(lt.Thing):
 
     _gallery_providing_things: Optional[dict[str, GalleryCompatibleThing]] = None
     _card_types: Optional[list[str]] = None
-    _card_type_map: dict[str, str] = {}
+    _card_type_map: Optional[dict[str, str]] = None
 
     @property
     def gallery_providing_things(self) -> Mapping[str, GalleryCompatibleThing]:
@@ -90,42 +91,64 @@ class GalleryThing(lt.Thing):
         self._gallery_providing_things = cast(
             dict[str, GalleryCompatibleThing], gallery_providers
         )
-        self._set_card_types(self._gallery_providing_things)
 
     def _set_card_types(
         self, gallery_providers: dict[str, GalleryCompatibleThing]
     ) -> None:
         """Find the card types from each provider.
 
+        This is not called on __enter__ as it can only be called once all
+
         :param gallery_providers: The dictionary of gallery providing things. If card
             data cannot be extracted for a Thing it will be popped from the provider
             dictionary.
         """
         card_types: list[str] = []
+        card_type_map: dict[str, str] = {}
         # cache initial list of keys as it may change in the loop
         keys = list(gallery_providers.keys())
         for key in keys:
-            card_schema = gallery_providers[key].gallery_data_schema.schema()
-            props = card_schema["properties"]
-            if "card_type" not in props or "const" not in props["card_type"]:
+            db_engine = gallery_providers[key].gallery_db_engine
+            if not hasattr(db_engine, "card_type"):
                 self.logger.error(
-                    f"Data from {key} cannot be shown in gallery as data card doesn't "
-                    "have a static card_type."
+                    f"Data from {key} cannot be shown in gallery as database engine "
+                    " doesn'thave a static card_type."
                 )
                 gallery_providers.pop(key)
                 continue
-            card_type = props["card_type"]["const"]
+            card_type = db_engine.card_type
             if card_type not in card_types:
                 card_types.append(card_type)
-            self._card_type_map[key] = card_type
+            card_type_map[key] = card_type
 
+        self._card_type_map = card_type_map
         self._card_types = card_types
+
+    @property
+    def card_type_map(self) -> dict[str, str]:
+        """A mapping from thing name to card type."""
+        # Card type map is not set on __enter__ as it requires the db_engine to be
+        # initalised on each Thing. Instead it is cached on first call.
+        if self._card_type_map is None:
+            if self._gallery_providing_things is None:
+                raise RuntimeError(
+                    "Cannot access card_type_map before server has started."
+                )
+            # Card types sets both self._card_types and self._card_type_map
+            self._set_card_types(self._gallery_providing_things)
+        return self._card_type_map
 
     @lt.property
     def card_types(self) -> list[str]:
         """Names for the card types in the gallery."""
+        # Card types is not set on __enter__ as it requires the db_engine to be
+        # initalised on each Thing. Instead it is cached on first call.
         if self._card_types is None:
-            raise RuntimeError("Cannot access card_types before server has started.")
+            if self._gallery_providing_things is None:
+                raise RuntimeError(
+                    "Cannot access card_types before server has started."
+                )
+            self._set_card_types(self._gallery_providing_things)
         return self._card_types
 
     # Cache result after first call.
@@ -142,7 +165,7 @@ class GalleryThing(lt.Thing):
         return self._bulk_actions
 
     @lt.property
-    def list_data(self) -> list[dict[str, Any]]:
+    def list_data(self) -> list[GalleryEntryModel]:
         """List the data from all registered things.
 
         Currently only works with `smart_scan` as the UI cards are not customisable.
@@ -152,10 +175,9 @@ class GalleryThing(lt.Thing):
         """
         data_list = []
         for thing in self.gallery_providing_things.values():
+            db_engine = thing.gallery_db_engine
             try:
-                data_list += [
-                    model.model_dump() for model in thing.get_data_for_gallery()
-                ]
+                data_list += db_engine.get_all_entries_as_base_model()
             except Exception as e:
                 # If any of the providers errors producing a list, log the exception
                 # and continue.
@@ -166,7 +188,7 @@ class GalleryThing(lt.Thing):
     def delete_all_data(self, card_types: list[str]) -> None:
         """Delete all the gallery data on this microscope with the given card types."""
         for thing in self.gallery_providing_things.values():
-            thing_card_type = self._card_type_map.get(thing.name)
+            thing_card_type = self.card_type_map.get(thing.name)
             if thing_card_type in card_types:
                 try:
                     thing.delete_all_gallery_items()

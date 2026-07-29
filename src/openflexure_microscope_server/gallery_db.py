@@ -8,10 +8,12 @@ from pathlib import PureWindowsPath
 from typing import Any, Iterator, Optional
 
 import sqlalchemy as sa
-from pydantc import BaseModel
+from pydantic import BaseModel
 from sqlalchemy import orm
 
 import labthings_fastapi as lt
+
+from openflexure_microscope_server.things import RelativeDataPath
 
 GALLERY_DB_SCHEMA_VERSION = 1
 GALLERY_DB_NAME = "gallery.db"
@@ -138,6 +140,10 @@ def _new_gallery_db_engine(db_file: str) -> sa.Engine:
 class OFMGalleryDBEngine(ABC):
     """A database engine that can be subclassed for different Gallery providers."""
 
+    # When subclassing these should be defined
+    card_type: str
+    gallery_info_model: BaseModel
+
     def __init__(self, data_dir: str, thing: lt.Thing) -> None:
         """Initialise the database engine.
 
@@ -185,7 +191,7 @@ class OFMGalleryDBEngine(ABC):
         the data is changed on disk. It shouldn't be needed in other situations.
         """
         fs_items = self._list_all_items_on_file_system()
-        unchecked_db_items = {entry.path: entry for entry in self.get_all()}
+        unchecked_db_items = {entry.path: entry for entry in self.get_all_entries()}
 
         with self.session(write=True) as session:
             for fs_item in fs_items:
@@ -218,22 +224,41 @@ class OFMGalleryDBEngine(ABC):
         with self.session(write=False) as session:
             return session.get(GalleryEntry, path)
 
-    def get_all(self) -> list[GalleryEntry]:
+    def get_all_entries(self) -> list[GalleryEntry]:
         """Get a list of all Gallery Entries."""
         with self.session(write=False) as session:
             return list(session.scalars(sa.select(GalleryEntry)))
 
+    def get_all_entries_as_base_model(self) -> list[GalleryEntryModel]:
+        """Get a list of entries as a base model for the API."""
+        return [self.entry_to_base_model(entry) for entry in self.get_all_entries()]
+
+    def add(self, path: str | RelativeDataPath) -> None:
+        """Add an item to the gallery database.
+
+        This should be called when an item is added to disk.
+        """
+        if isinstance(path, RelativeDataPath) and self._thing != path._saving_thing:
+            # This item was saved in the directory of a different Thing.
+            raise RuntimeError(
+                f"Cannot add {path.root} to database as it is saved in the wrong "
+                "directory"
+            )
+        normpath = path.root if isinstance(path, RelativeDataPath) else path
+        with self.session(write=True) as session:
+            session.add(self._generate_entry(normpath))
+
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
         return GalleryEntryModel(
-            path=self._mounted_path(entry.path),  # TODO create function
+            path=self._mounted_path(entry.path),
             thing=self._thing.name,
-            delete_endpoint=self._delete_endpoint(entry.path),  # TODO create function
+            delete_endpoint=self._delete_endpoint(entry.path),
             created=entry.created,
             modified=entry.modified,
-            card_type=self.card_type,  # TODO create
-            gallery_info=entry.gallery_info,
-            thumbnail_source=entry.thumbnail_source,
+            card_type=self.card_type,
+            gallery_info=entry.gallery_info,  # TODO validate/coerce based on base model
+            thumbnail_source=self._mounted_path(entry.thumbnail_source),
             gallery_added_data=entry.gallery_added_data,
         )
 
@@ -270,12 +295,16 @@ class OFMGalleryDBEngine(ABC):
         """
 
     @abstractmethod
-    def add(self, path: str) -> None:
-        """Add an item to the gallery database.
+    def delete(self, path: str) -> None:
+        """Delete an item from the gallery database and the disk."""
 
-        This should be called when an item is added to disk.
+    @abstractmethod
+    def _mounted_path(self, path: str) -> str:
+        """Return the mount point for the normalised path.
+
+        This may be the mount point for an entry or another file in the data directory.
         """
 
     @abstractmethod
-    def delete(self, path: str) -> None:
-        """Delete an item from the gallery database and the disk."""
+    def _delete_endpoint(self, path: str) -> str:
+        """Return the endpoint for deleting an entry (relative to the base URL)."""
