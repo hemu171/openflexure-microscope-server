@@ -16,6 +16,7 @@
     @response="actionResponse"
     @error="modalError"
     @finished="actionFinished"
+    @button-modal-closed="actionModalClosed"
   />
 </template>
 
@@ -37,7 +38,7 @@ export default {
     },
   },
 
-  emits: ["started", "response", "finished", "requestUpdate"],
+  emits: ["started", "response", "finished", "requestUpdate", "actionModalClosed"],
 
   methods: {
     /**
@@ -75,6 +76,9 @@ export default {
      */
     actionFinished: function () {
       this.$emit("finished");
+    },
+    actionModalClosed() {
+      this.$emit("actionModalClosed");
     },
   },
 };

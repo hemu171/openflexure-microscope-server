@@ -52,6 +52,7 @@
             :button-primary="false"
             :modal-progress="true"
             @error="modalError"
+            @button-modal-closed="stitchFinished"
           />
           <button
             v-if="itemData.dzi"
@@ -139,6 +140,9 @@ export default {
   },
 
   methods: {
+    stitchFinished() {
+      this.$emit("update-requested");
+    },
     formatDate(timestamp) {
       // Multiply by 1000 as JS uses ms not s
       let d = new Date(timestamp * 1000);
