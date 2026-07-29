@@ -106,7 +106,6 @@ import EndpointButton from "../../labThingsComponents/endpointButton.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
-import { eventBus } from "../../../eventBus.js";
 
 // Export main app
 export default {
@@ -151,7 +150,7 @@ export default {
     formatDate,
     formatDuration,
     stitchFinished() {
-      eventBus.emit("globalRefreshGallery");
+      this.$emit("update-requested");
     },
     requestViewer() {
       // Notify parent that thumbnail was clicked
