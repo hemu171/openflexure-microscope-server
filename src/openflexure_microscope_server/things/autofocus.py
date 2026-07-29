@@ -745,14 +745,19 @@ class AutofocusThing(lt.Thing):
             metadata
         :param stack_parameters: a SmartStackParams object holding stack parameters
         """
+        saved = 0
+        save_times = []
         sharpest_index = _get_capture_index_by_id(captures, sharpest_id)
         slice_to_save = stack_parameters.slice_to_save(sharpest_index)
 
         # Loop through the range, saving each capture to disk
         for capture in captures[slice_to_save]:
+            t_start = time.time()
             path = capture_parameters.images_dir.join(capture.filename)
             self._cam.save_from_memory(path=path, buffer_id=capture.buffer_id)
-
+            save_times.append((time.time() - t_start, saved))
+            saved+=1
+        LOGGER.info(f"Save times: {save_times}. Time: {time.time()}")
         self._cam.clear_buffers()
         return sharpest_index
 

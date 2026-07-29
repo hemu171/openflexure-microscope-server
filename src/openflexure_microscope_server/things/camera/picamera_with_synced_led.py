@@ -35,7 +35,11 @@ class SyncedPiCameraV2(StreamingPiCamera2):
 
         self._z_stack_active = False # Not in a z-stack until autofocus tells us
         self._led_flash_duration_us = 300 # Autoset value to 300 microseconds for the flash duration. Free to change.
-        self._continuous_capture_buffer_length = 27 # We expect to capture, at most, 25 frames in the 1.2 seconds for a motor move.
+
+        # We expect to capture, at most, 25 frames in the 1.2 seconds for a motor move.
+        # Memory is no longer an issue since we save downsampled resolution into memory buffer now. 
+        # Set to 35 as some stacks exceed 27.
+        self._continuous_capture_buffer_length = 35 
 
         # Objects used by Threads
         self.continuous_capture_info: list[StackCaptureInfo] = []
@@ -93,38 +97,41 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         # Prevent program below here from running if z-stack not happening 
         if not self._z_stack_active:
             return
-
-        self.logger.info(f"New frame received at time: {time.time()}")
         
         # Calculate z-position when frame was captured
         estimated_position = self.get_estimated_position(frame_time, self._start_time, self.z_steps)
         
         # Grab the image from the "main" stream before JPEG processing
         image = request.make_image("main")
-        # Must provide current position and frame_time in datetime format to metadata. Other metadata is missing but isn't affecting scans.
-        buffer_id = self._memory_buffer.add_image(
-            image=image,
-            metadata={
-                "things_states": {
-                    "stage": {
-                        "position": estimated_position, 
-                    },
-                "camera_stage_mapping": {
-                    "image_to_stage_displacement_matrix": self._metadata_im_to_stage_matrix, 
-                    "image_resolution": self._metadata_im_resolution
-                    },
-                },
-                "capture_time": current_time.timestamp(),
-                "timezone": current_time.astimezone().utcoffset(),
-                "make": "OpenFlexure",
-                "model": "OpenFlexure Microscope",
-            },
-            mode="standard",  # Not 100% sure if this is right, or if it matters
-            buffer_max=self._continuous_capture_buffer_length 
-        )
 
-        # Using the capture info lock, append the new frame information to the StackCaptureInfo list
         with self.capture_info_lock:
+            # Re-check under the lock: disable_z_stack_active may have run while this
+            # frame was being decoded from the request. Dropping it here keeps the memory buffer and the
+            # capture list consistent with the stack that has just been evaluated.
+            if not self._z_stack_active:
+                return
+
+            # Must provide current position and frame_time in datetime format to metadata. Other metadata is missing but isn't affecting scans.
+            buffer_id = self._memory_buffer.add_image(
+                image=image,
+                metadata={
+                    "things_states": {
+                        "stage": {
+                            "position": estimated_position, 
+                        },
+                    "camera_stage_mapping": {
+                        "image_to_stage_displacement_matrix": self._metadata_im_to_stage_matrix, 
+                        "image_resolution": self._metadata_im_resolution
+                        },
+                    },
+                    "capture_time": current_time.timestamp(),
+                    "timezone": current_time.astimezone().utcoffset(),
+                    "make": "OpenFlexure",
+                    "model": "OpenFlexure Microscope",
+                },
+                mode="continuous_stack",  # Saved images are downsampled to 2x2 boxes, so add downsampled images to memory buffer to save memory
+                buffer_max=self._continuous_capture_buffer_length 
+            )
             self.continuous_capture_info.append(
                 StackCaptureInfo(
                     buffer_id=buffer_id,
@@ -132,8 +139,11 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                     sharpness=self.focus_fom,
                 )
             )
+
             if len(self.continuous_capture_info) > self._continuous_capture_buffer_length:
-                self.logger.info(f"Warning: continuous_capture_info list length exceeded max buffer length: {self._continuous_capture_buffer_length}")
+                # The oldest image has been cleared from buffer by now, so we need to clear its StackCaptureInfo
+                self.continuous_capture_info.pop(0)
+                self.logger.debug(f"Warning: continuous_capture_info list length exceeded max buffer length: {self._continuous_capture_buffer_length}")
 
         # Set event flag to tell the autofocus while loop that a new frame is available 
         self.continuous_capture_new_frame.set() 
@@ -184,17 +194,20 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             z_steps: motor steps used to schedule z-move
             stack_params: SmartStackParams for this move. Used to get motor speed.
         """
-        self._start_time = start_time
-        self._start_pos = start_pos
-        self.z_steps = z_steps
-        self.stack_params = stack_params
-        # Enable extra processing in frame callback
-        self._z_stack_active = True
+        with self.capture_info_lock:
+            self._start_time = start_time
+            self._start_pos = start_pos
+            self.z_steps = z_steps
+            self.stack_params = stack_params
+            # Enable extra processing in frame callback
+            self._z_stack_active = True
 
 
-    def disable_z_stack_active(self, final_position) -> None:
-        self._final_position = final_position # Final position not yet used, but available if needed in future
-        self._z_stack_active = False
+    def disable_z_stack_active(self, final_position=None) -> None:
+        if final_position is not None:
+            self._final_position = final_position # Final position not yet used, but available if needed in future
+        with self.capture_info_lock:
+            self._z_stack_active = False
 
     @lt.property
     def streaming_modes(self) -> Mapping[str, PiCamera2StreamingMode]:
@@ -223,6 +236,14 @@ class SyncedPiCameraV2(StreamingPiCamera2):
                 bit_depth=10,
                 use_lores_as_preview=True,
             ),
+            "continuous_stack": PiCamera2StreamingMode(
+                description="Half-resolution main stream for continuous z-stacks.",
+                main_resolution=(1640, 1232),
+                lores_resolution=(320, 240),
+                sensor_mode_resolution=(3280, 2464),
+                bit_depth=10,
+                use_lores_as_preview=True,
+            ),
         }
 
     @lt.property
@@ -246,6 +267,12 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             "quick": PiCamera2CaptureMode(
                 description="Capture without altering the stream settings.",
                 streaming_mode=None,
+                stream_name="main",
+            ),
+            "continuous_stack": PiCamera2CaptureMode(
+                description="Half-resolution frames buffered during continuous z-stacks.",
+                save_resolution=(1640, 1232),
+                streaming_mode="continuous_stack",
                 stream_name="main",
             ),
         }

@@ -57,7 +57,7 @@ class ContinuousAutofocus(AutofocusThing):
         stack_parameters: SmartStackParams,
         capture_parameters: CaptureParams,
         autofocus_parameters: AutofocusParams,
-    ) -> tuple[bool, int]:
+    ) -> tuple[bool, Optional[int]]:
         """Run a smart stack.
 
         A smart stack captures images offset in z, testing whether the sharpest image
@@ -108,7 +108,7 @@ class ContinuousAutofocus(AutofocusThing):
         # Save stack_parameters.image_to_save images centred on the sharpest capture.
         # If the smart_stack failed the exact number of images saved may not be
         # stack_parameters.image_to_save
-        if success or stack_parameters.save_on_failure:
+        if success or (stack_parameters.save_on_failure and sharpest_id >= 0):
             self.save_stack(
                 sharpest_id=sharpest_id,
                 captures=captures,
@@ -130,6 +130,9 @@ class ContinuousAutofocus(AutofocusThing):
         check_turning_points: bool,
     ) -> tuple[bool, list[StackCaptureInfo], int]:
 
+        # Change the mode to the downsampled stream to match the capture resolution. 
+        # Reduces memory buffer size from 700MB to ~200MB
+        self._cam.change_streaming_mode("continuous_stack")
 
         # Move down by the height of the z stack, plus an overshoot
         # Better to start too low and take too many images than too high and need to refocus
@@ -205,17 +208,22 @@ class ContinuousAutofocus(AutofocusThing):
                         check_turning_points=check_turning_points
                     )
                     if result in ("success", "restart"):
-                        self.logger.info(f"Breaking smart_z_stack with result: {result}. Time: {time.time()}")
                         break
                     # If reached here the result was "continue"
 
+        # Disable the z-stack frame processing before cancelling thread to prevent frames overwriting stack while thread joins.
+        self._cam.disable_z_stack_active() 
+        t_cancel = time.time()
         # Stop motor moving immediately once we break from loop as we have found sharpest result
         motor_thread.cancel()
         # Motor thread joins after 4 seconds by default to prevent hanging
         motor_thread.join(timeout=4) 
+        self.logger.info("join returned after %.3fs", time.time() - t_cancel)
 
         # Stop the extra processing on every frame
         self._cam.disable_z_stack_active(final_position = self._stage.position) 
+
+        self.logger.info("position read done at %.3fs", time.time() - t_cancel)
         # Defensively reset event flag for the next smart_z_stack
         self._cam.continuous_capture_new_frame.clear() 
 
@@ -227,6 +235,8 @@ class ContinuousAutofocus(AutofocusThing):
         stack_parameters: SmartStackParams
     ) -> None:
 
+        # Clear buffer to prevent images accumulating on failed stacks
+        self._cam.clear_buffers()
         with self._cam.capture_info_lock: 
             # Clear StackCaptureInfo list so we don't use data from previous x-y position to check the sharpness result
             self._cam.continuous_capture_info.clear() 
@@ -273,11 +283,12 @@ class ContinuousAutofocus(AutofocusThing):
         from the calling action.
         """
         self._stage.move_absolute(z=initial_z_pos)
+        self.logger.info(f"Length of memory buffer storage after failed stack: {len(self._cam._memory_buffer._storage)}")
         self.logger.info(f"Entering looping_autofocus. Time: {time.time()}")
         self.looping_autofocus(dz=autofocus_dz)
         
 
-def _get_capture_by_id(captures: list[StackCaptureInfo], buffer_id: int) -> StackCaptureInfo:
+def _get_capture_by_id(captures: list[StackCaptureInfo], buffer_id: int) -> Optional[StackCaptureInfo]:
     """Return the capture from a list of StackCaptureInfo objects with the matching id.
 
     :param captures: A list of capture objects
@@ -287,7 +298,7 @@ def _get_capture_by_id(captures: list[StackCaptureInfo], buffer_id: int) -> Stac
 
     :raises ValueError: if buffer_id does not match the buffer_id of any captures
     """
-    if not captures:
+    if not captures or buffer_id < 0:
         return None
     return captures[_get_capture_index_by_id(captures, buffer_id)]
 
