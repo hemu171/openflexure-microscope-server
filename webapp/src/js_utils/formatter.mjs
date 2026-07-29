@@ -86,3 +86,70 @@ export function formatDuration(duration) {
   if (m > 0) return `${m_pad}m ${s_pad}s`;
   return `${s_pad}s`;
 }
+/*
+ * Format a raw value for display.
+ *
+ * - Arrays are joined with " x ", e.g. [1024, 768] -> "1024 x 768"
+ * - Booleans become "Yes" / "No"
+ * - null/undefined become an em dash "—"
+ * - Anything else is returned unchanged
+ */
+export function formatInfoValue(val) {
+  if (Array.isArray(val)) return val.join(" x ");
+  if (typeof val === "boolean") return val ? "Yes" : "No";
+  if (val === null || val === undefined) return "—";
+  return val;
+}
+
+/**
+ * Format a snake_case key into Title Case with spaces.
+ *
+ * e.g. "autofocus_dz" -> "Autofocus Dz"
+ */
+export function formatKey(key) {
+  return key
+    .split("_")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+/**
+ * Flatten a (possibly nested) settings object into a single flat
+ * { label: value } map, formatting both keys and values along the way.
+ *
+ * Nested objects are flattened with their parent key's context preserved in
+ * the label (joined by ": "), rather than being merged in together and
+ * losing that context. For example:
+ *
+ *   flattenGroup({
+ *     key1: { inner_key: "foo", other_key: "bar" },
+ *     key2: "foobar",
+ *   })
+ *
+ * returns:
+ *
+ *   {
+ *     "Key1: Inner Key": "foo",
+ *     "Key1: Other Key": "bar",
+ *     "Key2": "foobar",
+ *   }
+ *
+ * This nests to arbitrary depth, e.g. a value three levels deep would be
+ * labelled "Key1: Key2: Key3".
+ *
+ * :param obj: The object to flatten.
+ * :param prefix: The (already-formatted) label context to prepend to each
+ *     key at this level. Leave unset when calling from the top level.
+ */
+export function flattenGroup(obj, prefix = "") {
+  const items = {};
+  Object.entries(obj).forEach(([key, value]) => {
+    const label = prefix ? `${prefix}: ${formatKey(key)}` : formatKey(key);
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      Object.assign(items, flattenGroup(value, label));
+    } else {
+      items[label] = formatValue(value);
+    }
+  });
+  return items;
+}
