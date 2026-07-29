@@ -90,7 +90,11 @@
           :key="'action' + bulkAction.thing + bulkAction.action"
           class="gallery-button"
         >
-          <server-specified-action-button :action-data="bulkAction" @error="modalError" />
+          <server-specified-action-button
+            :action-data="bulkAction"
+            @error="modalError"
+            @action-modal-closed="refreshGallery"
+          />
         </div>
         <div class="gallery-button">
           <action-button
@@ -106,6 +110,7 @@
             :requires-confirmation="true"
             :confirmation-message="deleteAllConfirmationMessage"
             @error="modalError"
+            @button-modal-closed="refreshGallery"
           />
         </div>
       </aside>
@@ -214,8 +219,6 @@ export default {
     await this.refreshGallery();
     // A global signal listener to perform a gallery refresh
     eventBus.on("globalRefreshGallery", this.refreshGallery);
-    // Handle the modal closed event here
-    eventBus.on("modalClosed", this.refreshGallery);
   },
 
   beforeUnmount() {
@@ -226,7 +229,6 @@ export default {
       this.unwatchStoreFunction();
       this.unwatchStoreFunction = null;
     }
-    eventBus.off("modalClosed", this.refreshGallery); // Clean up event listener
   },
 
   methods: {
