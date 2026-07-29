@@ -8,6 +8,7 @@ See repository root for licensing information.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -27,6 +28,7 @@ from pydantic import BaseModel
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
 
+from openflexure_microscope_server.gallery_db import GalleryEntry, OFMGalleryDBEngine
 from openflexure_microscope_server.things import OFMThing, RelativeDataPath
 from openflexure_microscope_server.things.background_detect import (
     BackgroundDetectAlgorithm,
@@ -207,13 +209,10 @@ class CaptureMode(BaseModel):
 
 
 class CaptureGalleryInfo(BaseModel):
-    """Summary information for the UI about an image."""
+    """Summary information for the UI about an image.
 
-    name: str
-    created: float
-    modified: float
-    thing: str
-    card_type: Literal["Capture"] = "Capture"
+    Currently images have no extra information to transmit.
+    """
 
 
 class MJPEGStreamWithTimestamp(lt.outputs.MJPEGStream):
@@ -278,6 +277,78 @@ class MJPEGStreamDescriptorWithTimestamp(lt.outputs.MJPEGStreamDescriptor):
                 thing_server_interface=obj._thing_server_interface,
             )
             return obj.__dict__[self.name]
+
+
+class CameraGalleryDBEngine(OFMGalleryDBEngine):
+    """The database engine to back gallery interactions for the captures."""
+
+    def _list_all_items_on_file_system(self) -> list[str]:
+        """List all the items on this file system.
+
+        :return: A list of paths.
+        """
+        files = os.listdir(self._data_dir)
+        captures = []
+        for filename in files:
+            full_path = os.path.join(self.data_dir, filename)
+            if os.path.isfile(full_path) and _file_is_capture(filename):
+                # Normalise to posix to keep database consistent across OSes
+                normalised_path = self._fullpath_to_normpath(full_path)
+                captures.append(normalised_path)
+        return captures
+
+    def _hash(self, path: str) -> str:
+        """Create a unique hash for an item.
+
+        For images in the gallery this are just checking the image is the image has not
+        been updated or replaced. For speed we use a blake2b 8-byte hash of the file
+        size and the modified time.
+
+        :param path: The normalised relative posixpath for the item to hash.
+
+        :return: A unique identifier to check if the item has changed. For large items
+            that are a folder of data it is not recommended to hash the entire file as
+            this is slow. Instead hash just enough information about the item is
+            unchanged.
+        """
+        st = os.stat(self._normpath_to_fullpath(path))
+
+        h = hashlib.blake2b(digest_size=8)
+        h.update(st.st_size.to_bytes(8, "little"))
+        h.update(int(st.st_mtime).to_bytes(8, "little"))
+        return h.hexdigest()
+
+    def _generate_entry(
+        self, path: str, gallery_added_data: Optional[dict] = None
+    ) -> GalleryEntry:
+        """Create a GalleryEntry for an item based on the data on disk.
+
+        :param path: The normalised relative posixpath for the item to hash.
+        :param gallery_added_data: Any data added ny the gallery, this can be used to
+            persist gallery added data even if item is modified on disk.
+
+        :return: A GalleryEntry for the item.
+        """
+        st = os.stat(self._normpath_to_fullpath(path))
+        return GalleryEntry(
+            path=path,
+            hash=self._hash(path),
+            created=st.st_ctime,
+            modified=st.st_mtime,
+            gallery_info={},
+            gallery_added_data={} if gallery_added_data is None else gallery_added_data,
+        )
+
+    def add(self, path: str) -> None:
+        """Add an item to the gallery database.
+
+        This should be called when an item is added to disk.
+        """
+        # TODO
+
+    def delete(self, path: str) -> None:
+        """Delete an item from the gallery database and the disk."""
+        # TODO
 
 
 class BaseCamera(OFMThing, ABC):
@@ -360,11 +431,11 @@ class BaseCamera(OFMThing, ABC):
     _show_data_in_gallery = True
 
     @property
-    def gallery_data_schema(self) -> type[CaptureGalleryInfo]:
+    def gallery_data_schema(self) -> type[CaptureGalleryInfo]:  # TODO: Move to engine?
         """The schema (BaseModel) for passing data to the gallery."""
         return CaptureGalleryInfo
 
-    def _all_captures(self) -> list[str]:
+    def _all_captures(self) -> list[str]:  # TODO: Remove when gallery moves to db
         """Return the full path for all captures on disk."""
         files = os.listdir(self._data_dir)
         captures = []
@@ -374,7 +445,7 @@ class BaseCamera(OFMThing, ABC):
                 captures.append(full_path)
         return captures
 
-    def get_data_for_gallery(self) -> list[CaptureGalleryInfo]:
+    def get_data_for_gallery(self) -> list[CaptureGalleryInfo]:  # TODO: Remove
         """Return all the information about the saved captures."""
         return [
             CaptureGalleryInfo(
@@ -386,7 +457,7 @@ class BaseCamera(OFMThing, ABC):
             for capture in self._all_captures()
         ]
 
-    def delete_all_gallery_items(self) -> None:
+    def delete_all_gallery_items(self) -> None:  # TODO: Remove
         """Delete all the captures on the microscope.
 
         Use with extreme caution.
