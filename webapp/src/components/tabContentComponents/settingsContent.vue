@@ -1,7 +1,5 @@
 <template>
-  <!-- Grid managing tab content -->
-  <div uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
-    <calibrationWizard ref="calibrationWizard"></calibrationWizard>
+  <ResizableSidebar storage-key="settingsSidebar" :default-width="250">
     <div class="settings-nav">
       <ul class="uk-nav uk-nav-default">
         <li class="uk-nav-header">Application Settings</li>
@@ -42,19 +40,22 @@
         </li>
       </ul>
     </div>
-    <div class="view-component uk-width-expand uk-padding-small">
-      <tabContent
-        v-for="item in allTabs"
-        :id="'setting-' + item.id + '-tab-content'"
-        :key="'setting-' + item.id + '-tab-content'"
-        :tab-i-d="item.id"
-        :require-connection="item.requireConnection"
-        :current-tab="currentTab"
-      >
-        <component :is="item.component"></component>
-      </tabContent>
-    </div>
-  </div>
+
+    <template #content>
+      <div class="view-component uk-height-1-1 uk-padding-small">
+        <tabContent
+          v-for="item in allTabs"
+          :id="'setting-' + item.id + '-tab-content'"
+          :key="'setting-' + item.id + '-tab-content'"
+          :tab-i-d="item.id"
+          :require-connection="item.requireConnection"
+          :current-tab="currentTab"
+        >
+          <component :is="item.component"></component>
+        </tabContent>
+      </div>
+    </template>
+  </ResizableSidebar>
 </template>
 
 <script>
@@ -67,6 +68,7 @@ import stageSettings from "./settingsComponents/stageSettings.vue";
 // Import generic components
 import tabIcon from "../genericComponents/tabIcon.vue";
 import tabContent from "../genericComponents/tabContent.vue";
+import ResizableSidebar from "../genericComponents/resizableSidebar.vue";
 import { markRaw } from "vue";
 
 // Export main app
@@ -77,6 +79,7 @@ export default {
     tabIcon,
     tabContent,
     calibrationWizard,
+    ResizableSidebar,
   },
 
   data: function () {
@@ -162,13 +165,10 @@ export default {
 @import url("../../assets/less/variables.less");
 
 .settings-nav {
+  height: 100%;
   overflow: hidden auto;
-  width: 250px;
   padding: 10px;
-  background-color: rgba(180, 180, 180, 0.03);
-  border-width: 0 1px 0 0;
-  border-style: solid;
-  border-color: rgba(180, 180, 180, 0.25);
+  box-sizing: border-box;
 }
 
 .settings-nav li > a {
