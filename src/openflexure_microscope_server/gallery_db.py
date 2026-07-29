@@ -81,8 +81,11 @@ class GalleryEntry(OFMGalleryBase):
 class GalleryEntryModel(BaseModel):
     """The data required for each entry in the gallery."""
 
+    name: str
+    """The display name for the item in the gallery."""
+
     path: str
-    """The mounted path for this entry."""
+    """The mounted path for this entry with the data directory."""
 
     thing: str
     """The name of the thing that created this object."""
@@ -106,7 +109,7 @@ class GalleryEntryModel(BaseModel):
     """Card type specific information that is shared with the gallery."""
 
     thumbnail_source: Optional[str]
-    """The path on disk (relative to the base data dir) or None for no thumbnail."""
+    """The mounted path for the thumbnail."""
 
     gallery_added_data: dict[str, Any]
     """Extra data added by the gallery UI."""
@@ -251,6 +254,7 @@ class OFMGalleryDBEngine(ABC):
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
         return GalleryEntryModel(
+            name=entry.path,
             path=self._mounted_path(entry.path),
             thing=self._thing.name,
             delete_endpoint=self._delete_endpoint(entry.path),

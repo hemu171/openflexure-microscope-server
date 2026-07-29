@@ -615,6 +615,7 @@ class SmartScanThing(OFMThing):
             self.logger.info("Stitching final image (may take some time)...")
             self.stitch_scan(scan_name=self.ongoing_scan.name)
 
+    #TODO kill this
     @lt.endpoint(
         "get",
         "scans/stitched_thumbnail.jpg",
