@@ -159,3 +159,7 @@ class RelativeDataPath(RootModel[str]):
         if isinstance(self._saving_thing, TemporaryDirectory):
             return os.path.join(self._saving_thing.name, self.root)
         return os.path.join(self._saving_thing.data_dir, self.root)
+
+    @property
+    def posixpath(self) -> str:
+        """The relative posix path."""

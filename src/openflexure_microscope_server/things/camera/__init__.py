@@ -282,6 +282,9 @@ class MJPEGStreamDescriptorWithTimestamp(lt.outputs.MJPEGStreamDescriptor):
 class CameraGalleryDBEngine(OFMGalleryDBEngine):
     """The database engine to back gallery interactions for the captures."""
 
+    card_type = "Capture"
+    gallery_info_model = CaptureGalleryInfo
+
     def _list_all_items_on_file_system(self) -> list[str]:
         """List all the items on this file system.
 
@@ -290,7 +293,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
         files = os.listdir(self._data_dir)
         captures = []
         for filename in files:
-            full_path = os.path.join(self.data_dir, filename)
+            full_path = os.path.join(self._data_dir, filename)
             if os.path.isfile(full_path) and _file_is_capture(filename):
                 # Normalise to posix to keep database consistent across OSes
                 normalised_path = self._fullpath_to_normpath(full_path)
@@ -336,19 +339,24 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
             created=st.st_ctime,
             modified=st.st_mtime,
             gallery_info={},
+            thumbnail_source=path,
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
-
-    def add(self, path: str) -> None:
-        """Add an item to the gallery database.
-
-        This should be called when an item is added to disk.
-        """
-        # TODO
 
     def delete(self, path: str) -> None:
         """Delete an item from the gallery database and the disk."""
         # TODO
+
+    def _mounted_path(self, path: str) -> str:
+        """Return the mount point for the normalised path.
+
+        This may be the mount point for an entry or another file in the data directory.
+        """
+        return self._thing.name + "/" + path
+
+    def _delete_endpoint(self, path: str) -> str:
+        """Return the endpoint for deleting an entry (relative to the base URL)."""
+        return self._thing.name + "/capture/" + path
 
 
 class BaseCamera(OFMThing, ABC):
@@ -401,6 +409,7 @@ class BaseCamera(OFMThing, ABC):
             selected=self._background_detector_name,
             default=self._default_background_detector,
         )
+        self._gallery_db_engine = CameraGalleryDBEngine(self._data_dir, self)
         return self
 
     def __exit__(
@@ -430,34 +439,16 @@ class BaseCamera(OFMThing, ABC):
     # Register with gallery.
     _show_data_in_gallery = True
 
+    _gallery_db_engine: Optional[CameraGalleryDBEngine] = None
+
     @property
-    def gallery_data_schema(self) -> type[CaptureGalleryInfo]:  # TODO: Move to engine?
-        """The schema (BaseModel) for passing data to the gallery."""
-        return CaptureGalleryInfo
+    def gallery_db_engine(self) -> CameraGalleryDBEngine:
+        """The database engine."""
+        if self._gallery_db_engine is None:
+            raise RuntimeError("Gallery engine has not been created yet.")
+        return self._gallery_db_engine
 
-    def _all_captures(self) -> list[str]:  # TODO: Remove when gallery moves to db
-        """Return the full path for all captures on disk."""
-        files = os.listdir(self._data_dir)
-        captures = []
-        for filename in files:
-            full_path = os.path.join(self.data_dir, filename)
-            if os.path.isfile(full_path) and _file_is_capture(filename):
-                captures.append(full_path)
-        return captures
-
-    def get_data_for_gallery(self) -> list[CaptureGalleryInfo]:  # TODO: Remove
-        """Return all the information about the saved captures."""
-        return [
-            CaptureGalleryInfo(
-                name=os.path.basename(capture),
-                created=os.path.getctime(capture),
-                modified=os.path.getmtime(capture),
-                thing=self.name,
-            )
-            for capture in self._all_captures()
-        ]
-
-    def delete_all_gallery_items(self) -> None:  # TODO: Remove
+    def delete_all_gallery_items(self) -> None:  # TODO: Remove and use database engine
         """Delete all the captures on the microscope.
 
         Use with extreme caution.
@@ -846,6 +837,9 @@ class BaseCamera(OFMThing, ABC):
             tmpdir = path.save_to_tempdir()
 
         self.capture_and_save_to_path(path, capture_mode)
+
+        if retain_image:
+            self.gallery_db_engine.add(path)
 
         if tmpdir is None:
             blob = lt.blob.Blob.from_file(path.abs_data_path)
