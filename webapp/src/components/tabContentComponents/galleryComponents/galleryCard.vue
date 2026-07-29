@@ -53,6 +53,7 @@
               :button-primary="false"
               :modal-progress="true"
               @error="modalError"
+              @button-modal-closed="stitchFinished"
             />
             <button
               v-if="itemData.gallery_info.dzi"
@@ -105,6 +106,7 @@ import EndpointButton from "../../labThingsComponents/endpointButton.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
+import { eventBus } from "../../../eventBus.js";
 
 // Export main app
 export default {
@@ -148,6 +150,9 @@ export default {
   methods: {
     formatDate,
     formatDuration,
+    stitchFinished() {
+      eventBus.emit("globalRefreshGallery");
+    },
     requestViewer() {
       // Notify parent that thumbnail was clicked
       this.$emit("viewer-requested", this.itemData);

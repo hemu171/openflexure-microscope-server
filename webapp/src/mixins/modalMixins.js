@@ -7,7 +7,6 @@
  */
 
 import UIkit from "uikit";
-import { eventBus } from "@/eventBus";
 import { useSettingsStore } from "@/stores/settings.js";
 
 export default {
@@ -17,19 +16,14 @@ export default {
       UIkit.modal.i18n = { ok: "OK", cancel: "Cancel" };
 
       var showModal = function (resolve, reject) {
-        UIkit.modal
-          .confirm(modalText, { stack: true })
-          .then(
-            function () {
-              resolve();
-            },
-            function () {
-              reject();
-            },
-          )
-          .finally(function () {
-            eventBus.emit("modalClosed");
-          });
+        UIkit.modal.confirm(modalText, { stack: true }).then(
+          function () {
+            resolve();
+          },
+          function () {
+            reject();
+          },
+        );
       };
       return new Promise(showModal);
     },
