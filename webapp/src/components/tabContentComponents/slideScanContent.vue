@@ -69,48 +69,17 @@
         <h3 v-if="scanning" class="uk-margin-left">Scan duration: {{ scanDurationLabel }}</h3>
       </div>
 
-      <!-- Scan settings modal -->
-      <div id="scan-settings-modal" uk-modal>
-        <div class="uk-modal-dialog uk-modal-body modal-settings">
-          <button class="uk-modal-close-default" type="button" uk-close></button>
-          <h2 class="uk-modal-title uk-margin-small-bottom">Current Scan Settings</h2>
-
-          <p
-            v-if="scanDetails && scanDetails.workflow"
-            class="uk-text-meta uk-margin-remove-top uk-margin-bottom"
-          >
-            Workflow: <strong>{{ scanDetails.workflow }}</strong>
-          </p>
-
-          <div v-if="formattedSettings" class="settings-grid">
-            <section
-              v-for="(group, groupKey) in formattedSettings"
-              :key="groupKey"
-              class="settings-card"
-            >
-              <h4 class="card-title">{{ group.title }}</h4>
-              <dl class="settings-list">
-                <div v-for="(val, label) in group.items" :key="label" class="settings-item">
-                  <dt>{{ label }}</dt>
-                  <dd>{{ val }}</dd>
-                </div>
-              </dl>
-            </section>
-          </div>
-
-          <p v-else class="uk-text-muted uk-margin-top">Scan settings aren't available yet.</p>
-        </div>
-      </div>
+      <scanSettingsModal ref="scanSettingsModal" :scan-details="scanDetails" />
     </template>
   </actionTab>
 </template>
 
 <script>
-import UIkit from "uikit";
 import actionTab from "./actionTab.vue";
 import slideScanControls from "./slideScanComponents/slideScanControls.vue";
 import streamDisplay from "./streamContent.vue";
 import ActionButton from "../labThingsComponents/actionButton.vue";
+import scanSettingsModal from "./slideScanComponents/scanSettingsModal.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 export default {
@@ -121,6 +90,7 @@ export default {
     slideScanControls,
     streamDisplay,
     ActionButton,
+    scanSettingsModal,
   },
 
   data() {
@@ -135,6 +105,7 @@ export default {
       scan_name: "",
       // This adds the parent name as value for prop streamId
       setStreamId: this.$options.name,
+      // Full LiveScanDetails from the latest poll. Passed straight through to ScanSettingsModal.
       scanDetails: null,
       scanStartTime: null,
       scanDurationLabel: "00:00",
@@ -158,70 +129,6 @@ export default {
       if (!this.scanPhase) return "Cancel";
       if (this.scanPhase === "Complete") return "Cancel";
       return `Cancel ${this.scanPhase}`;
-    },
-    /*
-     Groups and formats settings dictionaries and strings
-     */
-    formattedSettings() {
-      if (!this.scanDetails) return null;
-
-      const parseValue = (val) => {
-        if (Array.isArray(val)) return val.join(" x ");
-        if (typeof val === "boolean") return val ? "Yes" : "No";
-        if (val === null || val === undefined) return "—";
-        return val;
-      };
-
-      const formatKey = (key) =>
-        key
-          .split("_")
-          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-          .join(" ");
-
-      const sections = {};
-
-      // Parse `settings` (General + nested param objects)
-      if (this.scanDetails.settings) {
-        const general = {};
-        const nested = {};
-
-        Object.entries(this.scanDetails.settings).forEach(([k, v]) => {
-          if (v !== null && typeof v === "object" && !Array.isArray(v)) {
-            nested[k] = v;
-          } else {
-            general[formatKey(k)] = parseValue(v);
-          }
-        });
-
-        if (Object.keys(general).length) {
-          sections.general = { title: "General Settings", items: general };
-        }
-
-        Object.entries(nested).forEach(([subKey, subObj]) => {
-          const items = {};
-          Object.entries(subObj).forEach(([k, v]) => {
-            items[formatKey(k)] = parseValue(v);
-          });
-          sections[subKey] = { title: formatKey(subKey), items };
-        });
-      }
-
-      // Parse `stitching_settings` & `save_resolution`
-      const output = {};
-      if (this.scanDetails.stitching_settings) {
-        Object.entries(this.scanDetails.stitching_settings).forEach(([k, v]) => {
-          output[`Stitching ${formatKey(k)}`] = parseValue(v);
-        });
-      }
-      if (this.scanDetails.save_resolution) {
-        output["Save Resolution"] = parseValue(this.scanDetails.save_resolution) + " px";
-      }
-
-      if (Object.keys(output).length) {
-        sections.output = { title: "Output & Stitching", items: output };
-      }
-
-      return Object.keys(sections).length ? sections : null;
     },
   },
 
@@ -264,6 +171,8 @@ export default {
     },
     onScanCompleted() {
       this.scanComplete = true;
+      // Freeze the duration readout at whatever it reached, rather than
+      // continuing to tick after the scan has finished.
       this.stopDurationTimer();
     },
     closeTask() {
@@ -291,6 +200,8 @@ export default {
         this.imageCount = scanDetails.image_count;
         this.scanPhase = scanDetails.scan_phase;
 
+        // Establish scan start time from the server-reported value
+        // Fall back to "now" in case start_time isn't present.
         if (!this.scanStartTime) {
           this.scanStartTime = scanDetails.start_time
             ? new Date(scanDetails.start_time)
@@ -330,7 +241,7 @@ export default {
           : `${pad(minutes)}:${pad(seconds)}`;
     },
     openScanSettingsModal() {
-      UIkit.modal("#scan-settings-modal").show();
+      this.$refs.scanSettingsModal.open();
     },
     async downloadZipFile(response) {
       const scan_name = response.input.scan_name;
@@ -362,64 +273,5 @@ export default {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-/* Modal and Settings Card Layout */
-.modal-settings {
-  max-width: 650px;
-  max-height: 90%;
-}
-
-.settings-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-height: 60vh;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.settings-card {
-  background: #f8f9fa;
-  border: 1px solid #e5e5e5;
-  border-radius: 6px;
-  padding: 8px 16px;
-}
-
-.card-title {
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #666;
-  margin: 0 0 10px;
-  border-bottom: 1px solid #e5e5e5;
-  padding-bottom: 4px;
-}
-
-.settings-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px 16px;
-  margin: 0;
-}
-
-.settings-item {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.9rem;
-  line-height: 1.4;
-}
-
-.settings-item dt {
-  color: #555;
-}
-
-.settings-item dd {
-  margin-left: 8px;
-  font-weight: 600;
-  color: #111;
-  text-align: right;
-  white-space: break-spaces;
 }
 </style>
