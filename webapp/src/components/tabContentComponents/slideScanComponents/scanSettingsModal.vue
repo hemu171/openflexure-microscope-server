@@ -34,6 +34,7 @@
 
 <script>
 import UIkit from "uikit";
+import { formatKey, flattenGroup, formatInfoValue } from "@/js_utils/formatter.mjs";
 
 export default {
   name: "ScanSettingsModal",
@@ -65,7 +66,7 @@ export default {
           if (v !== null && typeof v === "object" && !Array.isArray(v)) {
             nested[k] = v;
           } else {
-            general[this.formatKey(k)] = this.parseValue(v);
+            general[formatKey(k)] = formatInfoValue(v);
           }
         });
 
@@ -75,8 +76,8 @@ export default {
 
         Object.entries(nested).forEach(([subKey, subObj]) => {
           sections[subKey] = {
-            title: this.formatKey(subKey),
-            items: this.flattenGroup(subObj),
+            title: formatKey(subKey),
+            items: flattenGroup(subObj),
           };
         });
       }
@@ -86,14 +87,15 @@ export default {
       if (this.scanDetails.stitching_settings) {
         Object.entries(this.scanDetails.stitching_settings).forEach(([k, v]) => {
           if (v !== null && typeof v === "object" && !Array.isArray(v)) {
-            Object.assign(output, this.flattenGroup(v, `${this.formatKey(k)} `));
+            Object.assign(output, flattenGroup(v, `${formatKey(k)}: `));
           } else {
-            output[`Stitching ${this.formatKey(k)}`] = this.parseValue(v);
+            output[`Stitching ${formatKey(k)}`] = formatInfoValue(v);
           }
         });
       }
+
       if (this.scanDetails.save_resolution) {
-        output["Save Resolution"] = this.parseValue(this.scanDetails.save_resolution) + " px";
+        output["Save Resolution"] = `${formatInfoValue(this.scanDetails.save_resolution)} px`;
       }
 
       if (Object.keys(output).length) {
@@ -105,42 +107,6 @@ export default {
   },
 
   methods: {
-    /*
-    Format value as a tuple, bool, null, or just return the value.
-    */
-    parseValue(val) {
-      if (Array.isArray(val)) return val.join(" x ");
-      if (typeof val === "boolean") return val ? "Yes" : "No";
-      if (val === null || val === undefined) return "—";
-      return val;
-    },
-    /*
-    Format key from snake_case to text with capital letters and spaces
-    */
-    formatKey(key) {
-      return key
-        .split("_")
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(" ");
-    },
-    /*
-    Flatten a (possibly nested) settings object into a single flat
-    { label: value } map, so any depth of nested param objects still
-    renders as plain key/value rows rather than "[object Object]".
-    Labels from nested levels are prefixed for context.
-    */
-    flattenGroup(obj, prefix = "") {
-      const items = {};
-      Object.entries(obj).forEach(([k, v]) => {
-        const label = `${prefix}${this.formatKey(k)}`;
-        if (v !== null && typeof v === "object" && !Array.isArray(v)) {
-          Object.assign(items, this.flattenGroup(v, `${label} `));
-        } else {
-          items[label] = this.parseValue(v);
-        }
-      });
-      return items;
-    },
     open() {
       UIkit.modal(this.$refs.modalEl).show();
     },

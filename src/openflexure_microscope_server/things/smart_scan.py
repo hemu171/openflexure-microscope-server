@@ -59,13 +59,16 @@ class LiveScanDetails(BaseModel):
     This is also used to populate the "current scan settings" info modal in the
     scan tab, so it contains the workflow name and strings / dicts of the
     workflow/stitching settings.
+
+    ``duration_seconds`` is monitored server-side and polled with other details,
+    rather than being monitored in the front end while also polling the back end.
     """
 
     name: str
     stitch_timestamp: Optional[float] = None
     image_count: int = 0
     scan_phase: Literal["Setup", "Scanning", "Stitching", "Complete"] = "Setup"
-    start_time: Optional[datetime] = None
+    duration_seconds: Optional[float] = None
     workflow: Optional[str] = None
     settings: Optional[dict[str, Any]] = None
     stitching_settings: Optional[dict[str, Any]] = None
@@ -337,7 +340,6 @@ class SmartScanThing(OFMThing):
             self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
             self._latest_scan_live_details = LiveScanDetails(
                 name=self.ongoing_scan.name,
-                start_time=datetime.now(),
             )
             self._run_scan(workflow)
             # Save any final messages.
@@ -366,6 +368,11 @@ class SmartScanThing(OFMThing):
             final_image_count = (
                 self._scan_data.image_count if self._scan_data is not None else None
             )
+            final_duration_seconds = (
+                (datetime.now() - self._scan_data.start_time).total_seconds()
+                if self._scan_data is not None
+                else None
+            )
             last_timestamp = (
                 self.latest_preview_stitch_time
                 if self._preview_stitcher is not None
@@ -383,6 +390,10 @@ class SmartScanThing(OFMThing):
             if self._latest_scan_live_details is not None:
                 if final_image_count is not None:
                     self._latest_scan_live_details.image_count = final_image_count
+                if final_duration_seconds is not None:
+                    self._latest_scan_live_details.duration_seconds = (
+                        final_duration_seconds
+                    )
                 if last_timestamp is not None:
                     self._latest_scan_live_details.stitch_timestamp = last_timestamp
                 self._latest_scan_live_details.scan_phase = "Complete"

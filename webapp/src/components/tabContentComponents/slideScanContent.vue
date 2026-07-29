@@ -66,7 +66,9 @@
           </button>
         </h3>
         <h3 v-if="scanning" class="uk-margin-left">Images captured: {{ imageCount }}</h3>
-        <h3 v-if="scanning" class="uk-margin-left">Scan duration: {{ scanDurationLabel }}</h3>
+        <h3 v-if="scanning && scanDurationLabel" class="uk-margin-left">
+          Scan duration: {{ scanDurationLabel }}
+        </h3>
       </div>
 
       <scanSettingsModal ref="scanSettingsModal" :scan-details="scanDetails" />
@@ -80,6 +82,7 @@ import slideScanControls from "./slideScanComponents/slideScanControls.vue";
 import streamDisplay from "./streamContent.vue";
 import ActionButton from "../labThingsComponents/actionButton.vue";
 import scanSettingsModal from "./slideScanComponents/scanSettingsModal.vue";
+import { formatDuration } from "@/js_utils/formatter.mjs";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 export default {
@@ -107,9 +110,6 @@ export default {
       setStreamId: this.$options.name,
       // Full LiveScanDetails from the latest poll. Passed straight through to ScanSettingsModal.
       scanDetails: null,
-      scanStartTime: null,
-      scanDurationLabel: "00:00",
-      durationInterval: null,
     };
   },
 
@@ -130,10 +130,11 @@ export default {
       if (this.scanPhase === "Complete") return "Cancel";
       return `Cancel ${this.scanPhase}`;
     },
-  },
 
-  beforeUnmount() {
-    this.stopDurationTimer();
+    scanDurationLabel() {
+      if (!this.scanDetails) return null;
+      return formatDuration(this.scanDetails.duration_seconds);
+    },
   },
 
   methods: {
@@ -165,15 +166,10 @@ export default {
       this.taskUrl = url;
       this.scanComplete = false;
       this.scanDetails = null;
-      this.scanStartTime = null;
-      this.scanDurationLabel = "00:00";
       setTimeout(this.pollScan, 1000);
     },
     onScanCompleted() {
       this.scanComplete = true;
-      // Freeze the duration readout at whatever it reached, rather than
-      // continuing to tick after the scan has finished.
-      this.stopDurationTimer();
     },
     closeTask() {
       this.taskId = null;
@@ -183,8 +179,6 @@ export default {
       this.scanPhase = null;
       this.scanComplete = false;
       this.scanDetails = null;
-      this.scanStartTime = null;
-      this.stopDurationTimer();
     },
     async pollScan() {
       if (!this.scanComplete) {
@@ -200,45 +194,12 @@ export default {
         this.imageCount = scanDetails.image_count;
         this.scanPhase = scanDetails.scan_phase;
 
-        // Establish scan start time from the server-reported value
-        // Fall back to "now" in case start_time isn't present.
-        if (!this.scanStartTime) {
-          this.scanStartTime = scanDetails.start_time
-            ? new Date(scanDetails.start_time)
-            : new Date();
-          this.startDurationTimer();
-        }
-
         if (mtime !== null) {
           this.lastStitchedImage = `${this.baseUri}/smart_scan/latest_preview_stitch.jpg?t=${mtime}`;
         }
 
         setTimeout(this.pollScan, 1000); // keep rescheduling until it's stopped
       }
-    },
-    startDurationTimer() {
-      this.stopDurationTimer();
-      this.updateScanDuration();
-      this.durationInterval = setInterval(this.updateScanDuration, 1000);
-    },
-    stopDurationTimer() {
-      if (this.durationInterval) {
-        clearInterval(this.durationInterval);
-        this.durationInterval = null;
-      }
-    },
-    updateScanDuration() {
-      if (!this.scanStartTime) return;
-      const elapsedMs = Date.now() - this.scanStartTime.getTime();
-      const totalSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
-      const hours = Math.floor(totalSeconds / 3600);
-      const minutes = Math.floor((totalSeconds % 3600) / 60);
-      const seconds = totalSeconds % 60;
-      const pad = (n) => String(n).padStart(2, "0");
-      this.scanDurationLabel =
-        hours > 0
-          ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
-          : `${pad(minutes)}:${pad(seconds)}`;
     },
     openScanSettingsModal() {
       this.$refs.scanSettingsModal.open();
