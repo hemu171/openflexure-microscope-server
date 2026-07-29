@@ -214,8 +214,6 @@ export default {
     await this.refreshGallery();
     // A global signal listener to perform a gallery refresh
     eventBus.on("globalRefreshGallery", this.refreshGallery);
-    // Handle the modal closed event here
-    eventBus.on("modalClosed", this.refreshGallery);
   },
 
   beforeUnmount() {
@@ -226,7 +224,6 @@ export default {
       this.unwatchStoreFunction();
       this.unwatchStoreFunction = null;
     }
-    eventBus.off("modalClosed", this.refreshGallery); // Clean up event listener
   },
 
   methods: {
