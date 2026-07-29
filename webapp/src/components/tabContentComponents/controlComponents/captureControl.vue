@@ -1,6 +1,6 @@
 <template>
   <div id="captureControl">
-    <p><b>Image Capture</b></p>
+    <p class="menu-subheading">Image Capture</p>
 
     <toggle-switch
       v-model="saveToGallery"
