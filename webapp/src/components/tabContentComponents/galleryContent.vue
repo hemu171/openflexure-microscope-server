@@ -110,7 +110,7 @@
             :requires-confirmation="true"
             :confirmation-message="deleteAllConfirmationMessage"
             @error="modalError"
-            @button-modal-closed="refreshGallery"
+            @action-button-modal-closed="refreshGallery"
           />
         </div>
       </aside>
