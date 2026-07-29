@@ -172,7 +172,7 @@ class OFMGalleryDBEngine(ABC):
                     session.rollback()
                 raise
 
-    def _fullpath_to_normpath(self, fullpath: str) -> str:
+    def fullpath_to_normpath(self, fullpath: str) -> str:
         """Convert the abs native path to the relative posix path for the database.
 
         The database requires normalised POSIX paths.
@@ -182,7 +182,7 @@ class OFMGalleryDBEngine(ABC):
         # turning both windows paths and linux paths into posix.
         return posixpath.normpath(PureWindowsPath(rel).as_posix())
 
-    def _normpath_to_fullpath(self, normpath: str) -> str:
+    def normpath_to_fullpath(self, normpath: str) -> str:
         """Convert the relative posix path from the database to the abs native path."""
         native_path = os.path.normpath(normpath)
         return os.path.join(self._data_dir, native_path)
@@ -232,6 +232,10 @@ class OFMGalleryDBEngine(ABC):
         with self.session(write=False) as session:
             return list(session.scalars(sa.select(GalleryEntry)))
 
+    def get_all_paths(self) -> list[GalleryEntry]:
+        """Get a list of all Gallery Entries."""
+        return [entry.path for entry in self.get_all_entries()]
+
     def get_all_entries_as_base_model(self) -> list[GalleryEntryModel]:
         """Get a list of entries as a base model for the API."""
         return [self.entry_to_base_model(entry) for entry in self.get_all_entries()]
@@ -250,6 +254,15 @@ class OFMGalleryDBEngine(ABC):
         normpath = path.root if isinstance(path, RelativeDataPath) else path
         with self.session(write=True) as session:
             session.add(self._generate_entry(normpath))
+
+    def delete(self, path: str) -> bool:
+        """Delete an item from the gallery database."""
+        entry = self.get(path)
+        if entry is None:
+            return False
+        with self.session(write=True) as session:
+            session.delete(entry)
+        return True
 
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
@@ -297,10 +310,6 @@ class OFMGalleryDBEngine(ABC):
 
         :return: A GalleryEntry for the item.
         """
-
-    @abstractmethod
-    def delete(self, path: str) -> None:
-        """Delete an item from the gallery database and the disk."""
 
     @abstractmethod
     def _mounted_path(self, path: str) -> str:
