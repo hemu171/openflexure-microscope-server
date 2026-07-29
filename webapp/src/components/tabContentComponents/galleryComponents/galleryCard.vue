@@ -42,6 +42,9 @@
           <button class="uk-button uk-button-default uk-width-1-1" @click="deleteScan">
             Delete
           </button>
+          // Note that action button can't just use @finished, as that would refresh when the action
+          // is finished, not when the modal closes. The refresh would orphan the modal, making it
+          // impossible to close
           <action-button
             v-if="itemData.can_stitch | (itemData.stitch_available & !itemData.dzi)"
             submit-label="Stitch Images"
@@ -52,7 +55,7 @@
             :button-primary="false"
             :modal-progress="true"
             @error="modalError"
-            @button-modal-closed="stitchFinished"
+            @action-button-modal-closed="stitchFinished"
           />
           <button
             v-if="itemData.dzi"
