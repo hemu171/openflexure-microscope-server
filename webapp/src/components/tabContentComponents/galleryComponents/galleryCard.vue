@@ -52,6 +52,7 @@
             :button-primary="false"
             :modal-progress="true"
             @error="modalError"
+            @button-modal-closed="stitchFinished"
           />
           <button
             v-if="itemData.dzi"
@@ -95,6 +96,7 @@ import actionButton from "../../labThingsComponents/actionButton.vue";
 import EndpointButton from "../../labThingsComponents/endpointButton.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
+import { eventBus } from "../../../eventBus.js";
 
 // Export main app
 export default {
@@ -139,6 +141,9 @@ export default {
   },
 
   methods: {
+    stitchFinished() {
+      eventBus.emit("globalRefreshGallery");
+    },
     formatDate(timestamp) {
       // Multiply by 1000 as JS uses ms not s
       let d = new Date(timestamp * 1000);
