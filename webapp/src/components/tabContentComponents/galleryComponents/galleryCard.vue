@@ -42,24 +42,26 @@
           <button class="uk-button uk-button-default uk-width-1-1" @click="deleteItem">
             Delete
           </button>
-          <action-button
-            v-if="canStitch(itemData.gallery_info)"
-            submit-label="Stitch Images"
-            thing="smart_scan"
-            action="stitch_scan"
-            :can-terminate="true"
-            :submit-data="{ scan_name: itemData.name }"
-            :button-primary="false"
-            :modal-progress="true"
-            @error="modalError"
-          />
-          <button
-            v-if="itemData.gallery_info.dzi"
-            class="uk-button uk-button-default uk-width-1-1"
-            @click="requestViewer"
-          >
-            Show Stitched Scan
-          </button>
+          <template v-if="itemData.card_type === 'Scan'">
+            <action-button
+              v-if="canStitch(itemData.gallery_info)"
+              submit-label="Stitch Images"
+              thing="smart_scan"
+              action="stitch_scan"
+              :can-terminate="true"
+              :submit-data="{ scan_name: itemData.name }"
+              :button-primary="false"
+              :modal-progress="true"
+              @error="modalError"
+            />
+            <button
+              v-if="itemData.gallery_info.dzi"
+              class="uk-button uk-button-default uk-width-1-1"
+              @click="requestViewer"
+            >
+              Show Stitched Scan
+            </button>
+          </template>
         </div>
         <div class="item-info">
           <ul>
