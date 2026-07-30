@@ -34,7 +34,7 @@
 
 <script>
 import UIkit from "uikit";
-import { formatKey, flattenGroup, formatInfoValue } from "@/js_utils/formatter.mjs";
+import { formatScanSettings } from "@/js_utils/formatter";
 
 export default {
   name: "ScanSettingsModal",
@@ -47,62 +47,11 @@ export default {
   },
 
   computed: {
-    /*
-     Groups and formats settings dictionaries and strings
+    /**
+     * Returns the scan settings grouped and formatted for display.
      */
     formattedSettings() {
-      if (!this.scanDetails) return null;
-
-      // sections are the different headers, depending on where the data comes from
-      const sections = {};
-
-      // Parse `settings` (General + nested param objects)
-      if (this.scanDetails.settings) {
-        const general = {};
-        const nested = {};
-
-        // loop through all keys and values, extracting the formatted keys and values
-        Object.entries(this.scanDetails.settings).forEach(([k, v]) => {
-          if (v !== null && typeof v === "object" && !Array.isArray(v)) {
-            nested[k] = v;
-          } else {
-            general[formatKey(k)] = formatInfoValue(v);
-          }
-        });
-
-        if (Object.keys(general).length) {
-          sections.__general = { title: "General Settings", items: general };
-        }
-
-        Object.entries(nested).forEach(([subKey, subObj]) => {
-          sections[subKey] = {
-            title: formatKey(subKey),
-            items: flattenGroup(subObj),
-          };
-        });
-      }
-
-      // Parse `stitching_settings` & `save_resolution`
-      const output = {};
-      if (this.scanDetails.stitching_settings) {
-        Object.entries(this.scanDetails.stitching_settings).forEach(([k, v]) => {
-          if (v !== null && typeof v === "object" && !Array.isArray(v)) {
-            Object.assign(output, flattenGroup(v, `${formatKey(k)}: `));
-          } else {
-            output[`Stitching ${formatKey(k)}`] = formatInfoValue(v);
-          }
-        });
-      }
-
-      if (this.scanDetails.save_resolution) {
-        output["Save Resolution"] = `${formatInfoValue(this.scanDetails.save_resolution)} px`;
-      }
-
-      if (Object.keys(output).length) {
-        sections.__output = { title: "Output & Stitching", items: output };
-      }
-
-      return Object.keys(sections).length ? sections : null;
+      return formatScanSettings(this.scanDetails);
     },
   },
 
@@ -110,6 +59,7 @@ export default {
     open() {
       UIkit.modal(this.$refs.modalEl).show();
     },
+
     close() {
       UIkit.modal(this.$refs.modalEl).hide();
     },
