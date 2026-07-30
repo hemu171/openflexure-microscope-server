@@ -16,7 +16,7 @@ from openflexure_microscope_server.things.autofocus import (
     SmartStackParams,
     CaptureInfo as StackCaptureInfo,
 )
-from . import picamera_recalibrate_utils as recalibrate_utils
+from openflexure_microscope_server.things.camera import picamera_recalibrate_utils as recalibrate_utils
 
 LOGGER = logging.getLogger(__name__)
 
