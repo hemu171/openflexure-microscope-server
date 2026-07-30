@@ -145,7 +145,7 @@ class OFMGalleryDBEngine(ABC):
 
     # When subclassing these should be defined
     card_type: str
-    gallery_info_model: BaseModel
+    gallery_info_model: type[BaseModel]
 
     def __init__(self, data_dir: str, thing: lt.Thing) -> None:
         """Initialise the database engine.
@@ -242,7 +242,7 @@ class OFMGalleryDBEngine(ABC):
         with self.session(write=False) as session:
             return list(session.scalars(sa.select(GalleryEntry)))
 
-    def get_all_paths(self) -> list[GalleryEntry]:
+    def get_all_paths(self) -> list[str]:
         """Get a list of all Gallery Entries."""
         return [entry.path for entry in self.get_all_entries()]
 
@@ -288,6 +288,11 @@ class OFMGalleryDBEngine(ABC):
 
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
+        thumbnail = (
+            None
+            if entry.thumbnail_source is None
+            else self._mounted_path(entry.thumbnail_source)
+        )
         return GalleryEntryModel(
             name=entry.path,
             path=self._mounted_path(entry.path),
@@ -297,7 +302,7 @@ class OFMGalleryDBEngine(ABC):
             modified=entry.modified,
             card_type=self.card_type,
             gallery_info=entry.gallery_info,
-            thumbnail_source=self._mounted_path(entry.thumbnail_source),
+            thumbnail_source=thumbnail,
             gallery_added_data=entry.gallery_added_data,
         )
 

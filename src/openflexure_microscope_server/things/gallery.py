@@ -57,7 +57,7 @@ class GalleryThing(lt.Thing):
     _entered = False
 
     @property
-    def gallery_providing_things(self) -> Mapping[str, GalleryCompatibleThing]:
+    def gallery_providing_things(self) -> dict[str, GalleryCompatibleThing]:
         """All Things that provide data to the gallery."""
         if self._gallery_providing_things is None:
             if self._entered:
@@ -66,7 +66,8 @@ class GalleryThing(lt.Thing):
                 raise RuntimeError(
                     "Cannot access gallery_providing_things before server has started."
                 )
-        return self._gallery_providing_things
+        # Gallery providing things is now set but MyPy doesn't know so cast:
+        return cast(dict[str, GalleryCompatibleThing], self._gallery_providing_things)
 
     def __enter__(self) -> Self:
         """Check for all gallery providing things on server startup."""
@@ -137,7 +138,7 @@ class GalleryThing(lt.Thing):
     def card_type_map(self) -> dict[str, str]:
         """A mapping from thing name to card type."""
         # Card type map is not set on __enter__ as it requires the db_engine to be
-        # initalised on each Thing. Instead it is cached on first call.
+        # initialised on each Thing. Instead it is cached on first call.
         if self._card_type_map is None:
             if not self._entered:
                 raise RuntimeError(
@@ -145,13 +146,14 @@ class GalleryThing(lt.Thing):
                 )
             # _set_card_types sets both self._card_types and self._card_type_map
             self._set_card_types(self.gallery_providing_things)
-        return self._card_type_map
+        # self._card_type_map is now set so cast rather than re-check
+        return cast(dict[str, str], self._card_type_map)
 
     @lt.property
     def card_types(self) -> list[str]:
         """Names for the card types in the gallery."""
         # Card types is not set on __enter__ as it requires the db_engine to be
-        # initalised on each Thing. Instead it is cached on first call.
+        # initialised on each Thing. Instead it is cached on first call.
         if self._card_types is None:
             if not self._entered:
                 raise RuntimeError(
@@ -159,7 +161,8 @@ class GalleryThing(lt.Thing):
                 )
             # _set_card_types sets both self._card_types and self._card_type_map
             self._set_card_types(self.gallery_providing_things)
-        return self._card_types
+        # self._card_types is now set so cast rather than re-check
+        return cast(list[str], self._card_types)
 
     # Cache result after first call.
     _bulk_actions: Optional[list[ActionButton]] = None

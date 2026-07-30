@@ -1,5 +1,6 @@
 """Functionality to manage file system operations for scan directories."""
 
+import hashlib
 import json
 import logging
 import os
@@ -248,9 +249,8 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
     def _hash(self, path: str) -> str:
         """Create a unique hash for an item.
 
-        For images in the gallery this are just checking the image is the image has not
-        been updated or replaced. For speed we use a blake2b 8-byte hash of the file
-        size and the modified time.
+        For the scan this is a hash of the json file (if it exists) plus the scan
+        modified timestamp.
 
         :param path: The normalised relative posixpath for the item to hash.
 
@@ -259,10 +259,16 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
             this is slow. Instead hash just enough information about the item is
             unchanged.
         """
-        # hack to always fail hash
-        import time
+        scan_dir_obj = ScanDirectory(path, self._data_dir)
+        data_file = scan_dir_obj.scan_data_path
 
-        return time.time()
+        h = hashlib.blake2b(digest_size=8)
+        if data_file is not None and os.path.exists(data_file):
+            with open(data_file, "rb") as f_obj:
+                h.update(f_obj.read())
+        h.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+
+        return h.hexdigest()
 
     def _generate_entry(
         self, path: str, gallery_added_data: Optional[dict] = None
