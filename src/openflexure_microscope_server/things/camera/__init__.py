@@ -405,7 +405,7 @@ class BaseCamera(OFMThing, ABC):
             selected=self._background_detector_name,
             default=self._default_background_detector,
         )
-        self._gallery_db_engine = CameraGalleryDBEngine(self._data_dir, self)
+        self._gallery_db_engine = CameraGalleryDBEngine(self.data_dir, self)
         return self
 
     def __exit__(
