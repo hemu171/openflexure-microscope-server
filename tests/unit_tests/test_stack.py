@@ -415,7 +415,10 @@ def setup_and_run_smart_z_stack(
     )
     stack_params.settling_time = 0  # Don't settle or tests take forever.
 
-    autofocus_thing.capture_stack_image = mocker.Mock()
+    # Return predictable CaptureInfo objects so mocked capture_ids are valid.
+    autofocus_thing.capture_stack_image = mocker.Mock(
+        side_effect=[mock_capture(i, 1) for i in range(100)]
+    )
     if isinstance(check_returns, list):
         autofocus_thing.check_stack_result = mocker.Mock(side_effect=check_returns)
     else:
@@ -428,7 +431,7 @@ def setup_and_run_smart_z_stack(
 
 def test_z_stack_turning_toggle_passed(histo_scan_workflow, autofocus_thing, mocker):
     """Check that the toggling of turning points is passed to the check."""
-    check_returns = ("success", "mock_id")
+    check_returns = ("success", 2)
     for check_turning in [True, False]:
         setup_and_run_smart_z_stack(
             check_returns, check_turning, histo_scan_workflow, autofocus_thing, mocker
@@ -442,7 +445,7 @@ def test_z_stack_returns_on_success_and_restart(
 ):
     """Check that if the check returns success or restart then the stack exits with correct return value."""
     for result in ["success", "restart"]:
-        check_returns = (result, "mock_id")
+        check_returns = (result, 2)
         ret = setup_and_run_smart_z_stack(
             check_returns, True, histo_scan_workflow, autofocus_thing, mocker
         )
@@ -476,9 +479,7 @@ def test_z_stack_exits_if_focus_never_found(
 def test_z_stack_return(histo_scan_workflow, autofocus_thing, mocker):
     """Check z-stack returns as expected for more complex cases the fixed results above."""
     for i in range(2, EXTRA_STACK_CAPTURES):
-        check_returns = [
-            ("restart" if j == i - 1 else "continue", f"id_{j}") for j in range(i)
-        ]
+        check_returns = [("restart" if j == i - 1 else "continue", j) for j in range(i)]
         ret = setup_and_run_smart_z_stack(
             check_returns, True, histo_scan_workflow, autofocus_thing, mocker
         )
@@ -489,9 +490,7 @@ def test_z_stack_return(histo_scan_workflow, autofocus_thing, mocker):
         assert not ret[0]
 
         # Repeat ending with a success rather than a failure
-        check_returns = [
-            ("success" if j == i - 1 else "continue", f"id_{j}") for j in range(i)
-        ]
+        check_returns = [("success" if j == i - 1 else "continue", j) for j in range(i)]
         ret = setup_and_run_smart_z_stack(
             check_returns, True, histo_scan_workflow, autofocus_thing, mocker
         )
@@ -897,3 +896,81 @@ def test_invalid_capture_dir_raises(bad_path, error_type):
     """Test basic stack raises expected error for bad image dir paths."""
     with pytest.raises(error_type):
         CaptureParams(images_dir=bad_path, capture_mode="foo")
+
+
+def test_smart_z_stack_does_not_capture_extra_if_centered(
+    histo_scan_workflow, autofocus_thing, mocker
+):
+    """Test a z stack with the sharpest image in the centre doesn't capture more images."""
+    stack_params = histo_scan_workflow.create_smart_stack_params(save_on_failure=False)
+    stack_params.images_to_save = 3
+    stack_params.min_images_to_test = 5
+    stack_params.settling_time = 0
+
+    autofocus_thing.capture_stack_image = mocker.Mock(
+        side_effect=[mock_capture(i, 10) for i in range(20)]
+    )
+
+    autofocus_thing.check_stack_result = mocker.Mock(return_value=("success", 2))
+
+    autofocus_thing.smart_z_stack(
+        stack_parameters=stack_params,
+        check_turning_points=False,
+    )
+
+    # Only the minimum test images should have been captured
+    assert autofocus_thing.capture_stack_image.call_count == 5
+
+
+def test_smart_z_stack_captures_extra_images_after_success(
+    histo_scan_workflow, autofocus_thing, mocker
+):
+    """Test that the sharpest image being too close to the end captures more images."""
+    stack_params = histo_scan_workflow.create_smart_stack_params(save_on_failure=False)
+    stack_params.images_to_save = 5
+    stack_params.min_images_to_test = 5
+    stack_params.settling_time = 0
+
+    captures = [mock_capture(i, 1) for i in range(20)]
+
+    autofocus_thing.capture_stack_image = mocker.Mock(side_effect=captures)
+
+    # fourth image is sharpest
+    autofocus_thing.check_stack_result = mocker.Mock(return_value=("success", 3))
+
+    autofocus_thing.smart_z_stack(
+        stack_parameters=stack_params,
+        check_turning_points=False,
+    )
+
+    # 5 initial + 1 additional
+    assert autofocus_thing.capture_stack_image.call_count == 6
+
+
+def test_smart_z_stack_uses_safe_buffer_size(
+    histo_scan_workflow, autofocus_thing, mocker
+):
+    """Test buffer size is set correctly from images to test and capture."""
+    stack_params = histo_scan_workflow.create_smart_stack_params(save_on_failure=False)
+    stack_params.images_to_save = 5
+    stack_params.min_images_to_test = 5
+    stack_params.settling_time = 0
+
+    autofocus_thing.capture_stack_image = mocker.Mock(
+        side_effect=[mock_capture(i, 1) for i in range(30)]
+    )
+
+    autofocus_thing.check_stack_result = mocker.Mock(return_value=("success", 2))
+
+    autofocus_thing.smart_z_stack(
+        stack_params,
+        check_turning_points=False,
+    )
+
+    expected = max(
+        stack_params.images_to_save,
+        stack_params.min_images_to_test + stack_params.images_to_save // 2,
+    )
+
+    for call in autofocus_thing.capture_stack_image.call_args_list:
+        assert call.kwargs["buffer_max"] == expected
