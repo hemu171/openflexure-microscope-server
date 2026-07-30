@@ -8,6 +8,7 @@ the creation of the final stitched images.
 """
 
 import os
+import shutil
 import threading
 import time
 from datetime import datetime
@@ -31,10 +32,20 @@ from pydantic import BaseModel, PlainSerializer
 
 import labthings_fastapi as lt
 
-from openflexure_microscope_server import scan_directories, stitching
+from openflexure_microscope_server import stitching
+from openflexure_microscope_server.scan_directories import (
+    BaseScanData,
+    ScanDirectory,
+    ScanGalleryDBEngine,
+    ScanGalleryInfo,
+    latest_scan_preview,
+)
 from openflexure_microscope_server.things import OFMThing
 from openflexure_microscope_server.ui import ActionButton, action_button_for
-from openflexure_microscope_server.utilities import coerce_thing_selector
+from openflexure_microscope_server.utilities import (
+    check_free_disk_space,
+    coerce_thing_selector,
+)
 
 # Things
 from .camera import BaseCamera
@@ -62,7 +73,7 @@ class LiveScanDetails(BaseModel):
     scan_phase: Literal["Setup", "Scanning", "Stitching", "Complete"] = "Setup"
 
 
-class ActiveScanData(scan_directories.BaseScanData):
+class ActiveScanData(BaseScanData):
     """A model for the scan data during an ongoing scan.
 
     This differs from HistoricScanData as in this model ``workflow_settings`` are the
@@ -154,7 +165,7 @@ class SmartScanThing(OFMThing):
     def __enter__(self) -> Self:
         """Open hardware connection when the Thing context manager is opened."""
         super().__enter__()
-        self._scan_dir_manager = scan_directories.ScanDirectoryManager(self.data_dir)
+        self._gallery_db_engine = ScanGalleryDBEngine(self._data_dir, self)
         valid_name = coerce_thing_selector(
             thing_mapping=self._all_workflows,
             selected=self.workflow_name,
@@ -182,22 +193,19 @@ class SmartScanThing(OFMThing):
     # Register with gallery.
     _show_data_in_gallery = True
 
+    _gallery_db_engine: Optional[ScanGalleryDBEngine] = None
+
     @property
-    def gallery_data_schema(self) -> type[scan_directories.ScanGalleryInfo]:
+    def gallery_db_engine(self) -> ScanGalleryDBEngine:
+        """The database engine."""
+        if self._gallery_db_engine is None:
+            raise RuntimeError("Gallery engine has not been created yet.")
+        return self._gallery_db_engine
+
+    @property
+    def gallery_data_schema(self) -> type[ScanGalleryInfo]:
         """The schema (BaseModel) for passing data to the gallery."""
-        return scan_directories.ScanGalleryInfo
-
-    def get_data_for_gallery(self) -> list[scan_directories.ScanGalleryInfo]:
-        """Return all the information from the scan directories.
-
-        It is preferable to use the method rather than calling
-        _scan_dir_manager.all_scans_info() directly as it will handle stopping the json
-        in any ongoing scans being read.
-        """
-        ongoing_name = None if self._ongoing_scan is None else self.ongoing_scan.name
-        return self._scan_dir_manager.all_scans_info(
-            ongoing=ongoing_name, include_ongoing=False
-        )
+        return ScanGalleryInfo
 
     def delete_all_gallery_items(self) -> None:
         """Delete all the scans on the microscope.
@@ -206,7 +214,7 @@ class SmartScanThing(OFMThing):
 
         Use with extreme caution.
         """
-        for scan_name in self._scan_dir_manager.all_scans:
+        for scan_name in self.gallery_db_engine.get_all_paths():
             lt.raise_if_cancelled()
             self.logger.info(f"Deleting: {scan_name}")
             self._delete_scan(scan_name)
@@ -251,10 +259,10 @@ class SmartScanThing(OFMThing):
         """The active scan workflow object."""
         return self._all_workflows[self.workflow_name]
 
-    _ongoing_scan: Optional[scan_directories.ScanDirectory] = None
+    _ongoing_scan: Optional[ScanDirectory] = None
 
     @property
-    def ongoing_scan(self) -> scan_directories.ScanDirectory:
+    def ongoing_scan(self) -> ScanDirectory:
         """The ScanDirectory object of the ongoing scan.
 
         Only read this property is a scan is ongoing or it will raise an error.
@@ -262,6 +270,9 @@ class SmartScanThing(OFMThing):
         if self._ongoing_scan is None:
             raise ScanNotRunningError("Cannot get ongoing scan if scan is not running.")
         return self._ongoing_scan
+
+    def _get_scan_dir(self, scan_name: str) -> ScanDirectory:
+        return ScanDirectory(scan_name, self.data_dir)
 
     @lt.property
     def all_workflow_names(self) -> list[str]:
@@ -315,6 +326,9 @@ class SmartScanThing(OFMThing):
         if not got_lock:
             raise RuntimeError("Trying to run scan while scan is already running!")
 
+        # Set the scan details to None. So we know at the end if the scan started
+        self._latest_scan_live_details = None
+
         try:
             # `scan_data` should already be None. This is added as a precaution as
             # the presence of `scan_data` is used during error handling to
@@ -324,7 +338,9 @@ class SmartScanThing(OFMThing):
             workflow = self._workflow
 
             workflow.check_before_start(scan_name)
-            self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
+
+            unique_name = self.gallery_db_engine.unique_scan_name(scan_name)
+            self._ongoing_scan = ScanDirectory.new_scan_dir(unique_name, self.data_dir)
             self._latest_scan_live_details = LiveScanDetails(
                 name=self.ongoing_scan.name
             )
@@ -375,7 +391,8 @@ class SmartScanThing(OFMThing):
                 if last_timestamp is not None:
                     self._latest_scan_live_details.stitch_timestamp = last_timestamp
                 self._latest_scan_live_details.scan_phase = "Complete"
-
+                # If the scan started then add it to the database.
+                self.gallery_db_engine.add(self._latest_scan_live_details.name)
             # Remove any scan folders containing zero images.
             self.purge_empty_scans()
 
@@ -542,7 +559,7 @@ class SmartScanThing(OFMThing):
         # captures an image if necessary, updates the scan path and future path,
         # and updates the zip file with new images.
         while not route_planner.scan_complete:
-            self._scan_dir_manager.check_free_disk_space()
+            check_free_disk_space(self.data_dir)
             self._manage_stitching_threads()
 
             next_pos_xy, z_est = route_planner.get_next_location_and_z_estimate()
@@ -615,59 +632,11 @@ class SmartScanThing(OFMThing):
             self.logger.info("Stitching final image (may take some time)...")
             self.stitch_scan(scan_name=self.ongoing_scan.name)
 
-    #TODO kill this
-    @lt.endpoint(
-        "get",
-        "scans/stitched_thumbnail.jpg",
-        responses={
-            200: {
-                "description": "A thumbnail-quality stitched image",
-                "content": {"image/jpeg": {}},
-            },
-            404: {"description": "File not found"},
-        },
-    )
-    def get_scan_thumbnail(self, scan_name: str) -> FileResponse:
-        """Retrieve a file from a scan.
-
-        This endpoint allows files to be downloaded from a scan.
-        """
-        preview_path = self._scan_dir_manager.get_file_path_from_img_dir(
-            scan_name=scan_name, filename="stitched_thumbnail.jpg", check_exists=True
-        )
-        if preview_path is None:
-            raise HTTPException(404, "File not found")
-        return FileResponse(preview_path)
-
     stitch_tiff: bool = lt.setting(default=False)
     """Whether or not to also produce a pyramidal tiff at the end of a scan."""
 
     stitch_automatically: bool = lt.setting(default=True)
     """Whether to run a final stitch at the end of a successful scan."""
-
-    @lt.endpoint(
-        "get",
-        "get_stitch/{scan_name}",
-        responses={
-            200: {
-                "description": "Successfully downloading file",
-                "content": {"*/*": {}},
-            },
-            403: {"description": "Filename not permitted"},
-            404: {"description": "File not found"},
-        },
-    )
-    def get_stitch_file(self, scan_name: str) -> FileResponse:
-        """Return the stitched image corresponding to a given scan name, if it exists.
-
-        Will only return a file ending in suffix STITCH_SUFFIX
-        Note: when downloading this, the default filename will be ``scan_name``.jpeg
-        """
-        stitch_path = self._scan_dir_manager.get_final_stitch_path(scan_name)
-
-        if stitch_path is None:
-            raise HTTPException(404, "File not found")
-        return FileResponse(stitch_path)
 
     @lt.endpoint(
         "delete",
@@ -684,7 +653,7 @@ class SmartScanThing(OFMThing):
 
         :param scan_name: The name of the scan to delete
         """
-        if not self._scan_dir_manager.exists(scan_name):
+        if not os.path.isdir(os.path.join(self.data_dir, scan_name)):
             self.logger.warning(f"Cannot find a scan of name {scan_name}")
             raise HTTPException(400, "Scan not found")
         deleted_scan_success = self._delete_scan(scan_name)
@@ -694,22 +663,18 @@ class SmartScanThing(OFMThing):
     @lt.action
     def purge_empty_scans(self) -> None:
         """Delete all scan folders containing no images at the top level."""
-        # Use the scan list (the data read by the gallery) to check for empty scans.
-        for scan_info in self.get_data_for_gallery():
-            if scan_info.number_of_images == 0:
-                self._delete_scan(scan_info.name)
+        # Use the gallery database to check for empty scans.
+        for scan_entry in self.gallery_db_engine.get_all_entries():
+            if scan_entry.gallery_info["number_of_images"] == 0:
+                self._delete_scan(scan_entry.path)
 
     def _delete_scan(self, scan_name: str) -> bool:
-        """Delete a scan.
-
-        This is a wrapper around scan manager's delete_scan that logs to the
-        things logger if there is a problem.
-        """
+        """Delete a scan."""
         if self._ongoing_scan is not None and scan_name == self.ongoing_scan.name:
             self.logger.error("Attempted to delete ongoing scan.")
             return False
         try:
-            self._scan_dir_manager.delete_scan(scan_name)
+            shutil.rmtree(os.path.join(self.data_dir, scan_name))
             return True
         except Exception as e:
             self.logger.warning(
@@ -724,11 +689,7 @@ class SmartScanThing(OFMThing):
         if self._latest_scan_live_details is None:
             return None
 
-        return self._scan_dir_manager.get_file_path_from_img_dir(
-            scan_name=self._latest_scan_live_details.name,
-            filename="preview.jpg",
-            check_exists=True,
-        )
+        return latest_scan_preview(self._latest_scan_live_details.name, self.data_dir)
 
     @property
     def latest_preview_stitch_time(self) -> Optional[float]:
@@ -767,8 +728,9 @@ class SmartScanThing(OFMThing):
     @lt.action(use_global_lock=False)
     def stitch_scan(self, scan_name: str) -> None:
         """Generate a stitched image based on stage position metadata."""
-        scan_data = self._scan_dir_manager.get_scan_data(scan_name)
-        if scan_data is None:
+        scan_dir_obj = self._get_scan_dir(scan_name)
+        scan_data = scan_dir_obj.get_scan_data(scan_name)
+        if scan_data is None or scan_dir_obj.images_dir is None:
             self.logger.warning(
                 "Couldn't read scan data - it may be missing or corrupt."
             )
@@ -779,7 +741,7 @@ class SmartScanThing(OFMThing):
             return
 
         final_stitcher = stitching.FinalStitcher(
-            self._scan_dir_manager.img_dir_for(scan_name),
+            scan_dir_obj.images_dir,
             logger=self.logger,
             stitch_tiff=self.stitch_tiff,
             stitching_settings=scan_data.stitching_settings,
@@ -802,7 +764,7 @@ class SmartScanThing(OFMThing):
 
         The zipfile is returned as a Blob.
         """
-        zip_fname = self._scan_dir_manager.zip_scan(scan_name, final_version=True)
+        zip_fname = self._get_scan_dir(scan_name).zip_scan(final_version=True)
         return ZipBlob.from_file(zip_fname)
 
     @lt.action(use_global_lock=False)
