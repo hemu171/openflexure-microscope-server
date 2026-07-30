@@ -128,7 +128,6 @@ import MiniMenu from "@/components/genericComponents/miniMenu.vue";
 import iconButton from "@/components/genericComponents/iconButton.vue";
 import galleryCard from "./galleryComponents/galleryCard.vue";
 import galleryModal from "./galleryComponents/galleryViewer.vue";
-import { eventBus } from "../../eventBus.js";
 import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState } from "pinia";
