@@ -93,7 +93,8 @@
           <server-specified-action-button
             :action-data="bulkAction"
             @error="modalError"
-            @action-modal-closed="refreshGallery"
+            @finished="onActionFinished(bulkAction)"
+            @action-modal-closed="onActionModalClosed(bulkAction)"
           />
         </div>
         <div class="gallery-button">
@@ -217,13 +218,9 @@ export default {
     this.bulkActions = await this.readThingProperty("gallery", "bulk_actions");
     // Update on mount (does nothing if not connected)
     await this.refreshGallery();
-    // A global signal listener to perform a gallery refresh
-    eventBus.on("globalRefreshGallery", this.refreshGallery);
   },
 
   beforeUnmount() {
-    // Remove global signal listener to perform a gallery refresh
-    eventBus.off("globalRefreshGallery", this.refreshGallery);
     // Then we call that function here to unwatch
     if (this.unwatchStoreFunction) {
       this.unwatchStoreFunction();
@@ -274,6 +271,18 @@ export default {
       if (page >= 1 && page <= this.totalPages && this.currentPage != page) {
         this.$emit("scrollTop");
         this.currentPage = page;
+      }
+    },
+    onActionFinished(action) {
+      // No modal will appear, so refresh immediately.
+      if (!action.modal_progress) {
+        this.refreshGallery();
+      }
+    },
+    onActionModalClosed(action) {
+      // Only refresh after the modal closes if there was one.
+      if (action.modal_progress) {
+        this.refreshGallery();
       }
     },
   },
