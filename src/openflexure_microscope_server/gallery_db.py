@@ -4,7 +4,7 @@ import os
 import posixpath
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
-from pathlib import PureWindowsPath
+from pathlib import PurePath
 from typing import Any, Iterator, Optional
 
 import sqlalchemy as sa
@@ -178,9 +178,9 @@ class OFMGalleryDBEngine(ABC):
         The database requires normalised POSIX paths.
         """
         rel = os.path.relpath(fullpath, self._data_dir)
-        # Use PureWindowsPath's as_posix function as it is reliable across OS at
-        # turning both windows paths and linux paths into posix.
-        return posixpath.normpath(PureWindowsPath(rel).as_posix())
+        # Use PurePath's as_posix function as it is reliable across OSes at turning
+        # paths into posix.
+        return posixpath.normpath(PurePath(rel).as_posix())
 
     def normpath_to_fullpath(self, normpath: str) -> str:
         """Convert the relative posix path from the database to the abs native path."""
@@ -251,7 +251,7 @@ class OFMGalleryDBEngine(ABC):
                 f"Cannot add {path.root} to database as it is saved in the wrong "
                 "directory"
             )
-        normpath = path.root if isinstance(path, RelativeDataPath) else path
+        normpath = path.posixpath if isinstance(path, RelativeDataPath) else path
         with self.session(write=True) as session:
             session.add(self._generate_entry(normpath))
 
