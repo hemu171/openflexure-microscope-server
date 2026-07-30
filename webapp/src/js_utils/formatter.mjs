@@ -132,3 +132,120 @@ export function formatDuration(totalSeconds) {
   const pad = (n) => String(n).padStart(2, "0");
   return hours > 0 ? `${pad(hours)}:${pad(minutes)}:${pad(secs)}` : `${pad(minutes)}:${pad(secs)}`;
 }
+
+/**
+ * Convert raw scan settings into grouped display sections.
+ *
+ * The scan returns settings in a few places:
+ * - `settings`: general scan parameters
+ * - `stitching_settings`: stitching/output settings
+ * - `save_resolution`: resolution of captured images
+ *
+ * These are normalised into sections containing a title and display rows.
+ * This matches the data structure expected by the settings modal.
+ */
+export function formatScanSettings(scanDetails) {
+  if (!scanDetails) return null;
+
+  // Each formatter returns a set of sections. Link them together so the
+  // modal receives one consistent object regardless of where settings came from.
+  const sections = {
+    ...formatGeneralSettings(scanDetails.settings),
+    ...formatOutputSettings(scanDetails),
+  };
+
+  // Avoid rendering an empty settings panel when no data was available.
+  return Object.keys(sections).length ? sections : null;
+}
+
+/**
+ * Format the general scan settings section.
+ *
+ * Simple values become normal key/value rows. Nested objects are kept separate
+ * and flattened later so their parent context is preserved in the label.
+ */
+function formatGeneralSettings(settings) {
+  if (!settings) return {};
+
+  const general = {};
+  const nested = {};
+
+  Object.entries(settings).forEach(([key, value]) => {
+    // Objects represent groups of settings (for example camera parameters),
+    // simple values can immediately become display rows.
+    const isObject = value !== null && typeof value === "object" && !Array.isArray(value);
+
+    if (isObject) {
+      nested[key] = value;
+    } else {
+      // Convert backend keys like "exposure_time" into readable labels.
+      general[formatKey(key)] = formatInfoValue(value);
+    }
+  });
+
+  const sections = {};
+
+  if (Object.keys(general).length) {
+    // Use a key so this section has a set place in the modal,
+    // while the title controls what the user sees.
+    sections.general = {
+      title: "General Settings",
+      items: general,
+    };
+  }
+
+  Object.entries(nested).forEach(([key, value]) => {
+    // Nested settings can be arbitrarily deep, so flatten them into rows such
+    // as "Camera: Exposure Time" instead of rendering "[object Object]".
+    sections[key] = {
+      title: formatKey(key),
+      items: flattenGroup(value),
+    };
+  });
+
+  return sections;
+}
+
+/**
+ * Format stitching and output related settings.
+ *
+ * Combines:
+ * - stitching_settings
+ * - save_resolution
+ *
+ * into a single display section.
+ */
+function formatOutputSettings(scanDetails) {
+  const output = {};
+
+  if (scanDetails.stitching_settings) {
+    Object.entries(scanDetails.stitching_settings).forEach(([key, value]) => {
+      const isObject = value !== null && typeof value === "object" && !Array.isArray(value);
+
+      if (isObject) {
+        // Merge flattened nested stitching settings into the output object so
+        // they appear as normal rows alongside simple stitching values.
+        Object.assign(output, flattenGroup(value, formatKey(key)));
+      } else {
+        // Prefix simple values to make it clear they belong to stitching.
+        output[`Stitching ${formatKey(key)}`] = formatInfoValue(value);
+      }
+    });
+  }
+
+  if (scanDetails.save_resolution) {
+    // Resolution is stored as a plain number, but the UI expects a meaningful
+    // display value with units.
+    output["Save Resolution"] = `${formatInfoValue(scanDetails.save_resolution)} px`;
+  }
+
+  if (!Object.keys(output).length) return {};
+
+  return {
+    // Key keeps this section separate from user-defined setting keys.
+    output: {
+      title: "Output & Stitching",
+      items: output,
+    },
+  };
+}
