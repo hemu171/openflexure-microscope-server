@@ -328,78 +328,96 @@ class SmartScanThing(OFMThing):
         if not got_lock:
             raise RuntimeError("Trying to run scan while scan is already running!")
 
+        # Set the scan data and run the scan
         try:
-            # `scan_data` should already be None. This is added as a precaution as
-            # the presence of `scan_data` is used during error handling to
-            # determine whether the scan started.
-            self._scan_data = None
-            # probably make workflow a context manager with a lock?
-            workflow = self._workflow
-
-            workflow.check_before_start(scan_name)
-            self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
-            self._latest_scan_live_details = LiveScanDetails(
-                name=self.ongoing_scan.name,
-            )
+            workflow = self._prepare_scan(scan_name)
             self._run_scan(workflow)
+
             # Save any final messages.
-            self._ongoing_scan.save_scan_log(self)
-        except Exception as e:
-            # If _scan_data is set then scan started
-            if self._scan_data is not None:
-                self._return_to_starting_position()
             if self._ongoing_scan is not None:
-                # Save any final messages even if there is an exception.
                 self._ongoing_scan.save_scan_log(self)
-            # Error must be raised so UI gives correct output
-            raise e
-        except lt.exceptions.InvocationCancelledError as e:
+
+        except lt.exceptions.InvocationCancelledError:
             # InvocationCancelledError is caught in `_run_scan` if it happens
             # while scanning, but it propagates if it occurs during stitching.
-            # If raised we still need to save the scan log.
-            if self._ongoing_scan is not None:
-                self._ongoing_scan.save_scan_log(self)
-            # Reraise so the action reports as cancelled if stitching is cancelled.
-            raise e
+            self._handle_scan_cancellation()
+            raise
+
+        except Exception:
+            self._handle_scan_exception()
+            # Error must be raised so UI gives correct output.
+            raise
+
         finally:
-            # Save some final details but not set to the base model until after
-            # resetting values and unlocking in case of Pydantic errors.
+            self._finalise_scan()
 
-            final_image_count = (
-                self._scan_data.image_count if self._scan_data is not None else None
-            )
-            final_duration_seconds = (
-                (datetime.now() - self._scan_data.start_time).total_seconds()
-                if self._scan_data is not None
-                else None
-            )
-            last_timestamp = (
-                self.latest_preview_stitch_time
-                if self._preview_stitcher is not None
-                else None
-            )
+    def _prepare_scan(self, scan_name: str) -> ScanWorkflow:
+        """Get data ready for a scan and return the active workflow."""
+        # `scan_data` should already be None. This is added as a precaution as
+        # the presence of `scan_data` is used during error handling to
+        # determine whether the scan started.
+        self._scan_data = None
 
-            # However the scan finishes, unset all variables and release lock
-            self._ongoing_scan = None
-            self._scan_data = None
-            self._scan_lock.release()
-            # Ensure any PreviewStitcher created cannot be reused.
-            self._preview_stitcher = None
+        workflow = self._workflow
+        workflow.check_before_start(scan_name)
 
-            # Set the final details so they persist until the next scan
-            if self._latest_scan_live_details is not None:
-                if final_image_count is not None:
-                    self._latest_scan_live_details.image_count = final_image_count
-                if final_duration_seconds is not None:
-                    self._latest_scan_live_details.duration_seconds = (
-                        final_duration_seconds
-                    )
-                if last_timestamp is not None:
-                    self._latest_scan_live_details.stitch_timestamp = last_timestamp
-                self._latest_scan_live_details.scan_phase = "Complete"
+        self._ongoing_scan = self._scan_dir_manager.new_scan_dir(scan_name)
+        self._latest_scan_live_details = LiveScanDetails(
+            name=self.ongoing_scan.name,
+        )
 
-            # Remove any scan folders containing zero images.
-            self.purge_empty_scans()
+        return workflow
+
+    def _handle_scan_exception(self) -> None:
+        """Handle cleanup required when a scan fails."""
+        # If _scan_data is set then scan started
+        if self._scan_data is not None:
+            self._return_to_starting_position()
+        if self._ongoing_scan is not None:
+            # Save any final messages even if there is an exception.
+            self._ongoing_scan.save_scan_log(self)
+
+    def _handle_scan_cancellation(self) -> None:
+        """Handle cleanup required when a scan is cancelled."""
+        if self._ongoing_scan is not None:
+            # Save any final messages if stitching is cancelled.
+            self._ongoing_scan.save_scan_log(self)
+
+    def _finalise_scan(self) -> None:
+        """Reset scan data and keep final scan details."""
+        final_image_count = (
+            self._scan_data.image_count if self._scan_data is not None else None
+        )
+        final_duration_seconds = (
+            (datetime.now() - self._scan_data.start_time).total_seconds()
+            if self._scan_data is not None
+            else None
+        )
+        last_timestamp = (
+            self.latest_preview_stitch_time
+            if self._preview_stitcher is not None
+            else None
+        )
+
+        # However the scan finishes, unset all variables and release lock
+        self._ongoing_scan = None
+        self._scan_data = None
+        self._scan_lock.release()
+        # Ensure any PreviewStitcher created cannot be reused.
+        self._preview_stitcher = None
+
+        # Set the final details so they persist until the next scan
+        if self._latest_scan_live_details is not None:
+            if final_image_count is not None:
+                self._latest_scan_live_details.image_count = final_image_count
+            if final_duration_seconds is not None:
+                self._latest_scan_live_details.duration_seconds = final_duration_seconds
+            if last_timestamp is not None:
+                self._latest_scan_live_details.stitch_timestamp = last_timestamp
+            self._latest_scan_live_details.scan_phase = "Complete"
+
+        # Remove any scan folders containing zero images.
+        self.purge_empty_scans()
 
     @_scan_running
     def _move_to_next_point(
