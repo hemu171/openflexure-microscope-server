@@ -16,18 +16,21 @@ export default {
   position: absolute;
   right: 16px;
   bottom: 16px;
+  /* OpenSeaDragon was initialising the scale bar beneath the viewer, so setting the z-index to a higher 
+  number will ensure the scale bar remains on top of the viewer. */
+  z-index: 100;
   background: rgba(0, 0, 0, 0.55);
-  padding: 4px 8px;
-  border-radius: 4px;
+  padding: 8px 14px;
+  border-radius: 6px;
   color: #fff;
-  font-size: 0.8em;
+  font-size: 1.4em;
   text-align: center;
 }
 
 .scale-bar-line {
-  width: 120px;
-  height: 4px;
+  width: 200px;
+  height: 6px;
   background: #fff;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 </style>
