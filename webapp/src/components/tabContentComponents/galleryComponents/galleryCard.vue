@@ -129,6 +129,7 @@ export default {
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
     downloadStitchFile() {
+      // TODO base this on scan gallery info
       return `${this.baseUri}/smart_scan/get_stitch/${this.itemData.name}`;
     },
     thumbnailPath() {
