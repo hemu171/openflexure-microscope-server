@@ -90,7 +90,12 @@
           :key="'action' + bulkAction.thing + bulkAction.action"
           class="gallery-button"
         >
-          <server-specified-action-button :action-data="bulkAction" @error="modalError" />
+          <server-specified-action-button
+            :action-data="bulkAction"
+            @error="modalError"
+            @finished="onActionFinished(bulkAction)"
+            @action-modal-closed="onActionModalClosed(bulkAction)"
+          />
         </div>
         <div class="gallery-button">
           <action-button
@@ -106,6 +111,7 @@
             :requires-confirmation="true"
             :confirmation-message="deleteAllConfirmationMessage"
             @error="modalError"
+            @action-button-modal-closed="refreshGallery"
           />
         </div>
       </aside>
@@ -122,7 +128,6 @@ import MiniMenu from "@/components/genericComponents/miniMenu.vue";
 import iconButton from "@/components/genericComponents/iconButton.vue";
 import galleryCard from "./galleryComponents/galleryCard.vue";
 import galleryModal from "./galleryComponents/galleryViewer.vue";
-import { eventBus } from "../../eventBus.js";
 import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState } from "pinia";
@@ -212,21 +217,14 @@ export default {
     this.bulkActions = await this.readThingProperty("gallery", "bulk_actions");
     // Update on mount (does nothing if not connected)
     await this.refreshGallery();
-    // A global signal listener to perform a gallery refresh
-    eventBus.on("globalRefreshGallery", this.refreshGallery);
-    // Handle the modal closed event here
-    eventBus.on("modalClosed", this.refreshGallery);
   },
 
   beforeUnmount() {
-    // Remove global signal listener to perform a gallery refresh
-    eventBus.off("globalRefreshGallery", this.refreshGallery);
     // Then we call that function here to unwatch
     if (this.unwatchStoreFunction) {
       this.unwatchStoreFunction();
       this.unwatchStoreFunction = null;
     }
-    eventBus.off("modalClosed", this.refreshGallery); // Clean up event listener
   },
 
   methods: {
@@ -275,6 +273,18 @@ export default {
       if (page >= 1 && page <= this.totalPages && this.currentPage != page) {
         this.$emit("scrollTop");
         this.currentPage = page;
+      }
+    },
+    onActionFinished(action) {
+      // No modal will appear, so refresh immediately.
+      if (!action.modal_progress) {
+        this.refreshGallery();
+      }
+    },
+    onActionModalClosed(action) {
+      // Only refresh after the modal closes if there was one.
+      if (action.modal_progress) {
+        this.refreshGallery();
       }
     },
   },

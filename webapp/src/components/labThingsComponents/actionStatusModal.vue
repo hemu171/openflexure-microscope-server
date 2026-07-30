@@ -33,7 +33,6 @@
 import UIkit from "uikit";
 import ActionProgressBar from "./actionProgressBar.vue";
 import ActionLogDisplay from "./actionLogDisplay.vue";
-import { eventBus } from "../../eventBus.js";
 import miniStreamDisplay from "../genericComponents/miniStreamDisplay.vue";
 
 export default {
@@ -81,13 +80,31 @@ export default {
     },
   },
 
-  emits: ["terminateTask"],
+  emits: ["terminateTask", "actionModalClosed"],
 
   data() {
     return {
       // This adds the parent name as value for prop streamId
       setStreamId: this.$options.name,
+      modal: null,
+      modalHiddenHandler: null,
     };
+  },
+
+  mounted() {
+    this.modal = UIkit.modal(this.$refs.modal);
+
+    this.modalHiddenHandler = () => {
+      this.$emit("actionModalClosed");
+    };
+
+    this.modal.$el.addEventListener("hidden", this.modalHiddenHandler);
+  },
+
+  beforeUnmount() {
+    if (this.modal?.$el && this.modalHiddenHandler) {
+      this.modal.$el.removeEventListener("hidden", this.modalHiddenHandler);
+    }
   },
 
   methods: {
@@ -96,7 +113,6 @@ export default {
     },
     hide() {
       UIkit.modal(this.$refs.modal).hide();
-      eventBus.emit("modalClosed");
     },
   },
 };
