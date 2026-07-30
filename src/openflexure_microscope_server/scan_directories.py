@@ -7,7 +7,7 @@ import os
 import re
 import zipfile
 from datetime import datetime, timedelta
-from typing import Any, Literal, Mapping, Optional, Self
+from typing import Any, Mapping, Optional, Self
 
 from pydantic import (
     BaseModel,
@@ -42,7 +42,6 @@ SCAN_DATA_SCHEMA_VERSION = 2
 class ScanGalleryInfo(BaseModel):
     """Summary information for the UI about a scan folder."""
 
-    name: str
     duration: Optional[float]
     number_of_images: int
     # Stitch available could also be determined from if the jpeg is None, but it is
@@ -52,7 +51,6 @@ class ScanGalleryInfo(BaseModel):
     stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
-    card_type: Literal["Scan"] = "Scan"
 
 
 class BaseScanData(BaseModel):
@@ -383,14 +381,15 @@ class ScanDirectory:
     def new_scan_dir(cls, scan_name: str, base_scan_dir: str) -> "ScanDirectory":
         """Create a new directory for it scan.
 
-        The scan will be named ``{scan_name}_0001`` where the number is
-        zero-padded to be SCAN_ZERO_PAD_DIGITS digits long (to allow correct sorting if the
-        scans are ordered alphanumerically).
+        This does not coerce the scan name, this should be done before running this
+        function.
 
         Creates a new empty folder, into which scans are saved
 
         Returns the a ScanDirectory object
         """
+        if scan_name != make_name_safe(scan_name):
+            raise ValueError(f"{scan_name} contains unsafe characters.")
         fullpath = os.path.join(base_scan_dir, scan_name)
 
         if os.path.isdir(fullpath):
@@ -492,12 +491,13 @@ class ScanDirectory:
 
         :return: The data as a dictionary or None if it couldn't be loaded.
         """
-        if self.scan_data_path is None:
+        if self.scan_data_path is None or not os.path.exists(self.scan_data_path):
             return None
         try:
             with open(self.scan_data_path, "r", encoding="utf-8") as data_file:
                 return json.load(data_file)
         except (json.decoder.JSONDecodeError, IOError):
+            LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
 
     def get_scan_data(self) -> Optional[HistoricScanData]:
@@ -508,7 +508,6 @@ class ScanDirectory:
         """
         data_dict = self._get_scan_data_dict()
         if data_dict is None:
-            LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
         try:
             return HistoricScanData(**data_dict)
@@ -535,7 +534,6 @@ class ScanDirectory:
         )
 
         return ScanGalleryInfo(
-            name=self.name,
             duration=duration,
             number_of_images=number_of_images,
             stitch_available=stitch_available,

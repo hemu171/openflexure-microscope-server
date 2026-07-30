@@ -2,14 +2,15 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Callable, Literal, Optional
+from typing import Callable, Optional
+from unittest import mock
 
 import pytest
-from pydantic import BaseModel
 
 from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
+from openflexure_microscope_server.gallery_db import OFMGalleryDBEngine
 from openflexure_microscope_server.things import OFMThing
 from openflexure_microscope_server.things.gallery import (
     GalleryCompatibleThing,
@@ -35,31 +36,21 @@ def test_error_if_accessing_properties_before_started():
         thing.card_types
 
 
-class MockGalleryData(BaseModel):
-    """Mock gallery data."""
-
-    mock: str
-    foobar: int
-    card_type: Literal["Mock"] = "Mock"
-
-
-class MockGalleryData2(MockGalleryData):
-    """Mock gallery data with a different card name."""
-
-    card_type: Literal["Mock2"] = "Mock2"
-
-
 class MinimalGalleryClass:
     """A class that provides data to the gallery but is NOT a thing.
 
     This should fail the protocol check as it is not an OFMThing
     """
 
-    gallery_data_schema: type[BaseModel] = MockGalleryData
+    _mock_engine = None
 
-    def get_data_for_gallery(self) -> list[BaseModel]:
-        """Return a list of Mock Gallery Data."""
-        return [self.gallery_data_schema(mock="mock", foobar="foobar")]
+    @property
+    def gallery_db_engine(self) -> OFMGalleryDBEngine:
+        """A mock database engine."""
+        if self._mock_engine is None:
+            self._mock_engine = mock.Mock(spec=OFMGalleryDBEngine)
+            self._mock_engine.card_type = "Mock"
+        return self._mock_engine
 
     def delete_all_gallery_items(self) -> None:
         """Mock deleting all the data."""
@@ -81,20 +72,22 @@ class MinimalGallerySource(OFMThing, MinimalGalleryClass):
 class MinimalGallerySource2(MinimalGallerySource):
     """Another Thing that can show data in the gallery with a different card type."""
 
-    gallery_data_schema: type[BaseModel] = MockGalleryData2
+    @property
+    def gallery_db_engine(self) -> OFMGalleryDBEngine:
+        """A mock database engine."""
+        if self._mock_engine is None:
+            self._mock_engine = mock.Mock(spec=OFMGalleryDBEngine)
+            self._mock_engine.card_type = "Mock2"
+        return self._mock_engine
 
 
 class BadGallerySource(OFMThing):
     """An OFMThing that almost defines enough to show in the gallery.
 
-    Shouldn't match the protocol as ``gallery_data_schema`` is missing.
+    Shouldn't match the protocol as ``gallery_db_engine`` is missing.
     """
 
     show_data_in_gallery = True
-
-    def get_data_for_gallery(self) -> list[BaseModel]:
-        """Return a list of Mock Gallery Data."""
-        return [MockGalleryData(mock="mock", foobar="foobar")]
 
     def delete_all_gallery_items(self) -> None:
         """Mock deleting all the data."""
@@ -102,13 +95,6 @@ class BadGallerySource(OFMThing):
     def get_gallery_bulk_actions(self) -> list[ActionButton]:
         """No bulk actions."""
         return []
-
-
-class BadMockGalleryData(BaseModel):
-    """Mock gallery data without a card type."""
-
-    mock: str
-    foobar: int
 
 
 class BadGallerySource2(OFMThing):
@@ -119,11 +105,10 @@ class BadGallerySource2(OFMThing):
 
     show_data_in_gallery = True
 
-    gallery_data_schema: type[BaseModel] = BadMockGalleryData
-
-    def get_data_for_gallery(self) -> list[BaseModel]:
-        """Return a list of Mock Gallery Data."""
-        return [BadMockGalleryData(mock="mock", foobar="foobar")]
+    @property
+    def gallery_db_engine(self) -> OFMGalleryDBEngine:
+        """A mock database engine."""
+        return mock.Mock(spec=OFMGalleryDBEngine)
 
     def delete_all_gallery_items(self) -> None:
         """Mock deleting all the data."""
@@ -231,46 +216,25 @@ def minimal_gallery_env():
         return env
 
 
-def test_gallery_lists_data(minimal_gallery_env, mocker, caplog):
+def test_gallery_lists_data(minimal_gallery_env, caplog):
     """Test that the gallery calls all gallery things to list data."""
     # Create a config with the two minimal things and get the things by name.
     gallery = minimal_gallery_env.get_thing_by_name("gallery")
     thing_1 = minimal_gallery_env.get_thing_by_name("minimal_thing1")
     thing_2 = minimal_gallery_env.get_thing_by_name("minimal_thing2")
 
-    # Add some mock data to them the gallery data things
-    thing_1_data = [
-        MockGalleryData(mock="thing_1", foobar=1),
-        MockGalleryData(mock="thing_1", foobar=2),
-    ]
-
-    thing_2_data = [
-        MockGalleryData2(mock="thing_2", foobar=1),
-        MockGalleryData2(mock="thing_2", foobar=2),
-    ]
-
     # Also mock the get_data_for_gallery methods.
-    mocker.patch.object(thing_1, "get_data_for_gallery", return_value=thing_1_data)
-    mocker.patch.object(thing_2, "get_data_for_gallery", return_value=thing_2_data)
-
-    # Set the expected returns.
-    thing_1_return = [
-        {"mock": "thing_1", "foobar": 1, "card_type": "Mock"},
-        {"mock": "thing_1", "foobar": 2, "card_type": "Mock"},
-    ]
-    thing_2_return = [
-        {"mock": "thing_2", "foobar": 1, "card_type": "Mock2"},
-        {"mock": "thing_2", "foobar": 2, "card_type": "Mock2"},
-    ]
+    thing_1.gallery_db_engine.get_all_entries_as_base_model.return_value = ["Mock"]
+    thing_2.gallery_db_engine.get_all_entries_as_base_model.return_value = ["Sock"]
 
     # Check that the gallery returns the expected concatenated data
-    assert gallery.list_data == thing_1_return + thing_2_return
+    assert gallery.list_data == ["Mock", "Sock"]
 
     # Check that if the first thing called throws an error the data from the second
     # thing is still returned.
-    thing_1.get_data_for_gallery.side_effect = RuntimeError
+    thing_1.gallery_db_engine.get_all_entries_as_base_model.side_effect = RuntimeError
     with caplog.at_level(logging.INFO):
-        assert gallery.list_data == thing_2_return
+        assert gallery.list_data == ["Sock"]
     # Check an error was logged about the first thing failing to collect data.
     assert len(caplog.records) == 1
     assert caplog.records[0].levelname == "ERROR"
