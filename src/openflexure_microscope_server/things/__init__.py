@@ -163,3 +163,5 @@ class RelativeDataPath(RootModel[str]):
     @property
     def posixpath(self) -> str:
         """The relative posix path."""
+        # Use PurePath's as_posix function as it is reliable across OSes
+        return PurePath(self.root).as_posix()
