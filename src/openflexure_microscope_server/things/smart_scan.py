@@ -165,7 +165,7 @@ class SmartScanThing(OFMThing):
     def __enter__(self) -> Self:
         """Open hardware connection when the Thing context manager is opened."""
         super().__enter__()
-        self._gallery_db_engine = ScanGalleryDBEngine(self._data_dir, self)
+        self._gallery_db_engine = ScanGalleryDBEngine(self.data_dir, self)
         valid_name = coerce_thing_selector(
             thing_mapping=self._all_workflows,
             selected=self.workflow_name,
@@ -665,7 +665,8 @@ class SmartScanThing(OFMThing):
         """Delete all scan folders containing no images at the top level."""
         # Use the gallery database to check for empty scans.
         for scan_entry in self.gallery_db_engine.get_all_entries():
-            if scan_entry.gallery_info["number_of_images"] == 0:
+            scan_info = ScanGalleryInfo.model_validate(scan_entry.gallery_info)
+            if scan_info.number_of_images == 0:
                 self._delete_scan(scan_entry.path)
 
     def _delete_scan(self, scan_name: str) -> bool:
@@ -782,7 +783,10 @@ class SmartScanThing(OFMThing):
             raise RuntimeError("Can't stitch previous scans while a scan is ongoing")
         # Use the scan list (the data read by the gallery) to find any scans that
         # need stitching.
-        for scan in self.get_data_for_gallery():
-            if scan.dzi is None and scan.number_of_images >= MIN_IMAGES_TO_STITCH:
-                self.logger.info(f"Stitching {scan.name}")
-                self.stitch_scan(scan_name=scan.name)
+        for scan_entry in self.gallery_db_engine.get_all_entries():
+            scan_info = ScanGalleryInfo.model_validate(scan_entry.gallery_info)
+            n_images = scan_info.number_of_images
+            dzi = scan_info.dzi
+            if dzi is None and n_images >= MIN_IMAGES_TO_STITCH:
+                self.logger.info(f"Stitching {scan_entry.path}")
+                self.stitch_scan(scan_name=scan_entry.path)
