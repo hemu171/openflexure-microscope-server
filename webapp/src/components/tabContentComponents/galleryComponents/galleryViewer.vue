@@ -81,7 +81,7 @@ export default {
   computed: {
     imageSource() {
       if (this.selectedItem?.card_type === "Scan" && this.selectedItem?.gallery_info.dzi) {
-        return `${this.baseUri}/data/${this.selectedItem.path}/images/${this.selectedItem.gallery_info.dzi}`;
+        return `${this.baseUri}/data/${this.selectedItem.path}/${this.selectedItem.gallery_info.dzi}`;
       } else if (this.selectedItem?.card_type === "Capture") {
         return {
           type: "image",

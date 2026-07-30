@@ -44,7 +44,11 @@ class ScanGalleryInfo(BaseModel):
     name: str
     duration: Optional[float]
     number_of_images: int
+    # Stitch available could also be determined from if the jpeg is None, but it is
+    # is useful to have a boolean. And may be more use if we start choosing TIFF vs
+    # JPEG
     stitch_available: bool
+    stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
     card_type: Literal["Scan"] = "Scan"
@@ -387,8 +391,8 @@ class ScanDirectory:
             raise ValueError(f"A scan with the name {scan_name} already exists.")
 
         os.makedirs(fullpath)
-        os.makedirs(fullpath, IMG_DIR_NAME)
-        return cls(fullpath, base_scan_dir)
+        os.makedirs(os.path.join(fullpath, IMG_DIR_NAME))
+        return cls(scan_name, base_scan_dir)
 
     @property
     def name(self) -> str:
@@ -514,7 +518,8 @@ class ScanDirectory:
         dzi_files = self._extract_dzi_files(scan_files)
         number_of_images = len(scan_images)
         stitch_available = len(stitches) > 0
-        dzi = None if not dzi_files else str(dzi_files[0])
+        stitched_jpeg = None if not stitches else f"{IMG_DIR_NAME}/{stitches[0]}"
+        dzi = None if not dzi_files else f"{IMG_DIR_NAME}/{dzi_files[0]}"
 
         scan_data = None if skip_json else self.get_scan_data()
         duration = (
@@ -529,6 +534,7 @@ class ScanDirectory:
             number_of_images=number_of_images,
             stitch_available=stitch_available,
             dzi=dzi,
+            stitched_jpeg=stitched_jpeg,
         )
 
     def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:

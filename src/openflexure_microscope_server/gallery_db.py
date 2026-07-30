@@ -8,7 +8,7 @@ from pathlib import PurePath
 from typing import Any, Iterator, Optional
 
 import sqlalchemy as sa
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import orm
 
 import labthings_fastapi as lt
@@ -206,7 +206,17 @@ class OFMGalleryDBEngine(ABC):
                 db_item = unchecked_db_items.pop(fs_item)
                 expected_hash = self._hash(fs_item)
 
-                if db_item.hash != expected_hash:
+                # Rebuild if the hashes match
+                rebuild = db_item.hash != expected_hash
+
+                # If the hatch matches, also check that the info model validates.
+                if not rebuild:
+                    try:
+                        self.gallery_info_model.model_validate(db_item.gallery_info)
+                    except ValidationError:
+                        rebuild = True
+
+                if rebuild:
                     session.merge(
                         self._generate_entry(
                             fs_item, gallery_added_data=db_item.gallery_added_data
@@ -255,6 +265,18 @@ class OFMGalleryDBEngine(ABC):
         with self.session(write=True) as session:
             session.add(self._generate_entry(normpath))
 
+    def rebuild(self, path: str, ignore_missing: bool = False) -> None:
+        """Rebuild the gallery entry as it has changed on disk."""
+        with self.session(write=True) as session:
+            entry = session.get(GalleryEntry, path)
+            if entry is None:
+                if ignore_missing:
+                    return
+                raise ValueError("Can't rebuild {path}. It is not in the database.")
+            session.merge(
+                self._generate_entry(path, gallery_added_data=entry.gallery_added_data)
+            )
+
     def delete(self, path: str) -> bool:
         """Delete an item from the gallery database."""
         entry = self.get(path)
@@ -274,7 +296,7 @@ class OFMGalleryDBEngine(ABC):
             created=entry.created,
             modified=entry.modified,
             card_type=self.card_type,
-            gallery_info=entry.gallery_info,  # TODO validate/coerce based on base model
+            gallery_info=entry.gallery_info,
             thumbnail_source=self._mounted_path(entry.thumbnail_source),
             gallery_added_data=entry.gallery_added_data,
         )
