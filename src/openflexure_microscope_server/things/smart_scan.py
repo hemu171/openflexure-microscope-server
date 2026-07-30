@@ -202,11 +202,6 @@ class SmartScanThing(OFMThing):
             raise RuntimeError("Gallery engine has not been created yet.")
         return self._gallery_db_engine
 
-    @property
-    def gallery_data_schema(self) -> type[ScanGalleryInfo]:
-        """The schema (BaseModel) for passing data to the gallery."""
-        return ScanGalleryInfo
-
     def delete_all_gallery_items(self) -> None:
         """Delete all the scans on the microscope.
 

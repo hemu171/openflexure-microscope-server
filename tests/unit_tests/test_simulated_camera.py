@@ -21,7 +21,7 @@ from pydantic import ValidationError
 import labthings_fastapi as lt
 
 from openflexure_microscope_server.things.background_detect import ChannelDeviationLUV
-from openflexure_microscope_server.things.camera import CaptureGalleryInfo, simulation
+from openflexure_microscope_server.things.camera import simulation
 from openflexure_microscope_server.things.camera.simulation import SimulatedCamera
 from openflexure_microscope_server.things.stage.dummy import DummyStage
 
@@ -294,13 +294,9 @@ def test_gallery_responses(camera, mocker, caplog):
         "openflexure_microscope_server.things.camera.lt.raise_if_cancelled",
     )
 
-    with tempfile.TemporaryDirectory() as tmpdir, caplog.at_level(logging.INFO):
-        camera._data_dir = tmpdir
-
-        assert camera.gallery_data_schema == CaptureGalleryInfo
-
+    with caplog.at_level(logging.INFO):
         # When we start there are no captures
-        assert camera.get_data_for_gallery() == []
+        assert camera.gallery_db_engine.get_all_paths() == []
 
         filenames = [
             "doe.png",
@@ -318,21 +314,24 @@ def test_gallery_responses(camera, mocker, caplog):
             with open(os.path.join(camera._data_dir, filename), "w") as f_obj:
                 f_obj.write("mock")
 
+        # Sync gallery with file system
+        camera.gallery_db_engine.sync_db_with_file_system()
+
         # Check all files written
-        assert set(os.listdir(camera._data_dir)) == set(filenames)
+        assert set(os.listdir(camera._data_dir)) == set(filenames + ["gallery.db"])
 
         # Check only images are returned by get_data_for_galler
-        captures = camera.get_data_for_gallery()
-        assert {capture.name for capture in captures} == set(images)
+        captures = camera.gallery_db_engine.get_all_paths()
+        assert set(captures) == set(images)
 
-        # delete everything
+        # delete everything, this should automatically update th database
         camera.delete_all_gallery_items()
 
         # No captures remain
-        assert camera.get_data_for_gallery() == []
+        assert camera.gallery_db_engine.get_all_paths() == []
 
         # Non-images not deleted
-        assert set(os.listdir(camera._data_dir)) == set(non_images)
+        assert set(os.listdir(camera._data_dir)) == set(non_images + ["gallery.db"])
 
         assert len(caplog.records) == len(images)
         for record in caplog.records:

@@ -30,7 +30,7 @@ from pydantic import BaseModel, ValidationError
 from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
-from openflexure_microscope_server.scan_directories import NotEnoughFreeSpaceError
+from openflexure_microscope_server.scan_directories import ScanGalleryDBEngine
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
 from openflexure_microscope_server.things.smart_scan import (
@@ -38,6 +38,7 @@ from openflexure_microscope_server.things.smart_scan import (
     ScanNotRunningError,
     SmartScanThing,
 )
+from openflexure_microscope_server.utilities import NotEnoughFreeSpaceError
 
 # Use our own dir in the root temp dir not a dynamically generated one so we
 # have some control of when it is deleted
@@ -91,7 +92,8 @@ def test_initial_properties(entered_smart_scan_thing):
     and return expected default values.
     """
     smart_scan_thing = entered_smart_scan_thing
-    assert smart_scan_thing._scan_dir_manager.base_dir == SCAN_DIR
+    assert isinstance(smart_scan_thing._gallery_db_engine, ScanGalleryDBEngine)
+    assert smart_scan_thing._gallery_db_engine._data_dir == SCAN_DIR
     assert smart_scan_thing.latest_scan_live_details is None
 
 
@@ -298,6 +300,11 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
             fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
             os.makedirs(fake_scan_path)
             assert os.path.exists(fake_scan_path)
+
+        # Updated the database as the scans were mad without adding.
+        smart_scan_thing.gallery_db_engine.sync_db_with_file_system()
+
+        # Now delete them all
         smart_scan_thing.delete_all_gallery_items()
         for fake_scan_name in fake_scan_names:
             fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)

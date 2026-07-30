@@ -2,11 +2,14 @@
 
 import logging
 import sys
+from collections import namedtuple
 
 import pytest
 
 from openflexure_microscope_server.utilities import (
     _WINDOWS_RESERVED_NAMES,
+    NotEnoughFreeSpaceError,
+    check_free_disk_space,
     is_path_safe,
     make_name_safe,
 )
@@ -180,3 +183,37 @@ def test_is_path_safe_allowed_dots_warning(caplog, filepath):
     with caplog.at_level(logging.WARNING):
         assert is_path_safe(filepath)
         assert len(caplog.records) == 0
+
+
+DiskUsage = namedtuple("DiskUsage", ["total", "used", "free"])
+
+
+@pytest.mark.parametrize("free_space", [500_000_001, 700_000_000, 5_000_000_000])
+def test_disk_not_full(mocker, free_space):
+    """Check no error thrown if disk has over 500MB of space."""
+    total_space = 16_000_000_000
+    # Mock the disk_usage
+    mocker.patch(
+        "shutil.disk_usage",
+        return_value=DiskUsage(
+            total=total_space, used=total_space - free_space, free=free_space
+        ),
+    )
+
+    check_free_disk_space("fake_file")
+
+
+@pytest.mark.parametrize("free_space", [100_000_000, 499_999_999])
+def test_disk_full(mocker, free_space):
+    """Check error thrown if disk has under 500MB of space."""
+    total_space = 16_000_000_000
+    # Mock the disk_usage
+    mocker.patch(
+        "shutil.disk_usage",
+        return_value=DiskUsage(
+            total=total_space, used=total_space - free_space, free=free_space
+        ),
+    )
+
+    with pytest.raises(NotEnoughFreeSpaceError):
+        check_free_disk_space("fake_file")
