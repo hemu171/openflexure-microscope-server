@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import sys
 import tomllib
 from datetime import datetime
@@ -26,6 +27,7 @@ from typing import (
 from pydantic import BaseModel
 
 import labthings_fastapi as lt
+from labthings_fastapi.exceptions import InvocationError
 from labthings_fastapi.invocation_contexts import get_invocation_id
 
 T = TypeVar("T")
@@ -626,3 +628,23 @@ def save_invocation_logs(
             msg = record.getMessage()
             log_file.write(f"[{date_str}] [{level}] {msg}\n")
     return 0.0 if not logs else logs[-1].created
+
+
+class NotEnoughFreeSpaceError(InvocationError):
+    """An exception raised if there is not enough free space on disk to scan."""
+
+
+def check_free_disk_space(directory: str, min_space: int = 500000000) -> None:
+    """Raise an exception if there is not enough free disk space to continue.
+
+    :param min_space: the minimum space required in bytes.
+        Default = 500,000,000 (500MB)
+
+    :raises NotEnoughFreeSpaceError: if the remaining storage is below min_space
+    """
+    disk_usage = shutil.disk_usage(directory)
+    if disk_usage.free < min_space:
+        raise NotEnoughFreeSpaceError(
+            "There is not enough free disk space to continue. "
+            f"(Required: {min_space >> 20}MB. Free: {disk_usage.free >> 20}MB)."
+        )

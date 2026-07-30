@@ -52,18 +52,26 @@ class GalleryThing(lt.Thing):
     _card_types: Optional[list[str]] = None
     _card_type_map: Optional[dict[str, str]] = None
 
+    # Cannot initialise the gallery on enter, as all gallery providers must be entered.
+    # So it is initialised on first call if entered.
+    _entered = False
+
     @property
     def gallery_providing_things(self) -> Mapping[str, GalleryCompatibleThing]:
         """All Things that provide data to the gallery."""
         if self._gallery_providing_things is None:
-            raise RuntimeError(
-                "Cannot access gallery_providing_things before server has started."
-            )
+            if self._entered:
+                self._set_gallery_providers()
+            else:
+                raise RuntimeError(
+                    "Cannot access gallery_providing_things before server has started."
+                )
         return self._gallery_providing_things
 
     def __enter__(self) -> Self:
         """Check for all gallery providing things on server startup."""
-        self._set_gallery_providers()
+        self._entered = True
+
         return self
 
     def _set_gallery_providers(self) -> None:
@@ -91,6 +99,7 @@ class GalleryThing(lt.Thing):
         self._gallery_providing_things = cast(
             dict[str, GalleryCompatibleThing], gallery_providers
         )
+        self._set_card_types(self._gallery_providing_things)
 
     def _set_card_types(
         self, gallery_providers: dict[str, GalleryCompatibleThing]
@@ -130,12 +139,12 @@ class GalleryThing(lt.Thing):
         # Card type map is not set on __enter__ as it requires the db_engine to be
         # initalised on each Thing. Instead it is cached on first call.
         if self._card_type_map is None:
-            if self._gallery_providing_things is None:
+            if not self._entered:
                 raise RuntimeError(
                     "Cannot access card_type_map before server has started."
                 )
-            # Card types sets both self._card_types and self._card_type_map
-            self._set_card_types(self._gallery_providing_things)
+            # _set_card_types sets both self._card_types and self._card_type_map
+            self._set_card_types(self.gallery_providing_things)
         return self._card_type_map
 
     @lt.property
@@ -144,11 +153,12 @@ class GalleryThing(lt.Thing):
         # Card types is not set on __enter__ as it requires the db_engine to be
         # initalised on each Thing. Instead it is cached on first call.
         if self._card_types is None:
-            if self._gallery_providing_things is None:
+            if not self._entered:
                 raise RuntimeError(
                     "Cannot access card_types before server has started."
                 )
-            self._set_card_types(self._gallery_providing_things)
+            # _set_card_types sets both self._card_types and self._card_type_map
+            self._set_card_types(self.gallery_providing_things)
         return self._card_types
 
     # Cache result after first call.
