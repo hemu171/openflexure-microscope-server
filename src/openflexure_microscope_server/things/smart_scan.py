@@ -675,6 +675,7 @@ class SmartScanThing(OFMThing):
             return False
         try:
             shutil.rmtree(os.path.join(self.data_dir, scan_name))
+            self.gallery_db_engine.delete(scan_name)
             return True
         except Exception as e:
             self.logger.warning(
@@ -729,7 +730,7 @@ class SmartScanThing(OFMThing):
     def stitch_scan(self, scan_name: str) -> None:
         """Generate a stitched image based on stage position metadata."""
         scan_dir_obj = self._get_scan_dir(scan_name)
-        scan_data = scan_dir_obj.get_scan_data(scan_name)
+        scan_data = scan_dir_obj.get_scan_data()
         if scan_data is None or scan_dir_obj.images_dir is None:
             self.logger.warning(
                 "Couldn't read scan data - it may be missing or corrupt."
@@ -754,6 +755,10 @@ class SmartScanThing(OFMThing):
             raise e
         except ChildProcessError as e:
             self.logger.error(f"Stitching failed: {e}", exc_info=e)
+        finally:
+            # Ignore missing when rebuilding as a scan in collection is not in the
+            # database
+            self.gallery_db_engine.rebuild(scan_name, ignore_missing=True)
 
     @lt.action(use_global_lock=False)
     def download_zip(
@@ -764,7 +769,7 @@ class SmartScanThing(OFMThing):
 
         The zipfile is returned as a Blob.
         """
-        zip_fname = self._get_scan_dir(scan_name).zip_scan(final_version=True)
+        zip_fname = self._get_scan_dir(scan_name).zip_files(final_version=True)
         return ZipBlob.from_file(zip_fname)
 
     @lt.action(use_global_lock=False)

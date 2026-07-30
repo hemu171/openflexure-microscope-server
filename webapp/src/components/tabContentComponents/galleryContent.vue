@@ -257,7 +257,7 @@ export default {
     },
     showItem(itemData) {
       if (itemData.card_type === "Scan") {
-        if (itemData.dzi) {
+        if (itemData.gallery_info.dzi) {
           this.selectedItem = itemData;
           this.$refs.viewerModal.show();
         } else {

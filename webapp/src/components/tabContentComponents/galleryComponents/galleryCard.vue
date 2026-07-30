@@ -34,7 +34,7 @@
             <EndpointButton
               class="uk-width-1-2"
               :button-primary="true"
-              :is-disabled="!itemData.stitch_available"
+              :is-disabled="!itemData.gallery_info.stitch_available"
               :url="downloadStitchFile"
               button-label="Download JPEG"
             />
@@ -129,8 +129,7 @@ export default {
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
     downloadStitchFile() {
-      // TODO base this on scan gallery info
-      return `${this.baseUri}/smart_scan/get_stitch/${this.itemData.name}`;
+      return `${this.baseUri}/data/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
     },
     thumbnailPath() {
       return `${this.baseUri}/data/${this.itemData.thumbnail_source}`;
