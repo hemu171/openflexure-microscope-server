@@ -297,20 +297,6 @@ class BaseCamera(OFMThing, ABC):
     # Register with gallery.
     _show_data_in_gallery = True
 
-    @lt.action  # May need to be setter instead.
-    def set_sync_mode_on(self):
-        """Set the continuous capture flag variable to True. Needs further functionality
-        to change camera class in ofm_config_full.json to SyncedPiCameraV2"""
-        self._sync_mode = (
-            True  # Need to add functionality to switch class in the json config file
-        )
-
-    @lt.action
-    def set_sync_mode_off(self):
-        """Set the continuous capture flag variable to False. Needs further functionality
-        to change the class the ofm_config_full.json uses for the Pi camera back to PiCameraV2."""
-        self._sync_mode = False
-
     @property
     def gallery_data_schema(self) -> type[CaptureInfo]:
         """The schema (BaseModel) for passing data to the gallery."""
