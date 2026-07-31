@@ -40,7 +40,7 @@ EXTRA_STACK_CAPTURES = 15
 
 class ContinuousAutofocus(AutofocusThing):
     _class_settings = {"validate_properties_on_set": True}
-    _cam: BaseCamera = lt.thing_slot()
+    _cam: SyncedPiCameraV2 = lt.thing_slot()
     _stage: BaseStage = lt.thing_slot()
 
     def __init__(self, *args, **kwargs):

@@ -2,7 +2,7 @@ from datetime import datetime
 import threading
 import time
 import labthings_fastapi as lt
-from typing import Mapping
+from typing import Mapping, Optional
 import logging
 
 from libcamera import Request
@@ -33,26 +33,25 @@ class SyncedPiCameraV2(StreamingPiCamera2):
     ):
         super().__init__(thing_server_interface)
 
-        self._z_stack_active = False # Not in a z-stack until autofocus tells us
-        self._led_flash_duration_us = 300 # Autoset value to 300 microseconds for the flash duration. Free to change.
+        self._z_stack_active: bool = False # Not in a z-stack until autofocus tells us
+        self._led_flash_duration_us: int = 300 # Autoset value to 300 microseconds for the flash duration. Free to change.
 
         # We expect to capture, at most, 25 frames in the 1.2 seconds for a motor move.
         # Memory is no longer an issue since we save downsampled resolution into memory buffer now. 
         # Set to 35 as some stacks exceed 27.
-        self._continuous_capture_buffer_length = 35 
+        self._continuous_capture_buffer_length: int = 35 
 
         # Objects used by Threads
         self.continuous_capture_info: list[StackCaptureInfo] = []
         self.capture_info_lock = threading.Lock()
         self.continuous_capture_new_frame = threading.Event()
 
+        self._metadata: Optional[dict] = None
+        self._metadata_im_to_stage_matrix: Optional[list] = None
+        self._metadata_im_resolution: Optional[tuple] = None
+
     def __enter__(self):
         super().__enter__()
-
-        # Collect initial metadata to avoid calling collect_ofm_metadata 21 times a second - too slow; causes event.wait() to timeout.
-        self._metadata = self._collect_ofm_metadata()
-        self._metadata_im_to_stage_matrix = self._metadata["things_states"]["camera_stage_mapping"]["image_to_stage_displacement_matrix"]
-        self._metadata_im_resolution = self._metadata["things_states"]["camera_stage_mapping"]["image_resolution"]
 
         # self._set_exposure_time(self._led_flash_duration_us)
 
@@ -199,6 +198,10 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             self._start_pos = start_pos
             self.z_steps = z_steps
             self.stack_params = stack_params
+            # Collect initial metadata to avoid calling collect_ofm_metadata 21 times a second - too slow; causes event.wait() to timeout.
+            self._metadata = self._collect_ofm_metadata()
+            self._metadata_im_to_stage_matrix = self._metadata["things_states"]["camera_stage_mapping"]["image_to_stage_displacement_matrix"]
+            self._metadata_im_resolution = self._metadata["things_states"]["camera_stage_mapping"]["image_resolution"]
             # Enable extra processing in frame callback
             self._z_stack_active = True
 
