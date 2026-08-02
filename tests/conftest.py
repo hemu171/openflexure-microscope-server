@@ -135,7 +135,10 @@ def smart_scan_thing(mocker):
         default_workflow="mock-_all_workflows",
         mock_all_slots=True,
     )
-    type(thing._thing_server_interface).application_config = mocker.PropertyMock(
+    mock_app_config = mocker.PropertyMock(
         return_value={"data_folder": tempfile.gettempdir()}
+    )
+    mocker.patch.object(
+        type(thing._thing_server_interface), "application_config", mock_app_config
     )
     return thing
