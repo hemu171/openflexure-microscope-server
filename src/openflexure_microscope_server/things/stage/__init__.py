@@ -184,6 +184,8 @@ class BaseStage(lt.Thing):
             # The state delta should be 1 for a move equal to backlash steps.
             # moving as this will move the state from 0 (fully disengaged) to
             # 1, fully the other.
+            if self.backlash_steps[axis] == 0:
+                continue
             delta = (self.position[axis] - pos_before[axis]) / self.backlash_steps[axis]
             # apply value and clamp to within range from 0 to 1
             self._backlash_state[axis] = max(
@@ -333,6 +335,26 @@ class BaseStage(lt.Thing):
             "StageThings must define their own _hardware_move_absolute method"
         )
 
+    def _backlash_state_after_move(
+        self, move: Mapping[str, int], axes_to_check: tuple[str, ...]
+    ) -> Mapping[str, float]:
+        """Return the backash state after a given move.
+
+        This is used to determine if a correction is to be applied, so it is not clipped
+        to the 0-1 range.
+        """
+        state = {}
+        for ax in axes_to_check:
+            if self.backlash_steps[ax] == 0:
+                # If an axis has no backlash then it is always engaged so return 1.
+                state[ax] = 1.0
+            else:
+                # Calculated the size of the movement relative to the correction.
+                move_rel_to_correction = move[ax] / self.backlash_steps[ax]
+                # Apply coorection
+                state[ax] = self._backlash_state[ax] + move_rel_to_correction
+        return state
+
     def _move_with_backlash_correction(
         self,
         block_cancellation: bool,
@@ -373,10 +395,8 @@ class BaseStage(lt.Thing):
 
         # Check the backlash state at the end of the move, no need to clip to range of
         # 0-1
-        final_state = {
-            ax: self._backlash_state[ax] + move[ax] / self.backlash_steps[ax]
-            for ax in check_axes
-        }
+        final_state = self._backlash_state_after_move(move, check_axes)
+
         # If the state is 1 or greater the motors are engaged in the preferred
         # direction, if not a correction move is needed.
         correction = {
