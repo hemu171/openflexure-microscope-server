@@ -19,12 +19,15 @@ import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { eventBus } from "../../eventBus.js";
 import { mapState } from "pinia";
+import stageUnlockMixin from "../../mixins/stageUnlockMixin"
 
 const ONE_PIXEL_FALLBACK = "data:image/PNG;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
 // Export main app
 export default {
   name: "MiniStreamDisplay",
+
+  mixins: [stageUnlockMixin],
 
   props: {
     streamId: {
@@ -72,13 +75,15 @@ export default {
         // Always update local visibility instantly
         this.isVisible = isIntersecting;
 
-        // Let interested listeners (e.g. keyboard jog handling in App.vue) know
-        // whether this stream is actually visible on screen.
+        // While this stream is on screen, it's a valid "unlock stage" source:
+        // jogging, autofocus, and click-to-move all become available. It
+        // locks again automatically once the stream is no longer visible.
         if (visibilityChanged) {
-          eventBus.emit("globalStreamVisibilityChanged", {
-            streamId: this.streamId,
-            isVisible: isIntersecting,
-          });
+          if (isIntersecting) {
+            this.unlockStage();
+          } else {
+            this.lockStage();
+          }
         }
 
         // Clear any previous pending timers to prevent ghost fires
@@ -108,13 +113,9 @@ export default {
     }
     this.store.removeStream(this.streamId);
 
-    // Make sure nothing is left thinking this (now gone) stream is still visible
-    if (this.isVisible) {
-      eventBus.emit("globalStreamVisibilityChanged", {
-        streamId: this.streamId,
-        isVisible: false,
-      });
-    }
+    // Make sure nothing is left thinking this (now gone) stream is still
+    // unlocking the stage
+    this.lockStage();
 
     // Override img source to single pixel and drop MJPEG stream
     const imgElement = this.$refs["click-frame"];

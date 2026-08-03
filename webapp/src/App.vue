@@ -87,7 +87,7 @@ export default {
       "error",
       "waiting",
     ]),
-    ...mapState(useSettingsStore, ["ready", "baseUri"]),
+    ...mapState(useSettingsStore, ["ready", "baseUri", "stageLocked"]),
 
     isStreamVisible: function () {
       return this.visibleStreamCount > 0;
@@ -120,6 +120,15 @@ export default {
   watch: {
     baseUri() {
       this.checkConnection();
+    },
+    stageLocked(locked) {
+      // If the source that was unlocking the stage (e.g. the stream we were
+      // jogging by keyboard against) just disappeared, make sure we stop
+      // any in-progress jog rather than leaving it running blind.
+      if (locked && this.keysDown.size > 0) {
+        this.keysDown.clear();
+        this.jogStop();
+      }
     },
   },
 
@@ -167,8 +176,10 @@ export default {
       Mousetrap.bind(
         move_keys,
         (event, key) => {
-          event.preventDefault();
-          if (!this.isStreamVisible) {
+          if (!this.stageLocked) {
+            event.preventDefault();
+          }
+          if (this.stageLocked) {
             return;
           }
           this.keysDown.add(key);
@@ -284,6 +295,7 @@ export default {
      *  Handle global mouse wheel events to be associated with navigation
      */
     wheelMonitor(event) {
+      if (this.stageLocked) return;
       if (
         event.target.parentNode.classList.contains("scrollTarget") ||
         event.target.classList.contains("scrollTarget")
@@ -335,7 +347,7 @@ export default {
      * Track which keys are still down on keypress (or key repeat).
      */
     updateJogFromKeys() {
-      if (!this.isStreamVisible) {
+      if (this.stageLocked) {
         this.jogStop();
         return;
       }

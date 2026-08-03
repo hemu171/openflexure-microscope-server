@@ -34,12 +34,15 @@ import { eventBus } from "../../eventBus.js";
 import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState } from "pinia";
+import stageUnlockMixin from "../../mixins/stageUnlockMixin.js";
 
 const ONE_PIXEL_FALLBACK = "data:image/PNG;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
 // Export main app
 export default {
   name: "StreamDisplay",
+
+  mixins: [stageUnlockMixin],
 
   props: {
     streamId: {
@@ -95,12 +98,14 @@ export default {
           return;
         }
         this.isVisible = isIntersecting;
-        // Let interested listeners (e.g. keyboard jog handling in App.vue) know
-        // whether this stream is actually visible on screen.
-        eventBus.emit("globalStreamVisibilityChanged", {
-          streamId: this.streamId,
-          isVisible: isIntersecting,
-        });
+        // While this stream is on screen, it's a valid "unlock stage" source:
+        // jogging, autofocus, and click-to-move all become available. It
+        // locks again automatically once the stream is no longer visible.
+        if (isIntersecting) {
+          this.unlockStage();
+        } else {
+          this.lockStage();
+        }
       },
       { threshold: 0.0 },
     );
@@ -140,13 +145,9 @@ export default {
       this.stopIntersectionObserver();
     }
 
-    // Make sure nothing is left thinking this (now gone) stream is still visible
-    if (this.isVisible) {
-      eventBus.emit("globalStreamVisibilityChanged", {
-        streamId: this.streamId,
-        isVisible: false,
-      });
-    }
+    // Make sure nothing is left thinking this (now gone) stream is still
+    // unlocking the stage
+    this.lockStage();
 
     // Unregister the event bus listener
     eventBus.off("globalFlashStream", this.flashStream);
@@ -190,6 +191,9 @@ export default {
     },
 
     clickMonitor: function (event) {
+      // Ignore clicks while nothing has unlocked the stage
+      if (this.stageLocked) return;
+
       // Calculate steps from event coordinates
       let xCoordinate = event.offsetX;
       let yCoordinate = event.offsetY;
