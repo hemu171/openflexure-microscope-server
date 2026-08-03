@@ -245,9 +245,6 @@ export default {
           this.all_items = [];
           return;
         }
-        all_items.forEach((item) => {
-          item.can_stitch = !item.stitch_available && item.number_of_images > 1;
-        });
         all_items.sort((a, b) => {
           return b.created - a.created;
         });
@@ -260,7 +257,7 @@ export default {
     },
     showItem(itemData) {
       if (itemData.card_type === "Scan") {
-        if (itemData.dzi) {
+        if (itemData.gallery_info.dzi) {
           this.selectedItem = itemData;
           this.$refs.viewerModal.show();
         } else {
