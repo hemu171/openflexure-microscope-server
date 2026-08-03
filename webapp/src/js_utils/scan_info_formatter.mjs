@@ -1,5 +1,5 @@
 // Functions for formatting live scan info into clear, front end style
-import { formatValue } from './formatter.mjs';
+import { formatValue } from "./formatter.mjs";
 
 /**
  * Format a raw value for display.
