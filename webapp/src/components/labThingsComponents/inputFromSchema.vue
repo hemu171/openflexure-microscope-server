@@ -206,7 +206,7 @@ export default {
     },
   },
 
-  emits: ["requestUpdate", "sendValue", "animationShown"],
+  emits: ["requestUpdate", "sendValue", "animationShown", "changed"],
 
   compatConfig: { COMPONENT_V_MODEL: false },
 
@@ -331,8 +331,6 @@ export default {
     modelValue: {
       deep: true,
       handler() {
-        // Fire updateIsEdited on both modelValue and internal modelValue change,
-        // as change in modelValue may not cause internalValue to change.
         this.updateIsEdited();
         this.resetInternalValue();
       },
@@ -346,6 +344,12 @@ export default {
       if (updated) {
         this.animateUpdate = true;
       }
+    },
+    isChangedFomDefault: {
+      immediate: true,
+      handler(val) {
+        this.$emit("changed", val);
+      },
     },
   },
 
