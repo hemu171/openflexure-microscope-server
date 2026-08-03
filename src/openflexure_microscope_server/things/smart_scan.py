@@ -54,12 +54,25 @@ AnyModel = Annotated[
 
 
 class LiveScanDetails(BaseModel):
-    """Details of ongoing scan used for the UI."""
+    """Details of ongoing scan used for the UI.
+
+    This is also used to populate the "current scan settings" info modal in the
+    scan tab, so it contains the workflow name and strings / dicts of the
+    workflow/stitching settings.
+
+    ``duration_seconds`` is monitored server-side and polled with other details,
+    rather than being monitored in the front end while also polling the back end.
+    """
 
     name: str
     stitch_timestamp: Optional[float] = None
     image_count: int = 0
     scan_phase: Literal["Setup", "Scanning", "Stitching", "Complete"] = "Setup"
+    duration_seconds: Optional[float] = None
+    workflow: Optional[str] = None
+    settings: Optional[dict[str, Any]] = None
+    stitching_settings: Optional[dict[str, Any]] = None
+    save_resolution: Optional[tuple[int, int]] = None
 
 
 class ActiveScanData(scan_directories.BaseScanData):
@@ -315,6 +328,7 @@ class SmartScanThing(OFMThing):
         if not got_lock:
             raise RuntimeError("Trying to run scan while scan is already running!")
 
+        # Set the scan data and run the scan
         try:
             # `scan_data` should already be None. This is added as a precaution as
             # the presence of `scan_data` is used during error handling to
@@ -349,35 +363,52 @@ class SmartScanThing(OFMThing):
             # Reraise so the action reports as cancelled if stitching is cancelled.
             raise e
         finally:
-            # Save some final details but not set to the base model until after
-            # resetting values and unlocking in case of Pydantic errors.
+            # The essential methods which must be called at the end of any scan,
+            # regardless of how it ends. Includes resetting ongoing scan data,
+            # setting final scan data and updating current phase of scan.
+            self._finalise_scan()
 
-            final_image_count = (
-                self._scan_data.image_count if self._scan_data is not None else None
-            )
-            last_timestamp = (
-                self.latest_preview_stitch_time
-                if self._preview_stitcher is not None
-                else None
-            )
+    def _finalise_scan(self) -> None:
+        """Reset scan data and keep final scan details.
 
-            # However the scan finishes, unset all variables and release lock
-            self._ongoing_scan = None
-            self._scan_data = None
-            self._scan_lock.release()
-            # Ensure any PreviewStitcher created cannot be reused.
-            self._preview_stitcher = None
+        This is run in the finally block of a scan, and so will always run.
+        Resets ongoing scan data, sets final values for live scan data, updates
+        scan phase, and runs purge_empty_scans to remove any scan folders for
+        scans that never started.
+        """
+        final_image_count = (
+            self._scan_data.image_count if self._scan_data is not None else None
+        )
+        final_duration_seconds = (
+            (datetime.now() - self._scan_data.start_time).total_seconds()
+            if self._scan_data is not None
+            else None
+        )
+        last_timestamp = (
+            self.latest_preview_stitch_time
+            if self._preview_stitcher is not None
+            else None
+        )
 
-            # Set the final details so they persist until the next scan
-            if self._latest_scan_live_details is not None:
-                if final_image_count is not None:
-                    self._latest_scan_live_details.image_count = final_image_count
-                if last_timestamp is not None:
-                    self._latest_scan_live_details.stitch_timestamp = last_timestamp
-                self._latest_scan_live_details.scan_phase = "Complete"
+        # However the scan finishes, unset all variables and release lock
+        self._ongoing_scan = None
+        self._scan_data = None
+        self._scan_lock.release()
+        # Ensure any PreviewStitcher created cannot be reused.
+        self._preview_stitcher = None
 
-            # Remove any scan folders containing zero images.
-            self.purge_empty_scans()
+        # Set the final details so they persist until the next scan
+        if self._latest_scan_live_details is not None:
+            if final_image_count is not None:
+                self._latest_scan_live_details.image_count = final_image_count
+            if final_duration_seconds is not None:
+                self._latest_scan_live_details.duration_seconds = final_duration_seconds
+            if last_timestamp is not None:
+                self._latest_scan_live_details.stitch_timestamp = last_timestamp
+            self._latest_scan_live_details.scan_phase = "Complete"
+
+        # Remove any scan folders containing zero images.
+        self.purge_empty_scans()
 
     @_scan_running
     def _move_to_next_point(
@@ -476,6 +507,22 @@ class SmartScanThing(OFMThing):
                 raise RuntimeError(
                     "Couldn't run scan, images directory was not created."
                 )
+
+            # Populate static workflow & stitching settings at start
+            if self._latest_scan_live_details is not None:
+                self._latest_scan_live_details.workflow = self._scan_data.workflow
+                self._latest_scan_live_details.settings = (
+                    self._scan_data.workflow_settings.model_dump(mode="json")
+                )
+                self._latest_scan_live_details.stitching_settings = (
+                    self._scan_data.stitching_settings.model_dump(mode="json")
+                    if self._scan_data.stitching_settings is not None
+                    else None
+                )
+                self._latest_scan_live_details.save_resolution = (
+                    self._scan_data.save_resolution
+                )
+                self._latest_scan_live_details.scan_phase = "Scanning"
 
             self.ongoing_scan.save_scan_data(self._scan_data)
             workflow.pre_scan_routine(self._scan_data.workflow_settings)

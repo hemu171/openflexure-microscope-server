@@ -21,6 +21,23 @@ export function formatNumber(num, maxDigits = 4) {
 }
 
 /**
+ * Format a duration given in seconds as "MM:SS", or "HH:MM:SS" once it
+ * reaches an hour or more.
+ *
+ * Returns null if given null/undefined, so callers can decide how to
+ * represent "no duration yet" rather than this function guessing.
+ */
+export function formatDuration(totalSeconds) {
+  if (totalSeconds === null || totalSeconds === undefined) return null;
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return hours > 0 ? `${pad(hours)}:${pad(minutes)}:${pad(secs)}` : `${pad(minutes)}:${pad(secs)}`;
+}
+
+/**
  * Recursively format numbers inside arrays or objects.
  *
  * @param {any} value - Value to format (number, array, object, or other).
