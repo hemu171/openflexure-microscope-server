@@ -1,4 +1,3 @@
-import { useIntersectionObserver } from "@vueuse/core";
 import { mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 

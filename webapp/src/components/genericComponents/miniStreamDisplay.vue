@@ -17,9 +17,8 @@
 <script>
 import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
-import { eventBus } from "../../eventBus.js";
 import { mapState } from "pinia";
-import stageUnlockMixin from "../../mixins/stageUnlockMixin"
+import stageUnlockMixin from "../../mixins/stageUnlockMixin";
 
 const ONE_PIXEL_FALLBACK = "data:image/PNG;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
