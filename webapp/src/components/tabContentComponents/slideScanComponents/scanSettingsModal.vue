@@ -34,7 +34,7 @@
 
 <script>
 import UIkit from "uikit";
-import { formatScanSettings } from "@/js_utils/formatter";
+import { formatScanSettings } from "@/js_utils/scan_info_formatter";
 
 export default {
   name: "ScanSettingsModal",
