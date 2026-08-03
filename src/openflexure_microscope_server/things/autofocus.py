@@ -786,9 +786,7 @@ class AutofocusThing(lt.Thing):
         ims_to_check = slice(-stack_parameters.min_images_to_test, None)
 
         images_each_side = (stack_parameters.images_to_save) // 2
-        safe_buffer_max = (
-            stack_parameters.min_images_to_test + stack_parameters.images_to_save // 2
-        )
+        safe_buffer_max = stack_parameters.min_images_to_test + images_each_side
         # If the sharpest image isn't found within the maximum number of images
         # end the loop and return False indicating the stack failed.
         while len(captures) < stack_parameters.max_images_to_test:
