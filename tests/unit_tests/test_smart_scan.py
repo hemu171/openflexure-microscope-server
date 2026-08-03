@@ -182,6 +182,11 @@ def test_workflow_set_on_enter(case, check_side_effect, mocker):
         smart_scan_thing._workflow_name = case.loaded_wf
         with smart_scan_thing:
             assert smart_scan_thing._workflow_name == case.expected_wf
+    # If there was an exception during `__enter__` the database isn't cleaned
+    # as __exit__ is never run so manually clean up to stop state leaking to other
+    # tests.
+    if isinstance(case.side_effect, type(Exception)):
+        smart_scan_thing._gallery_db_engine.dispose()
 
 
 def test_setting_workflows(caplog, mocker):

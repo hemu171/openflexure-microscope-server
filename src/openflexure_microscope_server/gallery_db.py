@@ -161,6 +161,10 @@ class OFMGalleryDBEngine(ABC):
         self._engine = _new_gallery_db_engine(db_file)
         self.sync_db_with_file_system()
 
+    def dispose(self) -> None:
+        """Dispose of the active connections for this database engine."""
+        self._engine.dispose()
+
     @contextmanager
     def session(self, write: bool) -> Iterator[orm.Session]:
         """Yield a database session. Commit on completion, rollback on error."""

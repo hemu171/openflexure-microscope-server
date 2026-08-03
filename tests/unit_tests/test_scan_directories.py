@@ -111,11 +111,13 @@ def test_bad_scan_names():
 
 @pytest.fixture
 def db_engine(mocker):
-    """Clear scan directory and return a new gallery database engine."""
+    """Clear scan directory and yield a new gallery database engine."""
     _clear_scan_dir()
     mock_thing = mocker.Mock()
     mock_thing.name = "mock"
-    return ScanGalleryDBEngine(BASE_SCAN_DIR, mock_thing)
+    engine = ScanGalleryDBEngine(BASE_SCAN_DIR, mock_thing)
+    yield engine
+    engine.dispose()
 
 
 def _make_dir_and_add_to_db(scan_name, db_engine, scan_data=None, force_unique=True):
@@ -249,7 +251,6 @@ def test_scan_info(db_engine):
     for _i in range(17):
         _add_fake_image(scan_dir)
     info = scan_dir.scan_info()
-    now = time.time()
 
     assert scan_dir.name == "fake_scan_0001"
 
@@ -269,6 +270,7 @@ def test_scan_info(db_engine):
     assert info.number_of_images == 17
     assert info.stitch_available
     # Created and modified in the last 5 seconds
+    now = time.time()
     assert now - 5 < entry.created < now
     assert now - 5 < entry.modified < now
 

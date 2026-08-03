@@ -419,7 +419,7 @@ class BaseCamera(OFMThing, ABC):
         _traceback: Optional[TracebackType],
     ) -> None:
         """Close hardware connection when the Thing context manager is closed."""
-        pass
+        self.gallery_db_engine.dispose()
 
     @lt.endpoint(
         "get",

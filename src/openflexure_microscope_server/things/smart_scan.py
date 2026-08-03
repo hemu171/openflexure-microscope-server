@@ -185,10 +185,8 @@ class SmartScanThing(OFMThing):
         _exc_value: Optional[BaseException],
         _traceback: Optional[TracebackType],
     ) -> None:
-        """Clean up after context manager is closed.
-
-        In this case it doesn't need to do anything.
-        """
+        """Clean up after context manager is closed."""
+        self.gallery_db_engine.dispose()
 
     # Register with gallery.
     _show_data_in_gallery = True
