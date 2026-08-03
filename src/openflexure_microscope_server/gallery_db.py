@@ -23,7 +23,7 @@ class OFMGalleryBase(orm.MappedAsDataclass, orm.DeclarativeBase):
     """Create a base class for all ofm gallery databases.
 
     This is required by sqlalchemy, it will not allow tables to directly subclass
-    DeclarativeBase. Each datacase subclassed from this will be created when
+    DeclarativeBase. Each database subclassed from this will be created
     for each `OFMGalleryDBEngine`.
     """
 
@@ -69,11 +69,13 @@ class GalleryEntry(OFMGalleryBase):
     )
     """Extra data added by the gallery UI.
 
-    This should not be changed server side, or affect the hash.
+    This should not be changed server side. Its value should never affect the hash,
+    as the hash is used to determine if the data on disk has changed since caching
+    to the database. This data is not stored on disk except in the database.
     """
 
 
-# Developer note: This model largley duplicates the structure of the GalleryEntry.
+# Developer note: This model largely duplicates the structure of the GalleryEntry.
 # It is used to provide a document API. It also explicitly includes the name of the
 # Thing which is needed by the UI but should not be stored in the database as it would
 # cause issues if the thing name is updated and the data is migrated.
@@ -162,13 +164,18 @@ class OFMGalleryDBEngine(ABC):
     @contextmanager
     def session(self, write: bool) -> Iterator[orm.Session]:
         """Yield a database session. Commit on completion, rollback on error."""
+        # Create a database session to be yielded to caller.
         with orm.Session(self._engine) as session:
             try:
                 yield session
                 if write:
+                    # If no errors are raised and the session is in write mode, then
+                    # commit any changes made to the database.
                     session.commit()
             except:
                 if write:
+                    # In the case of an error, rollback the database to its state
+                    # at the start of the session.
                     session.rollback()
                 raise
 
@@ -206,10 +213,10 @@ class OFMGalleryDBEngine(ABC):
                 db_item = unchecked_db_items.pop(fs_item)
                 expected_hash = self._hash(fs_item)
 
-                # Rebuild if the hashes match
+                # Rebuild if the hashes don't match
                 rebuild = db_item.hash != expected_hash
 
-                # If the hatch matches, also check that the info model validates.
+                # If the hash matches, also check that the info model validates.
                 if not rebuild:
                     try:
                         self.gallery_info_model.model_validate(db_item.gallery_info)
@@ -317,12 +324,16 @@ class OFMGalleryDBEngine(ABC):
     def _hash(self, path: str) -> str:
         """Create a unique hash for an item.
 
+        For images in the gallery this is just checking the image has not
+        been updated or replaced. For speed we use a blake2b 8-byte hash of the file
+        size and the modified time.
+
         :param path: The normalised relative posixpath for the item to hash.
 
         :return: A unique identifier to check if the item has changed. For large items
             that are a folder of data it is not recommended to hash the entire file as
-            this is slow. Instead hash just enough information about the item is
-            unchanged.
+            this is slow. Instead, hash just enough information about the item to
+            confirm that it's unchanged.
         """
 
     @abstractmethod
@@ -332,7 +343,7 @@ class OFMGalleryDBEngine(ABC):
         """Create a GalleryEntry for an item based on the data on disk.
 
         :param path: The normalised relative posixpath for the item to hash.
-        :param gallery_added_data: Any data added ny the gallery, this can be used to
+        :param gallery_added_data: Any data added by the gallery. This can be used to
             persist gallery added data even if item is modified on disk.
 
         :return: A GalleryEntry for the item.

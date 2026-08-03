@@ -303,7 +303,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
     def _hash(self, path: str) -> str:
         """Create a unique hash for an item.
 
-        For images in the gallery this are just checking the image is the image has not
+        For images in the gallery, this is just checking the image has not
         been updated or replaced. For speed we use a blake2b 8-byte hash of the file
         size and the modified time.
 
@@ -311,8 +311,8 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
 
         :return: A unique identifier to check if the item has changed. For large items
             that are a folder of data it is not recommended to hash the entire file as
-            this is slow. Instead hash just enough information about the item is
-            unchanged.
+            this is slow. Instead, hash just enough information about the item to
+            confirm that it's unchanged.
         """
         st = os.stat(self.normpath_to_fullpath(path))
 
@@ -327,7 +327,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
         """Create a GalleryEntry for an item based on the data on disk.
 
         :param path: The normalised relative posixpath for the item to hash.
-        :param gallery_added_data: Any data added ny the gallery, this can be used to
+        :param gallery_added_data: Any data added by the gallery. This can be used to
             persist gallery added data even if item is modified on disk.
 
         :return: A GalleryEntry for the item.
