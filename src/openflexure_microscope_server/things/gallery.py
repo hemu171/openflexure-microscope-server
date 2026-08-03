@@ -58,7 +58,7 @@ class GalleryThing(lt.Thing):
 
     @property
     def gallery_providing_things(self) -> dict[str, GalleryCompatibleThing]:
-        """All Things that provide data to the gallery."""
+        """All Things that can provide data to the gallery."""
         if self._gallery_providing_things is None:
             if self._entered:
                 self._set_gallery_providers()
@@ -70,7 +70,12 @@ class GalleryThing(lt.Thing):
         return cast(dict[str, GalleryCompatibleThing], self._gallery_providing_things)
 
     def __enter__(self) -> Self:
-        """Check for all gallery providing things on server startup."""
+        """Mark this Thing as entered.
+
+        Sets ``self._entered`` to True. This is used to determine if
+        ``self._set_gallery_providers`` can be called. As the gallery providers
+        cannot be set until all OFMThings are entered.
+        """
         self._entered = True
 
         return self
@@ -107,7 +112,9 @@ class GalleryThing(lt.Thing):
     ) -> None:
         """Find the card types from each provider.
 
-        This is not called on __enter__ as it can only be called once all
+        This is not called on __enter__ as it can only be called once all OFMThings
+        have also been entered. Instead, it is called on the first attempt to read
+        a gallery provider.
 
         :param gallery_providers: The dictionary of gallery providing things. If card
             data cannot be extracted for a Thing it will be popped from the provider

@@ -165,7 +165,8 @@ export default {
     },
     canStitch(info) {
       return (
-        (!info.stitch_available && info.number_of_images > 1) | (info.stitch_available & !info.dzi)
+        (!info.stitch_available && info.number_of_images > 1) ||
+        (info.stitch_available && !info.dzi)
       );
     },
     async downloadZipFile(response) {

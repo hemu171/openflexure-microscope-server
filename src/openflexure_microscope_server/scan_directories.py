@@ -254,8 +254,8 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
 
         :return: A unique identifier to check if the item has changed. For large items
             that are a folder of data it is not recommended to hash the entire file as
-            this is slow. Instead hash just enough information about the item is
-            unchanged.
+            this is slow. Instead, hash just enough information about the item to
+            confirm that it's unchanged.
         """
         scan_dir_obj = ScanDirectory(path, self._data_dir)
         data_file = scan_dir_obj.scan_data_path
@@ -274,7 +274,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         """Create a GalleryEntry for an item based on the data on disk.
 
         :param path: The normalised relative posixpath for the item to hash.
-        :param gallery_added_data: Any data added ny the gallery, this can be used to
+        :param gallery_added_data: Any data added by the gallery. This can be used to
             persist gallery added data even if item is modified on disk.
 
         :return: A GalleryEntry for the item.
@@ -307,7 +307,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
 
         For more explanation on the scan naming see `new_scan_dir`
         """
-        # if no scan name is set set to "scan". This done here as empty strings
+        # if no scan name is set, set it to "scan". This done here as empty strings
         # get passed in otherwise.
         if not scan_name:
             scan_name = "scan"
@@ -379,7 +379,7 @@ class ScanDirectory:
 
     @classmethod
     def new_scan_dir(cls, scan_name: str, base_scan_dir: str) -> "ScanDirectory":
-        """Create a new directory for it scan.
+        """Create a new directory for the scan.
 
         This does not coerce the scan name, this should be done before running this
         function.
