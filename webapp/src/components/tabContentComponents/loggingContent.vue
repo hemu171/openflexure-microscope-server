@@ -55,9 +55,9 @@
       <div v-for="group in pagedGroups" :key="group.key" class="logging-entry">
         <!-- Clicking anywhere in the header toggles expand/collapse -->
         <div class="logging-header" @click="toggleGroup(group)">
-          <span class="log-title">{{ groupTitle(group) }}</span>
-          <span class="log-message-count"
-            >{{ group.total }} message{{ group.total === 1 ? "" : "s" }}</span
+          <span class="log-title">{{ groupTitle(group) }}: </span>
+          <span class="log-stats"
+            > {{ group.total }} message{{ group.total === 1 ? "" : "s" }}</span
           >
 
           <!-- Error/warning/info counts, each with a "|" divider only shown when there's something to divide -->
@@ -258,7 +258,9 @@ export default {
         if (!currentGroup || invocationId !== currentInvocationId) {
           // Logs without an invocation_id fall into their own one-off "gap"
           // group
-          const key = invocationId ? `invocation:${invocationId}` : `gap:${log.sequence}`;
+          const key = invocationId
+            ? `invocation:${invocationId}:${log.sequence}`
+            : `gap:${log.sequence}`;
 
           currentGroup = {
             key,
@@ -353,6 +355,7 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-weight: 650;
 }
 
 // "|" separators placed between the stat pills
