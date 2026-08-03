@@ -263,6 +263,8 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         h = hashlib.blake2b(digest_size=8)
         if data_file is not None and os.path.exists(data_file):
             with open(data_file, "rb") as f_obj:
+                # Update hash object based on the scan info file and the folder
+                # modified time
                 h.update(f_obj.read())
         h.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
 

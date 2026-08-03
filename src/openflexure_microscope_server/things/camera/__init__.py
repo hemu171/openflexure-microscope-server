@@ -286,7 +286,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
     gallery_info_model = CaptureGalleryInfo
 
     def _list_all_items_on_file_system(self) -> list[str]:
-        """List all the items on this file system.
+        """List all the captures in this Thing's data directory.
 
         :return: A list of paths.
         """
@@ -307,18 +307,22 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
         been updated or replaced. For speed we use a blake2b 8-byte hash of the file
         size and the modified time.
 
-        :param path: The normalised relative posixpath for the item to hash.
+        :param path: The normalised relative posixpath for the item to hash, in this
+            case, the capture file.
 
         :return: A unique identifier to check if the item has changed. For large items
             that are a folder of data it is not recommended to hash the entire file as
             this is slow. Instead, hash just enough information about the item to
             confirm that it's unchanged.
         """
-        st = os.stat(self.normpath_to_fullpath(path))
+        stats = os.stat(self.normpath_to_fullpath(path))
 
+        # create a hash object
         h = hashlib.blake2b(digest_size=8)
-        h.update(st.st_size.to_bytes(8, "little"))
-        h.update(int(st.st_mtime).to_bytes(8, "little"))
+
+        # modify the hash object with the file size and modified time
+        h.update(stats.st_size.to_bytes(8, "little"))
+        h.update(int(stats.st_mtime).to_bytes(8, "little"))
         return h.hexdigest()
 
     def _generate_entry(

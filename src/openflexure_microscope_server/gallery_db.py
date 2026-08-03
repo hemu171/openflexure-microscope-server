@@ -22,14 +22,14 @@ GALLERY_DB_NAME = "gallery.db"
 class OFMGalleryBase(orm.MappedAsDataclass, orm.DeclarativeBase):
     """Create a base class for all ofm gallery databases.
 
-    This is required by sqlalchemy, it will not allow tables to directly subclass
+    This is required by sqlalchemy, which will not allow tables to directly subclass
     DeclarativeBase. Each database subclassed from this will be created
     for each `OFMGalleryDBEngine`.
     """
 
 
 class GalleryEntry(OFMGalleryBase):
-    """A class to defined gallery entries and their table.
+    """A class to define gallery entries and their table.
 
     Do not update this without updating the schema version and creating way to migrate.
     """
@@ -209,7 +209,7 @@ class OFMGalleryDBEngine(ABC):
                     session.add(self._generate_entry(fs_item))
                     continue
 
-                # Pop form unchecked as we are now checking the item
+                # Pop from unchecked as we are now checking the item
                 db_item = unchecked_db_items.pop(fs_item)
                 expected_hash = self._hash(fs_item)
 
@@ -230,14 +230,15 @@ class OFMGalleryDBEngine(ABC):
                         )
                     )
 
-            # Remove any items from database that are no longer on disk
+            # Any items remaining at this point exist in the database but not on disk.
+            # Remove them from database
             for item in unchecked_db_items.values():
                 session.delete(item)
 
     def get(self, path: str) -> Optional[GalleryEntry]:
         """Get a single item from the gallery database.
 
-        :param path: The normalised relative posixpath for the item to hash.
+        :param path: The normalised relative posixpath for the requested entry.
 
         :return: The GalleryEntry that matches the path, or None if nothing matches.
         """
@@ -250,7 +251,7 @@ class OFMGalleryDBEngine(ABC):
             return list(session.scalars(sa.select(GalleryEntry)))
 
     def get_all_paths(self) -> list[str]:
-        """Get a list of all Gallery Entries."""
+        """Get a list of the paths for all gallery items."""
         return [entry.path for entry in self.get_all_entries()]
 
     def get_all_entries_as_base_model(self) -> list[GalleryEntryModel]:
@@ -273,7 +274,7 @@ class OFMGalleryDBEngine(ABC):
             session.add(self._generate_entry(normpath))
 
     def rebuild(self, path: str, ignore_missing: bool = False) -> None:
-        """Rebuild the gallery entry as it has changed on disk."""
+        """Rebuild a single gallery entry as it has changed on disk."""
         with self.session(write=True) as session:
             entry = session.get(GalleryEntry, path)
             if entry is None:
