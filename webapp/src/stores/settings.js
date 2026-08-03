@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { ref, computed } from "vue";
 
 function getOriginFromLocation() {
   // This will default to the same origin that's serving
@@ -20,6 +20,14 @@ export const useSettingsStore = defineStore(
     const trackWindow = ref(true);
     const activeStreams = ref({});
     const microscopeHostname = ref("");
+
+    // Set of arbitrary source ids currently "unlocking" the stage. Any
+    // element can register itself as a source (see mixins/stageUnlockMixin.js)
+    // - the stage is locked whenever no source is registered, and unlocked
+    // as soon as at least one is. Jogging, autofocus, and click-to-move all
+    // check `stageLocked` before acting.
+    const stageUnlockSources = ref(new Set());
+    const stageLocked = computed(() => stageUnlockSources.value.size === 0);
 
     // Persistent items:
     // The app theme (e.g. light/dark)
@@ -60,6 +68,15 @@ export const useSettingsStore = defineStore(
       activeStreams.value[id] = false;
     }
 
+    // Register/deregister a "stage unlock" source by id. The stage stays
+    // unlocked as long as at least one source is registered.
+    function unlockStage(sourceId) {
+      stageUnlockSources.value.add(sourceId);
+    }
+    function lockStage(sourceId) {
+      stageUnlockSources.value.delete(sourceId);
+    }
+
     // Export
     return {
       // State
@@ -75,12 +92,15 @@ export const useSettingsStore = defineStore(
       overrideOrigin,
       navigationStepSize,
       navigationInvert,
+      stageLocked,
 
       // Actions
       resetState,
       setConnected,
       addStream,
       removeStream,
+      unlockStage,
+      lockStage,
     };
   },
   {
