@@ -1,11 +1,7 @@
 <template>
   <ul uk-accordion="multiple: true">
     <li>
-      <a
-        class="uk-accordion-title"
-        :class="{ 'ofm-highlighted-label': highlighted }"
-        href="#"
-      >
+      <a class="uk-accordion-title" :class="{ 'ofm-highlighted-label': highlighted }" href="#">
         {{ title }}
       </a>
       <div class="uk-accordion-content">

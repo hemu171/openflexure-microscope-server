@@ -23,11 +23,11 @@
       :action-data="element"
       @request-update="$emit('requestUpdate')"
     />
-      <simple-accordion
-        v-else-if="element.element_type === 'accordion'"
-        :title="element.title"
-        :highlighted="childChanged[index]"
-      >
+    <simple-accordion
+      v-else-if="element.element_type === 'accordion'"
+      :title="element.title"
+      :highlighted="changedProperties[index]"
+    >
       <server-specified-interface
         :elements="element.children"
         @request-update="$emit('requestUpdate')"
@@ -65,10 +65,7 @@ export default {
     },
   },
 
-  emits: [
-    "requestUpdate",
-    "changed",
-  ],
+  emits: ["requestUpdate", "changed"],
 
   data() {
     return {
@@ -79,11 +76,6 @@ export default {
   computed: {
     settingsChanged() {
       return Object.values(this.changedProperties).some(Boolean);
-    },
-    // Alias kept for template readability where a per-index lookup is used
-    // (accordions use this directly rather than the aggregate).
-    childChanged() {
-      return this.changedProperties;
     },
   },
 

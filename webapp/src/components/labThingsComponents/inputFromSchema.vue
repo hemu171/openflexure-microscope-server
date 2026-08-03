@@ -331,6 +331,8 @@ export default {
     modelValue: {
       deep: true,
       handler() {
+        // Fire updateIsEdited on both modelValue and internal modelValue change,
+        // as change in modelValue may not cause internalValue to change.
         this.updateIsEdited();
         this.resetInternalValue();
       },
