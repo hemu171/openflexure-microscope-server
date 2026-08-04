@@ -250,7 +250,8 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         For the scan this is a hash of the json file (if it exists) plus the scan
         modified timestamp.
 
-        :param path: The normalised relative posixpath for the item to hash.
+        :param path: The normalised relative posixpath for the item to hash, in this
+            case, the scan directory. This is the primary key of the GalleryEntry table.
 
         :return: A unique identifier to check if the item has changed. For large items
             that are a folder of data it is not recommended to hash the entire file as
@@ -275,7 +276,8 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
     ) -> GalleryEntry:
         """Create a GalleryEntry for an item based on the data on disk.
 
-        :param path: The normalised relative posixpath for the item to hash.
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
         :param gallery_added_data: Any data added by the gallery. This can be used to
             persist gallery added data even if item is modified on disk.
 
@@ -297,11 +299,18 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         """Return the mount point for the normalised path.
 
         This may be the mount point for an entry or another file in the data directory.
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
         """
         return self._thing.name + "/" + path
 
     def _delete_endpoint(self, path: str) -> str:
-        """Return the endpoint for deleting an entry (relative to the base URL)."""
+        """Return the endpoint for deleting an entry (relative to the base URL).
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
+        """
         return self._thing.name + "/scans/" + path
 
     def unique_scan_name(self, scan_name: str) -> str:

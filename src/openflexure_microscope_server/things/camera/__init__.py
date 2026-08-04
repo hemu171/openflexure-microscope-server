@@ -308,7 +308,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
         size and the modified time.
 
         :param path: The normalised relative posixpath for the item to hash, in this
-            case, the capture file.
+            case, the capture file. This is the primary key of the GalleryEntry table.
 
         :return: A unique identifier to check if the item has changed. For large items
             that are a folder of data it is not recommended to hash the entire file as
@@ -330,7 +330,8 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
     ) -> GalleryEntry:
         """Create a GalleryEntry for an item based on the data on disk.
 
-        :param path: The normalised relative posixpath for the item to hash.
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
         :param gallery_added_data: Any data added by the gallery. This can be used to
             persist gallery added data even if item is modified on disk.
 
@@ -351,11 +352,18 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
         """Return the mount point for the normalised path.
 
         This may be the mount point for an entry or another file in the data directory.
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
         """
         return self._thing.name + "/" + path
 
     def _delete_endpoint(self, path: str) -> str:
-        """Return the endpoint for deleting an entry (relative to the base URL)."""
+        """Return the endpoint for deleting an entry (relative to the base URL).
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
+        """
         return self._thing.name + "/capture/" + path
 
 
@@ -445,7 +453,10 @@ class BaseCamera(OFMThing, ABC):
     def gallery_db_engine(self) -> CameraGalleryDBEngine:
         """The database engine."""
         if self._gallery_db_engine is None:
-            raise RuntimeError("Gallery engine has not been created yet.")
+            raise RuntimeError(
+                "Gallery engine has not been created yet. Has the LabThings server "
+                "started?."
+            )
         return self._gallery_db_engine
 
     def delete_all_gallery_items(self) -> None:

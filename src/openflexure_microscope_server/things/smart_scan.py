@@ -197,7 +197,10 @@ class SmartScanThing(OFMThing):
     def gallery_db_engine(self) -> ScanGalleryDBEngine:
         """The database engine."""
         if self._gallery_db_engine is None:
-            raise RuntimeError("Gallery engine has not been created yet.")
+            raise RuntimeError(
+                "Gallery engine has not been created yet. Has the LabThings server "
+                "started?."
+            )
         return self._gallery_db_engine
 
     def delete_all_gallery_items(self) -> None:

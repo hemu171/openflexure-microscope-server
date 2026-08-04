@@ -1,5 +1,6 @@
 """Defines the database used by Things providing data to the gallery."""
 
+import logging
 import os
 import posixpath
 from abc import ABC, abstractmethod
@@ -14,6 +15,8 @@ from sqlalchemy import orm
 import labthings_fastapi as lt
 
 from openflexure_microscope_server.things import RelativeDataPath
+
+LOGGER = logging.getLogger(__name__)
 
 GALLERY_DB_SCHEMA_VERSION = 1
 GALLERY_DB_NAME = "gallery.db"
@@ -293,6 +296,10 @@ class OFMGalleryDBEngine(ABC):
         """Delete an item from the gallery database."""
         entry = self.get(path)
         if entry is None:
+            LOGGER.warning(
+                f"Attempted to delete {path} from gallery database, but it does not "
+                "exist."
+            )
             return False
         with self.session(write=True) as session:
             session.delete(entry)
@@ -333,7 +340,8 @@ class OFMGalleryDBEngine(ABC):
         been updated or replaced. For speed we use a blake2b 8-byte hash of the file
         size and the modified time.
 
-        :param path: The normalised relative posixpath for the item to hash.
+        :param path: The normalised relative posixpath for the item to hash. This is
+            the primary key of the GalleryEntry table.
 
         :return: A unique identifier to check if the item has changed. For large items
             that are a folder of data it is not recommended to hash the entire file as
@@ -347,7 +355,8 @@ class OFMGalleryDBEngine(ABC):
     ) -> GalleryEntry:
         """Create a GalleryEntry for an item based on the data on disk.
 
-        :param path: The normalised relative posixpath for the item to hash.
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
         :param gallery_added_data: Any data added by the gallery. This can be used to
             persist gallery added data even if item is modified on disk.
 
@@ -359,8 +368,15 @@ class OFMGalleryDBEngine(ABC):
         """Return the mount point for the normalised path.
 
         This may be the mount point for an entry or another file in the data directory.
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
         """
 
     @abstractmethod
     def _delete_endpoint(self, path: str) -> str:
-        """Return the endpoint for deleting an entry (relative to the base URL)."""
+        """Return the endpoint for deleting an entry (relative to the base URL).
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
+        """
