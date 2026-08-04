@@ -56,8 +56,8 @@
         <!-- Clicking anywhere in the header toggles expand/collapse -->
         <div class="logging-header" @click="toggleGroup(group)">
           <span class="log-title">{{ groupTitle(group) }}: </span>
-          <span class="log-stats"
-            > {{ group.total }} message{{ group.total === 1 ? "" : "s" }}</span
+          <span class="log-stats">
+            {{ group.total }} message{{ group.total === 1 ? "" : "s" }}</span
           >
 
           <!-- Error/warning/info counts, each with a "|" divider only shown when there's something to divide -->
