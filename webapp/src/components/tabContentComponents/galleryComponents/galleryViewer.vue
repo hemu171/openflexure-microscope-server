@@ -22,6 +22,7 @@
           :saturation="saturation"
           @entering-fullscreen="enteringFullscreen = true"
         />
+        <ScaleOverlay />
       </div>
 
       <!-- Controls -->
@@ -56,11 +57,13 @@
 <script>
 import UIkit from "uikit";
 import OpenSeadragonViewer from "./openSeadragonViewer.vue";
+import ScaleOverlay from "./scaleOverlay.vue";
 
 export default {
   name: "GalleryModal",
   components: {
     OpenSeadragonViewer,
+    ScaleOverlay,
   },
   props: {
     selectedItem: {
