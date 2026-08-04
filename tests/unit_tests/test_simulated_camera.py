@@ -7,7 +7,6 @@ start and take images.
 
 import logging
 import os
-import tempfile
 import time
 from io import BytesIO
 
@@ -344,50 +343,49 @@ def test_delete_capture(test_env, caplog):
     camera = test_env.get_thing_by_type(SimulatedCamera)
     http_client = test_env.get_thing_client("camera").client
 
-    with tempfile.TemporaryDirectory() as tmpdir, caplog.at_level(logging.WARNING):
-        cam_dir = os.path.join(tmpdir, "camera")
-        os.makedirs(cam_dir)
-        camera._data_dir = cam_dir
+    cam_dir = camera._data_dir
+    root_data_dir = os.path.dirname(cam_dir)
 
-        filenames = [
-            os.path.join(cam_dir, "foo.png"),
-            # Make an image outside the camera dir
-            os.path.join(tmpdir, "external.png"),
-            os.path.join(cam_dir, "bar.txt"),
-        ]
+    filenames = [
+        os.path.join(cam_dir, "foo.png"),
+        # Make an image outside the camera dir
+        os.path.join(root_data_dir, "external.png"),
+        os.path.join(cam_dir, "bar.txt"),
+    ]
 
-        for filename in filenames:
-            with open(filename, "w") as f_obj:
-                f_obj.write("mock")
+    for filename in filenames:
+        with open(filename, "w") as f_obj:
+            f_obj.write("mock")
+    camera.gallery_db_engine.sync_db_with_file_system()
 
-        # Check files created.
-        assert "foo.png" in os.listdir(camera._data_dir)
-        assert "bar.txt" in os.listdir(camera._data_dir)
-        assert os.path.isfile(os.path.join(tmpdir, "external.png"))
+    # Check files created.
+    assert "foo.png" in os.listdir(camera._data_dir)
+    assert "bar.txt" in os.listdir(camera._data_dir)
+    assert os.path.isfile(os.path.join(root_data_dir, "external.png"))
 
-        response = http_client.delete("camera/capture/foo.png")
-        assert response.status_code == 200  # OK
-        # File is gone
-        assert "foo.png" not in os.listdir(camera._data_dir)
-        # No longs
-        assert len(caplog.records) == 0
+    response = http_client.delete("camera/capture/foo.png")
+    assert response.status_code == 200  # OK
+    # File is gone
+    assert "foo.png" not in os.listdir(camera._data_dir)
+    # No logs
+    assert len(caplog.records) == 0
 
-        # Try to be evil and delete the file outside the cameras data dir"
-        response = http_client.delete(r"camera/capture/%2E%2E%2Ffoo.png")
-        assert response.status_code == 404  # Route not allowed by fastAPI
-        # No records
-        assert len(caplog.records) == 0
+    # Try to be evil and delete the file outside the cameras data dir"
+    response = http_client.delete(r"camera/capture/%2E%2E%2Ffoo.png")
+    assert response.status_code == 404  # Route not allowed by fastAPI
+    # No records
+    assert len(caplog.records) == 0
 
-        # Try to delete an image that doesn't exist
-        response = http_client.delete("camera/capture/fake.png")
-        assert response.status_code == 400  # Error deleting as it doesn't exist
-        # A new log
-        assert len(caplog.records) == 1
+    # Try to delete an image that doesn't exist
+    response = http_client.delete("camera/capture/fake.png")
+    assert response.status_code == 400  # Error deleting as it doesn't exist
+    # A new log
+    assert len(caplog.records) == 1
 
-        # Try to delete something that isn't an image.
-        response = http_client.delete("camera/capture/bar.txt")
-        assert response.status_code == 400  # Error deleting as it isn't and image
-        # File still exists.
-        assert "bar.txt" in os.listdir(camera._data_dir)
-        # A new log
-        assert len(caplog.records) == 2
+    # Try to delete something that isn't an image.
+    response = http_client.delete("camera/capture/bar.txt")
+    assert response.status_code == 400  # Error deleting as it isn't and image
+    # File still exists.
+    assert "bar.txt" in os.listdir(camera._data_dir)
+    # A new log
+    assert len(caplog.records) == 2

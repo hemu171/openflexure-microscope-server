@@ -254,7 +254,9 @@ def test_private_delete_scan(entered_smart_scan_thing, caplog):
 
         # Make a dir for the fake scan and delete it.
         os.makedirs(fake_scan_path)
+        smart_scan_thing.gallery_db_engine.add(fake_scan_name)
         assert os.path.exists(fake_scan_path)
+        assert fake_scan_name in smart_scan_thing.gallery_db_engine.get_all_paths()
         deleted = smart_scan_thing._delete_scan(fake_scan_name)
         assert not os.path.exists(fake_scan_path)
         assert deleted
@@ -281,7 +283,10 @@ def test_public_delete_scan(entered_smart_scan_thing, caplog):
 
     # Make a dir for the fake scan and delete it.
     os.makedirs(fake_scan_path)
+    smart_scan_thing.gallery_db_engine.add(fake_scan_name)
     assert os.path.exists(fake_scan_path)
+    assert fake_scan_name in smart_scan_thing.gallery_db_engine.get_all_paths()
+
     smart_scan_thing.delete_scan(fake_scan_name)
     assert not os.path.exists(fake_scan_path)
     # Check no extra logs generated
