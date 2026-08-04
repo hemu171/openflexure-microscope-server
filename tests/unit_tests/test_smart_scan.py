@@ -30,7 +30,7 @@ from pydantic import BaseModel, ValidationError
 from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
-from openflexure_microscope_server.scan_directories import NotEnoughFreeSpaceError
+from openflexure_microscope_server.scan_directories import ScanGalleryDBEngine
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
 from openflexure_microscope_server.things.smart_scan import (
@@ -38,6 +38,7 @@ from openflexure_microscope_server.things.smart_scan import (
     ScanNotRunningError,
     SmartScanThing,
 )
+from openflexure_microscope_server.utilities import NotEnoughFreeSpaceError
 
 # Use our own dir in the root temp dir not a dynamically generated one so we
 # have some control of when it is deleted
@@ -91,7 +92,8 @@ def test_initial_properties(entered_smart_scan_thing):
     and return expected default values.
     """
     smart_scan_thing = entered_smart_scan_thing
-    assert smart_scan_thing._scan_dir_manager.base_dir == SCAN_DIR
+    assert isinstance(smart_scan_thing._gallery_db_engine, ScanGalleryDBEngine)
+    assert smart_scan_thing._gallery_db_engine._data_dir == SCAN_DIR
     assert smart_scan_thing.latest_scan_live_details is None
 
 
@@ -180,6 +182,11 @@ def test_workflow_set_on_enter(case, check_side_effect, mocker):
         smart_scan_thing._workflow_name = case.loaded_wf
         with smart_scan_thing:
             assert smart_scan_thing._workflow_name == case.expected_wf
+    # If there was an exception during `__enter__` the database isn't cleaned
+    # as __exit__ is never run so manually clean up to stop state leaking to other
+    # tests.
+    if isinstance(case.side_effect, type(Exception)):
+        smart_scan_thing._gallery_db_engine.dispose()
 
 
 def test_setting_workflows(caplog, mocker):
@@ -247,7 +254,9 @@ def test_private_delete_scan(entered_smart_scan_thing, caplog):
 
         # Make a dir for the fake scan and delete it.
         os.makedirs(fake_scan_path)
+        smart_scan_thing.gallery_db_engine.add(fake_scan_name)
         assert os.path.exists(fake_scan_path)
+        assert fake_scan_name in smart_scan_thing.gallery_db_engine.get_all_paths()
         deleted = smart_scan_thing._delete_scan(fake_scan_name)
         assert not os.path.exists(fake_scan_path)
         assert deleted
@@ -274,7 +283,10 @@ def test_public_delete_scan(entered_smart_scan_thing, caplog):
 
     # Make a dir for the fake scan and delete it.
     os.makedirs(fake_scan_path)
+    smart_scan_thing.gallery_db_engine.add(fake_scan_name)
     assert os.path.exists(fake_scan_path)
+    assert fake_scan_name in smart_scan_thing.gallery_db_engine.get_all_paths()
+
     smart_scan_thing.delete_scan(fake_scan_name)
     assert not os.path.exists(fake_scan_path)
     # Check no extra logs generated
@@ -298,6 +310,11 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
             fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
             os.makedirs(fake_scan_path)
             assert os.path.exists(fake_scan_path)
+
+        # Updated the database as the scans were mad without adding.
+        smart_scan_thing.gallery_db_engine.sync_db_with_file_system()
+
+        # Now delete them all
         smart_scan_thing.delete_all_gallery_items()
         for fake_scan_name in fake_scan_names:
             fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)

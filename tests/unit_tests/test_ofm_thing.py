@@ -12,18 +12,22 @@ from openflexure_microscope_server.things import OFMThing, RelativeDataPath
 
 
 @pytest.mark.parametrize(
-    ("path", "valid"),
+    ("path", "valid", "os_skip"),
     [
-        ("foo.png", True),
-        ("foo/bar/", True),
-        ("./foo/bar", True),
-        ("/foo/bar", False),
-        ("../foo/bar", False),
-        ("foo/../bar", False),
+        ("foo.png", True, []),
+        ("foo/bar/", True, []),
+        ("./foo/bar", True, []),
+        ("/foo/bar", False, ["nt"]),
+        ("C:\\foo/bar", False, ["posix"]),
+        ("../foo/bar", False, []),
+        ("foo/../bar", False, []),
     ],
 )
-def test_rel_data_path_validation(path, valid):
+def test_rel_data_path_validation(path, valid, os_skip):
     """Check validation for a number of cases."""
+    if os.name in os_skip:
+        # Skip this case for this OS
+        return
     if valid:
         path_obj = RelativeDataPath(path)
         assert path_obj.root == os.path.normpath(path)
