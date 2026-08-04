@@ -575,10 +575,6 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
             base_kwargs["dx"] = min_displacement
             base_kwargs["dy"] = min_displacement
 
-        self.logger.info(
-            f"Scanning with steps of dx={base_kwargs['dx']} and dy={base_kwargs['dy']}."
-        )
-
         return HistoScanSettingsModel(
             **base_kwargs,
             max_dist=self.max_range,
@@ -948,6 +944,7 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
     def _build_scan_settings(self, base_kwargs: dict) -> CChipScanSettingsModel:
         """Construct the SettingModel for all_settings."""
         stack_params = self.create_stack_params()
+
         return self._settings_model(
             **base_kwargs,
             x_count=self.x_count,
