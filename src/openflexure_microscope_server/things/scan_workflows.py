@@ -276,6 +276,12 @@ class RectGridWorkflow(
         )
         return y_move_stage["x"], x_move_stage["y"]
 
+    def log_movement_distances(self, scan_settings: RectGridSettingModelType) -> None:
+        """Log the dx and dy movements for the started scan."""
+        self.logger.info(
+            f"Scanning with steps of dx={scan_settings.dx} and dy={scan_settings.dy}."
+        )
+
     def _get_stitching_settings_model(
         self, save_resolution: tuple[int, int]
     ) -> StitchingSettings:
@@ -325,6 +331,9 @@ class RectGridWorkflow(
         }
 
         scan_settings = self._build_scan_settings(base_kwargs)
+
+        # Log the dx, dy once scan_settings are finalised
+        self.log_movement_distances(scan_settings)
 
         return scan_settings, stitching_settings, save_resolution
 
@@ -574,10 +583,6 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
             min_displacement = min(dx, dy)
             base_kwargs["dx"] = min_displacement
             base_kwargs["dy"] = min_displacement
-
-        self.logger.info(
-            f"Scanning with steps of dx={base_kwargs['dx']} and dy={base_kwargs['dy']}."
-        )
 
         return HistoScanSettingsModel(
             **base_kwargs,
@@ -948,6 +953,7 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
     def _build_scan_settings(self, base_kwargs: dict) -> CChipScanSettingsModel:
         """Construct the SettingModel for all_settings."""
         stack_params = self.create_stack_params()
+
         return self._settings_model(
             **base_kwargs,
             x_count=self.x_count,
