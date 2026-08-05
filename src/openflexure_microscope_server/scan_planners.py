@@ -747,6 +747,7 @@ def distance_between(
 
 
 def create_rectangular_scan_path(
+    *,
     starting_pos: XYPos,
     x_count: int,
     y_count: int,
