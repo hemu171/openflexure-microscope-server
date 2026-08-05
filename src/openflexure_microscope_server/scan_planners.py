@@ -210,6 +210,23 @@ class ScanPlanner:
         return not self._remaining_locations
 
     @property
+    def completion_reason(self) -> str:
+        """A human readable explanation of why the scan has (or hasn't) finished.
+
+        The base implementation only distinguishes "still going" from "ran out of
+        planned locations". Subclasses that can stop for more than one reason (for
+        example, hitting a range limit vs. running out of sample to follow) should
+        override this to give a more specific explanation, as this is used for
+        end-of-scan logging.
+        """
+        if not self.scan_complete:
+            raise RuntimeError(
+                "Attempted to check scan completion reason before scan completed."
+            )
+        # If the scan planner knows the scan is complete then all sites are visited.
+        return "Scan completed: every planned location was visited."
+
+    @property
     def remaining_locations(self) -> XYPosList:
         """Property to access a copy of the remaining_locations."""
         return [loc.xy_tuple for loc in self._remaining_locations]
@@ -443,6 +460,11 @@ class SmartSpiral(RectGridPlanner):
     # Any future moves which would move beyond this distance are not appended.
     _max_dist: int = 0
 
+    # Set to True the first time a candidate position is rejected for being
+    # beyond _max_dist. Used to distinguish "ran out of range" from "ran out
+    # of sample" when reporting why the scan finished.
+    _reached_max_dist: bool = False
+
     def _is_primary_location(
         self, location: FutureScanLocation | VisitedScanLocation
     ) -> bool:
@@ -457,6 +479,28 @@ class SmartSpiral(RectGridPlanner):
             for loc in self._path_history
             if not self._is_primary_location(loc)
         ]
+
+    @property
+    def completion_reason(self) -> str:
+        """Explain why the spiral scan finished.
+
+        A spiral scan stops adding new locations once every remaining edge of
+        the spiral has either found background (nothing left to follow) or
+        would move beyond ``max_dist``. This distinguishes those two cases:
+        if any candidate location was ever rejected for being out of range,
+        the range limit is reported as (at least part of) the reason;
+        otherwise the scan concluded naturally because it was surrounded by
+        background on all sides.
+        """
+        if not self.scan_complete:
+            raise RuntimeError(
+                "Attempted to check scan completion reason before scan completed."
+            )
+        if self._reached_max_dist:
+            return (
+                "Scan stopped because it reached the maximum allowed range of motion."
+            )
+        return "Scan completed: the scanned area was fully surrounded by background."
 
     def _parse(self, planner_settings: Optional[dict] = None) -> None:
         super()._parse(planner_settings)
@@ -536,6 +580,7 @@ class SmartSpiral(RectGridPlanner):
             dist = distance_between(new_pos, self._initial_position)
             if dist > self._max_dist:
                 LOGGER.debug("Rejected moving to %s as it is out of range", new_pos)
+                self._reached_max_dist = True
                 continue
             new_loc = FutureScanLocation(new_pos, primary=True)
             self._remaining_locations.append(new_loc)

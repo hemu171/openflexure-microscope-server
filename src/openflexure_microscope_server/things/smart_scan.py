@@ -84,13 +84,22 @@ class ActiveScanData(BaseScanData):
     workflow_settings: AnyModel
     """The settings for the ongoing workflow."""
 
-    def set_final_data(self, result: str) -> None:
+    def set_final_data(
+        self, result: str, completion_reason: Optional[str] = None
+    ) -> None:
         """Set the final data for the scan, scan duration is automatically calculated.
 
         :param result: A string describing the result.
+        :param completion_reason: An optional, more detailed human readable
+            explanation of why the scan ended - e.g. why the scan planner
+            stopped adding new locations. Only set for a successful scan;
+            for cancellations and errors this detail already lives in
+            ``result``.
         """
         self.duration = datetime.now() - self.start_time
         self.scan_result = result
+        if completion_reason is not None:
+            self.completion_reason = completion_reason
 
 
 class JPEGBlob(lt.blob.Blob):
@@ -448,13 +457,18 @@ class SmartScanThing(OFMThing):
         )
 
     @_scan_running
-    def _save_final_scan_data(self, scan_result: str) -> None:
+    def _save_final_scan_data(
+        self, scan_result: str, completion_reason: Optional[str] = None
+    ) -> None:
         """Update scan data JSON file with data only known at the end of the scan.
 
         Takes scan_result, a string that is either "success", "cancelled by user",
-        or the error that ended the scan.
+        or the error that ended the scan. ``completion_reason`` optionally gives
+        more detail on why a successful scan stopped (e.g. range limit reached).
         """
-        self.scan_data.set_final_data(result=scan_result)
+        self.scan_data.set_final_data(
+            result=scan_result, completion_reason=completion_reason
+        )
         self.ongoing_scan.save_scan_data(self.scan_data)
 
     @_scan_running
@@ -505,8 +519,10 @@ class SmartScanThing(OFMThing):
             if self._latest_scan_live_details is not None:
                 self._latest_scan_live_details.scan_phase = "Scanning"
             # This is the main loop of the scan!
-            self._main_scan_loop(workflow)
-            self._save_final_scan_data(scan_result="success")
+            completion_reason = self._main_scan_loop(workflow)
+            self._save_final_scan_data(
+                scan_result="success", completion_reason=completion_reason
+            )
 
         except lt.exceptions.InvocationCancelledError as e:
             self.logger.info("Stopping scan because it was cancelled.")
@@ -539,11 +555,15 @@ class SmartScanThing(OFMThing):
         self._perform_final_stitch()
 
     @_scan_running
-    def _main_scan_loop(self, workflow: ScanWorkflow) -> None:
+    def _main_scan_loop(self, workflow: ScanWorkflow) -> str:
         """Run the main loop of the scan.
 
         This loop runs during a scan, until no more scan x,y positions
         are remaining.
+
+        :return: A human readable explanation of why the scan planner finished,
+            e.g. it reached a range limit or ran out of sample to follow. This
+            is also written to the scan log.
         """
         workflow_settings = self.scan_data.workflow_settings
         route_planner = workflow.new_scan_planner(
@@ -585,6 +605,11 @@ class SmartScanThing(OFMThing):
                 # Add it to the incremental zip
                 self.ongoing_scan.zip_files()
             self.ongoing_scan.save_scan_log(self)
+
+        completion_reason = route_planner.completion_reason
+        self.logger.info(f"Scan finished after {self.scan_data.image_count} images.")
+        self.logger.info(f"{completion_reason}")
+        return completion_reason
 
     @_scan_running
     def _return_to_starting_position(self) -> None:
