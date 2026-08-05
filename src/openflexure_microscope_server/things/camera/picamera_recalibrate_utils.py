@@ -107,6 +107,7 @@ LensShadingTables = tuple[np.ndarray, np.ndarray, np.ndarray]
 def adjust_shutter_and_gain_from_raw(
     camera: Picamera2,
     sensor_info: SensorInfo,
+    *,
     target_white_level: int,
     max_iterations: int = 20,
     tolerance: float = 0.05,
