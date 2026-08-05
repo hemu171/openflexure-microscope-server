@@ -74,6 +74,7 @@ export default {
       lastJogTime: 0,
       jogDistance: 600,
       jogTime: 300,
+      visibleStreamCount: 0,
     };
   },
 
@@ -86,7 +87,11 @@ export default {
       "error",
       "waiting",
     ]),
-    ...mapState(useSettingsStore, ["ready", "baseUri"]),
+    ...mapState(useSettingsStore, ["ready", "baseUri", "stageLocked"]),
+
+    isStreamVisible: function () {
+      return this.visibleStreamCount > 0;
+    },
 
     isSystemDark: function () {
       if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
@@ -115,6 +120,15 @@ export default {
   watch: {
     baseUri() {
       this.checkConnection();
+    },
+    stageLocked(locked) {
+      // If the source that was unlocking the stage (e.g. the stream we were
+      // jogging by keyboard against) just disappeared, make sure we stop
+      // any in-progress jog rather than leaving it running blind.
+      if (locked && this.keysDown.size > 0) {
+        this.keysDown.clear();
+        this.jogStop();
+      }
     },
   },
 
@@ -153,6 +167,8 @@ export default {
     bindHardwareInputs() {
       window.addEventListener("wheel", this.wheelMonitor);
 
+      eventBus.on("globalStreamVisibilityChanged", this.handleStreamVisibilityChanged);
+
       Mousetrap.bind("?", () => {
         this.toggleModalElement(this.$refs["keyboardManualModal"]);
       });
@@ -160,7 +176,12 @@ export default {
       Mousetrap.bind(
         move_keys,
         (event, key) => {
-          event.preventDefault();
+          if (!this.stageLocked) {
+            event.preventDefault();
+          }
+          if (this.stageLocked) {
+            return;
+          }
           this.keysDown.add(key);
           this.updateJogFromKeys();
         },
@@ -219,8 +240,27 @@ export default {
 
     unbindHardwareInputs() {
       window.removeEventListener("wheel", this.wheelMonitor);
+      eventBus.off("globalStreamVisibilityChanged", this.handleStreamVisibilityChanged);
       Mousetrap.reset();
       this.keyboardManual = [];
+    },
+
+    /**
+     * Keep track of how many stream instances are currently visible on
+     * screen, so key-press jogging can be disabled when none are.
+     * (There's only ever one logical stream, but it may be open in more
+     * than one place at once, so we count visible instances rather than
+     * tracking by streamId.)
+     */
+    handleStreamVisibilityChanged({ isVisible }) {
+      this.visibleStreamCount += isVisible ? 1 : -1;
+
+      // If the stream that just became hidden was the thing driving an
+      // in-progress jog, make sure we stop the stage moving.
+      if (!this.isStreamVisible && this.keysDown.size > 0) {
+        this.keysDown.clear();
+        this.jogStop();
+      }
     },
 
     async checkConnection() {
@@ -255,6 +295,7 @@ export default {
      *  Handle global mouse wheel events to be associated with navigation
      */
     wheelMonitor(event) {
+      if (this.stageLocked) return;
       if (
         event.target.parentNode.classList.contains("scrollTarget") ||
         event.target.classList.contains("scrollTarget")
@@ -306,6 +347,11 @@ export default {
      * Track which keys are still down on keypress (or key repeat).
      */
     updateJogFromKeys() {
+      if (this.stageLocked) {
+        this.jogStop();
+        return;
+      }
+
       let x = 0,
         y = 0,
         z = 0;
