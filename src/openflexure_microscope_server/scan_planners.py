@@ -495,8 +495,7 @@ class SmartSpiral(RectGridPlanner):
         if self._reached_max_dist:
             return (
                 "Scan stopped because it reached the maximum allowed range of "
-                "motion (max_dist) before background was found on all sides "
-                "of the sample."
+                "motion."
             )
         return (
             "Scan completed: the scanned area was fully surrounded by background."
