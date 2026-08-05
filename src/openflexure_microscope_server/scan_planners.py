@@ -220,7 +220,9 @@ class ScanPlanner:
         end-of-scan logging.
         """
         if not self.scan_complete:
-            return "Scan is still in progress."
+            raise RuntimeError(
+                "Attempted to check scan completion reason before scan completed."
+            )
         # If the scan planner knows the scan is complete then all sites are visited.
         return "Scan completed: every planned location was visited."
 
@@ -491,15 +493,14 @@ class SmartSpiral(RectGridPlanner):
         background on all sides.
         """
         if not self.scan_complete:
-            return "Scan is still in progress."
+            raise RuntimeError(
+                "Attempted to check scan completion reason before scan completed."
+            )
         if self._reached_max_dist:
             return (
-                "Scan stopped because it reached the maximum allowed range of "
-                "motion."
+                "Scan stopped because it reached the maximum allowed range of motion."
             )
-        return (
-            "Scan completed: the scanned area was fully surrounded by background."
-        )
+        return "Scan completed: the scanned area was fully surrounded by background."
 
     def _parse(self, planner_settings: Optional[dict] = None) -> None:
         super()._parse(planner_settings)
