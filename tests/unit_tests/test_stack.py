@@ -897,3 +897,99 @@ def test_invalid_capture_dir_raises(bad_path, error_type):
     """Test basic stack raises expected error for bad image dir paths."""
     with pytest.raises(error_type):
         CaptureParams(images_dir=bad_path, capture_mode="foo")
+
+
+@pytest.mark.parametrize(
+    ("pass_on", "expected_attempts", "expected_success"),
+    [
+        (1, [1], True),
+        (2, [1, 2], True),
+        (3, [1, 2, 3], True),
+        (4, [1, 2, 3], False),  # Only 1,2,3 as this as 3 is the maximum attempts.
+    ],
+)
+def test_run_smart_stack_sets_retry_flag(
+    pass_on,
+    expected_attempts,
+    expected_success,
+    histo_scan_workflow,
+    autofocus_thing,
+    mocker,
+):
+    """Test that the attempt number iterates each failed stack."""
+    scan_settings, _, _ = histo_scan_workflow.all_settings(RelativeDataPath("dummy"))
+
+    # Set up returns from successful and failed stacks
+    fake_captures = [
+        CaptureInfo(
+            buffer_id="first",
+            position={"x": 0, "y": 0, "z": 0},
+            sharpness=1,
+        ),
+        CaptureInfo(
+            buffer_id="pick_me",
+            position={"x": 0, "y": 0, "z": 1},
+            sharpness=2,
+        ),
+    ]
+
+    successful = (True, fake_captures, "pick_me")
+    failed = (False, fake_captures, "pick_me")
+
+    # Ensure the mocked stack succeeds on the right attempt
+    mock_z_stack = autofocus_thing.smart_z_stack = mocker.Mock(
+        side_effect=[failed] * (pass_on - 1) + [successful]
+    )
+    autofocus_thing.looping_autofocus = mocker.Mock()
+
+    success, _ = autofocus_thing.run_smart_stack(
+        stack_parameters=scan_settings.smart_stack_params,
+        capture_parameters=scan_settings.capture_params,
+        autofocus_parameters=scan_settings.autofocus_params,
+    )
+    assert success == expected_success
+
+    # Check that retry is set to True when appropriate
+    attempts = [call.kwargs["attempt"] for call in mock_z_stack.call_args_list]
+
+    assert attempts == expected_attempts
+
+
+@pytest.mark.parametrize(
+    ("attempt", "expected_undershoot"),
+    [
+        (1, 0),
+        (2, 3),
+        (3, 6),
+    ],
+)
+def test_smart_z_stack_uses_increments_undershoot(
+    attempt,
+    expected_undershoot,
+    histo_scan_workflow,
+    autofocus_thing,
+    mocker,
+):
+    """Test the default and modified undershoots are applied."""
+    stack_params = histo_scan_workflow.create_smart_stack_params(save_on_failure=False)
+    stack_params.settling_time = 0
+
+    autofocus_thing.capture_stack_image = mocker.Mock()
+    autofocus_thing.check_stack_result = mocker.Mock(
+        return_value=("success", "mock_id")
+    )
+
+    autofocus_thing.smart_z_stack(
+        stack_parameters=stack_params,
+        check_turning_points=True,
+        attempt=attempt,
+    )
+
+    expected_move = -(
+        expected_undershoot * stack_params.stack_dz + stack_params.stack_z_range / 2
+    )
+
+    # Check that the first movement during a stack is the expected distance based on the undershoot
+    first_call = autofocus_thing._stage.move_relative.call_args_list[0]
+
+    assert first_call.kwargs["z"] == int(expected_move)
