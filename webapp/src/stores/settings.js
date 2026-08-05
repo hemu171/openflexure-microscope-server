@@ -53,6 +53,8 @@ export const useSettingsStore = defineStore(
       y: false,
       z: false,
     });
+    // The aspect ratio of the camera stream that the webapp started with
+    const cameraStreamAspectRatio = ref(null);
 
     // Actions
     function resetState() {
@@ -74,6 +76,10 @@ export const useSettingsStore = defineStore(
       activeStreams.value[id] = false;
     }
 
+    function setCameraStreamAspectRatio(width, height) {
+      cameraStreamAspectRatio.value = width / height;
+    }
+
     // Export
     return {
       // State
@@ -89,12 +95,14 @@ export const useSettingsStore = defineStore(
       overrideOrigin,
       navigationStepSize,
       navigationInvert,
+      cameraStreamAspectRatio,
 
       // Actions
       resetState,
       setConnected,
       addStream,
       removeStream,
+      setCameraStreamAspectRatio,
     };
   },
   {
