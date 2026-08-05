@@ -67,13 +67,16 @@ export function formatDate(timestamp) {
 }
 
 /**
- * Format a duration from a number in seconds
+ * Format a duration given in seconds as "MM:SS", or "HH:MM:SS" once it
+ * reaches an hour or more.
  *
+ * Returns null if given null/undefined, so callers can decide how to
+ * represent "no duration yet" rather than this function guessing.
  * @param {number} - Duration in seconds
  * @returns {string} - A formatted duration with hours, mins, and seconds
  */
 export function formatDuration(duration) {
-  if (duration == null || isNaN(duration)) return "Not known";
+  if (duration == null || isNaN(duration)) return null;
 
   const h = Math.floor(duration / 3600);
   const m = Math.floor((duration % 3600) / 60);
