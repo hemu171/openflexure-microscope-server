@@ -383,48 +383,42 @@ class SmartScanThing(OFMThing):
             # Reraise so the action reports as cancelled if stitching is cancelled.
             raise e
         finally:
-            # The essential methods which must be called at the end of any scan,
-            # regardless of how it ends. Includes resetting ongoing scan data,
-            # setting final scan data and updating current phase of scan.
-            self._finalise_scan()
+            self._set_final_details_add_to_db()
 
-    def _finalise_scan(self) -> None:
-        """Reset scan data and keep final scan details.
+            # However the scan finishes, unset all variables and release lock
+            self._ongoing_scan = None
+            self._scan_data = None
+            self._scan_lock.release()
+            # Ensure any PreviewStitcher created cannot be reused.
+            self._preview_stitcher = None
+            # Remove any scan folders containing zero images.
+            self.purge_empty_scans()
 
-        This is run in the finally block of a scan, and so will always run.
-        Resets ongoing scan data, sets final values for live scan data, updates
-        scan phase, and runs purge_empty_scans to remove any scan folders for
-        scans that never started.
-        """
-        final_image_count = (
-            self._scan_data.image_count if self._scan_data is not None else None
-        )
-        final_duration_seconds = (
-            (datetime.now() - self._scan_data.start_time).total_seconds()
-            if self._scan_data is not None
-            else None
-        )
-        last_timestamp = (
-            self.latest_preview_stitch_time
-            if self._preview_stitcher is not None
-            else None
-        )
-
-        # Set the final details so they persist until the next scan
-        if self._latest_scan_live_details is not None:
-            if final_image_count is not None:
-                self._latest_scan_live_details.image_count = final_image_count
-            if final_duration_seconds is not None:
-                self._latest_scan_live_details.duration_seconds = (
-                    final_duration_seconds
-                )
-            if last_timestamp is not None:
-                self._latest_scan_live_details.stitch_timestamp = last_timestamp
+    def _set_final_details_add_to_db(self) -> None:
+        """Set the final Live Scan details and add scan to the gallery database."""
+        if self._latest_scan_live_details is None:
+            return
+        # The method must fail as it is called from a finally block.
+        try:
             self._latest_scan_live_details.scan_phase = "Complete"
+
+            if self._scan_data is not None:
+                self._latest_scan_live_details.image_count = self._scan_data.image_count
+                duration = (datetime.now() - self._scan_data.start_time).total_seconds()
+                self._latest_scan_live_details.duration_seconds = duration
+
+            if self._preview_stitcher is not None:
+                self._latest_scan_live_details.stitch_timestamp = (
+                    self.latest_preview_stitch_time
+                )
+
             # If the scan started then add it to the database.
             self.gallery_db_engine.add(self._latest_scan_live_details.name)
-        # Remove any scan folders containing zero images.
-        self.purge_empty_scans()
+
+        except BaseException as e:
+            # As this method is called from a finally block it must not be allowed to
+            # error.
+            self.logger.exception(e)
 
     @_scan_running
     def _move_to_next_point(
