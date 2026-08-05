@@ -500,7 +500,7 @@ class RectGridPlanner(ScanPlanner):
         distances = np.linalg.norm(points[:, :2] - target, axis=1)
 
         if max_distance is None:
-            max_distance = max(self._dx, self._dy) * 3
+            max_distance = max(self._dx, self._dy) * 4
 
         nearby = points[distances <= max_distance]
 
