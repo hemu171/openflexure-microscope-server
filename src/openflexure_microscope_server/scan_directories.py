@@ -110,6 +110,15 @@ class BaseScanData(BaseModel):
     This should be set with ``set_final_data()`` to ensure duration is set.
     """
 
+    completion_reason: Optional[str] = None
+    """A human readable explanation of why the scan ended.
+
+    For a successful scan this explains why the scan planner stopped (e.g. it
+    reached the maximum range of motion, or ran out of sample to follow). For a
+    cancelled or failed scan, the detail is already captured in ``scan_result``
+    and this is left as None. Set with ``set_final_data()``.
+    """
+
     stitching_settings: Optional[StitchingSettings]
     """The data needed to stitch a scan.
 
@@ -166,13 +175,13 @@ class BaseScanData(BaseModel):
         secs = int((total_secs % 60))
         return f"{hrs}:{mins:02}:{secs:02}"
 
-    @field_validator("scan_result", mode="before")
+    @field_validator("scan_result", "completion_reason", mode="before")
     @classmethod
     def parse_unknown_as_none(cls, value: Optional[str | int]) -> Optional[str | int]:
         """Validate the string "Unknown" as None."""
         return None if value == "Unknown" else value
 
-    @field_serializer("scan_result")
+    @field_serializer("scan_result", "completion_reason")
     def serialize_none_as_unknown(self, value: Optional[str | int]) -> str | int:
         """Serialise None as "Unknown" for a more human readable result."""
         return "Unknown" if value is None else value
