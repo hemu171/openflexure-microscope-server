@@ -2,10 +2,11 @@
   <div
     id="stream-display"
     ref="streamDisplay"
-    class="stream-display uk-width-1-1 uk-height-1-1 scrollTarget"
+    class="stream-display"
+    :style="{ aspectRatio: aspectRatio }"
   >
     <img
-      v-show="isVisible && streamEnabled"
+      v-if="streamImgUri"
       ref="click-frame"
       class="uk-align-center uk-margin-remove-bottom"
       :src="streamImgUri"
@@ -45,7 +46,10 @@ export default {
   },
 
   computed: {
-    ...mapState(useSettingsStore, ["baseUri", "disableStream", "ready"]),
+    ...mapState(useSettingsStore, ["baseUri", "disableStream", "ready", "cameraStreamAspectRatio"]),
+    aspectRatio() {
+      return this.cameraStreamAspectRatio || 4 / 3;
+    },
     streamEnabled: function () {
       return this.ready && !this.disableStream;
     },
