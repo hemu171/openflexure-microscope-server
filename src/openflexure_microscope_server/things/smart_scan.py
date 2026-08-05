@@ -441,10 +441,6 @@ class SmartScanThing(OFMThing):
             images_dir=self.create_data_path(images_dir, absolute=True)
         )
 
-        self.logger.info(
-            f"Scanning with steps of dx={workflow_settings.dx} and dy={workflow_settings.dy}."
-        )
-
         # If stitching settings is None then this workflow doesn't support stitching.
         auto_stitch = self.stitch_automatically and stitching_settings is not None
 
