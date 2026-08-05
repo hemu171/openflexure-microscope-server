@@ -221,6 +221,7 @@ class ScanPlanner:
         """
         if not self.scan_complete:
             return "Scan is still in progress."
+        # If the scan planner knows the scan is complete then all sites are visited.
         return "Scan completed: every planned location was visited."
 
     @property
@@ -498,8 +499,7 @@ class SmartSpiral(RectGridPlanner):
                 "of the sample."
             )
         return (
-            "Scan completed: the sample fragment was fully surrounded by "
-            "background, so no further locations remained to visit."
+            "Scan completed: the scanned area was fully surrounded by background."
         )
 
     def _parse(self, planner_settings: Optional[dict] = None) -> None:
