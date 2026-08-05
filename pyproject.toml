@@ -36,7 +36,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  "ruff~=0.15.1",
+  "ruff~=0.16.1",
   "mypy[reports]",
   "pytest",
   "pytest-cov",
