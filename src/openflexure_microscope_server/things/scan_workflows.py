@@ -276,6 +276,12 @@ class RectGridWorkflow(
         )
         return y_move_stage["x"], x_move_stage["y"]
 
+    def log_movement_distances(self, scan_settings: RectGridSettingModelType) -> None:
+        """Log the dx and dy movements for the started scan."""
+        self.logger.info(
+            f"Scanning with steps of dx={scan_settings.dx} and dy={scan_settings.dy}."
+        )
+
     def _get_stitching_settings_model(
         self, save_resolution: tuple[int, int]
     ) -> StitchingSettings:
@@ -325,6 +331,9 @@ class RectGridWorkflow(
         }
 
         scan_settings = self._build_scan_settings(base_kwargs)
+
+        # Log the dx, dy once scan_settings are finalised
+        self.log_movement_distances(scan_settings)
 
         return scan_settings, stitching_settings, save_resolution
 
