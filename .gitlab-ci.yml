@@ -217,18 +217,14 @@ merge-docs:
     - job: build-docs
       artifacts: true
   script:
-    # Capture this specific job's ID for the URL
-    - echo "JOB_ID=$CI_JOB_ID" > merge-docs.env
+    - echo "Merging docs..." 
   artifacts:
     expire_in: 1 week
     paths:
       - apidocs
-    reports:
-      dotenv: build-docs.env
   environment:
     name: review/$CI_COMMIT_REF_SLUG
-    url: https://$CI_PROJECT_ROOT_NAMESPACE.gitlab.io/-/openflexure-microscope-server/-/jobs/$JOB_ID/artifacts/apidocs/index.html
-
+    url: https://$CI_PROJECT_ROOT_NAMESPACE.gitlab.io/-/openflexure-microscope-server/-/jobs/$CI_JOB_ID/artifacts/apidocs/index.html
 
 # Only runs when a .py file is edited
 server_lifecycle_test:
