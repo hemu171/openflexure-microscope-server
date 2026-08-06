@@ -567,8 +567,17 @@ class SmartScanThing(OFMThing):
             )
 
             if imaged:
-                # increment capture counter as thread has completed
-                self.scan_data.image_count += 1
+                # Get saved images number from workflow settings
+                settings = self.scan_data.workflow_settings
+
+                if hasattr(settings, "smart_stack_params"):
+                    self.scan_data.image_count += (
+                        settings.smart_stack_params.images_to_save
+                    )
+                elif hasattr(settings, "stack_params"):
+                    self.scan_data.image_count += settings.stack_params.images_to_save
+                else:
+                    self.scan_data.image_count += 1
                 # Add it to the incremental zip
                 self.ongoing_scan.zip_files()
             self.ongoing_scan.save_scan_log(self)
