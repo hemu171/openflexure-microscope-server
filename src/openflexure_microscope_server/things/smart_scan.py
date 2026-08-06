@@ -327,6 +327,11 @@ class SmartScanThing(OFMThing):
         if self._scan_data is not None:
             self._latest_scan_live_details.image_count = self._scan_data.image_count
 
+            # Keep duration live while scan is running.
+            self._latest_scan_live_details.duration_seconds = (
+                datetime.now() - self._scan_data.start_time
+            ).total_seconds()
+
         # Use walrus operator to not need to read filesystem timestamp twice
         if (stitch_time := self.latest_preview_stitch_time) is not None:
             self._latest_scan_live_details.stitch_timestamp = stitch_time
