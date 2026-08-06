@@ -53,9 +53,26 @@
         </div>
       </div>
       <div class="uk-margin-left info-headings">
-        <h3 v-if="scanning" class="uk-margin-left">Scan ID: {{ lastScanName }}</h3>
+        <h3 v-if="scanning" class="uk-margin-left uk-flex uk-flex-middle">
+          <span>Scan ID: {{ lastScanName }}</span>
+          <button
+            v-if="lastScanName"
+            class="scan-info-button uk-margin-small-left"
+            type="button"
+            title="View current scan settings"
+            aria-label="View current scan settings"
+            @click="openScanSettingsModal"
+          >
+            <span class="material-symbols-outlined">info</span>
+          </button>
+        </h3>
         <h3 v-if="scanning" class="uk-margin-left">Images captured: {{ imageCount }}</h3>
+        <h3 v-if="scanning && scanDurationLabel" class="uk-margin-left">
+          Scan duration: {{ scanDurationLabel }}
+        </h3>
       </div>
+
+      <scanSettingsModal ref="scanSettingsModal" :scan-details="scanDetails" />
     </template>
   </actionTab>
 </template>
@@ -65,6 +82,8 @@ import actionTab from "./actionTab.vue";
 import slideScanControls from "./slideScanComponents/slideScanControls.vue";
 import streamDisplay from "./streamContent.vue";
 import ActionButton from "../labThingsComponents/actionButton.vue";
+import scanSettingsModal from "./slideScanComponents/scanSettingsModal.vue";
+import { formatDuration } from "@/js_utils/formatter.mjs";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 export default {
@@ -75,6 +94,7 @@ export default {
     slideScanControls,
     streamDisplay,
     ActionButton,
+    scanSettingsModal,
   },
 
   data() {
@@ -89,6 +109,8 @@ export default {
       scan_name: "",
       // This adds the parent name as value for prop streamId
       setStreamId: this.$options.name,
+      // Full LiveScanDetails from the latest poll. Passed straight through to ScanSettingsModal.
+      scanDetails: null,
     };
   },
 
@@ -108,6 +130,11 @@ export default {
       if (!this.scanPhase) return "Cancel";
       if (this.scanPhase === "Complete") return "Cancel";
       return `Cancel ${this.scanPhase}`;
+    },
+
+    scanDurationLabel() {
+      if (!this.scanDetails) return null;
+      return formatDuration(this.scanDetails.duration_seconds);
     },
   },
 
@@ -139,6 +166,7 @@ export default {
       this.taskId = id;
       this.taskUrl = url;
       this.scanComplete = false;
+      this.scanDetails = null;
       setTimeout(this.pollScan, 1000);
     },
     onScanCompleted() {
@@ -151,6 +179,7 @@ export default {
       this.imageCount = null;
       this.scanPhase = null;
       this.scanComplete = false;
+      this.scanDetails = null;
     },
     async pollScan() {
       if (!this.scanComplete) {
@@ -160,6 +189,7 @@ export default {
           "latest_scan_live_details",
           true,
         );
+        this.scanDetails = scanDetails;
         this.lastScanName = scanDetails.name;
         let mtime = scanDetails.stitch_timestamp;
         this.imageCount = scanDetails.image_count;
@@ -171,6 +201,9 @@ export default {
 
         setTimeout(this.pollScan, 1000); // keep rescheduling until it's stopped
       }
+    },
+    openScanSettingsModal() {
+      this.$refs.scanSettingsModal.open();
     },
     async downloadZipFile(response) {
       const scan_name = response.input.scan_name;
@@ -195,5 +228,15 @@ export default {
 /* If one heading follows another don't have a large top margin. */
 .info-headings h3 + h3 {
   margin-top: 5px;
+}
+
+.scan-info-button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
 }
 </style>
