@@ -53,17 +53,18 @@
         </div>
       </div>
       <div class="uk-margin-left info-headings">
-      <h3 v-if="scanning" class="uk-margin-left uk-flex uk-flex-middle">
+        <h3 v-if="scanning" class="uk-margin-left uk-flex uk-flex-middle">
           <span>Scan ID: {{ lastScanName }}</span>
-        <button
-          class="scan-info-button uk-margin-small-left"
-          type="button"
-          title="View current scan settings"
-          aria-label="View current scan settings"
-          @click="openScanSettingsModal"
-        >
-          <span class="material-symbols-outlined">info</span>
-        </button>
+          <button
+            v-if="lastScanName"
+            class="scan-info-button uk-margin-small-left"
+            type="button"
+            title="View current scan settings"
+            aria-label="View current scan settings"
+            @click="openScanSettingsModal"
+          >
+            <span class="material-symbols-outlined">info</span>
+          </button>
         </h3>
         <h3 v-if="scanning" class="uk-margin-left">Images captured: {{ imageCount }}</h3>
         <h3 v-if="scanning && scanDurationLabel" class="uk-margin-left">
@@ -238,5 +239,4 @@ export default {
   align-items: center;
   color: inherit;
 }
-
 </style>

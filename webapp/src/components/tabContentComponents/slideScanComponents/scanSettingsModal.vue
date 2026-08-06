@@ -34,7 +34,7 @@
 
 <script>
 import UIkit from "uikit";
-import { formatScanSettings } from "@/js_utils/scan_info_formatter";
+import { formatInfoValue, formatKey, flattenGroup } from "@/js_utils/formatter.mjs";
 
 export default {
   name: "ScanSettingsModal",
@@ -51,7 +51,7 @@ export default {
      * Returns the scan settings grouped and formatted for display.
      */
     formattedSettings() {
-      return formatScanSettings(this.scanDetails);
+      return this.formatScanSettings(this.scanDetails);
     },
   },
 
@@ -62,6 +62,107 @@ export default {
 
     close() {
       UIkit.modal(this.$refs.modalEl).hide();
+    },
+    /**
+     * Convert raw scan settings into grouped display sections.
+     *
+     * The scan returns settings in a few places:
+     * - `settings`: general scan parameters
+     * - `stitching_settings`: stitching/output settings
+     * - `save_resolution`: resolution of captured images
+     *
+     * These are normalised into sections containing a title and display rows.
+     */
+    formatScanSettings(scanDetails) {
+      if (!scanDetails) return null;
+
+      // Link all sections together.
+      const sections = {
+        ...this.formatGeneralSettings(scanDetails.settings),
+        ...this.formatOutputSettings(scanDetails),
+      };
+
+      // Avoid rendering an empty settings panel when no data was available.
+      return Object.keys(sections).length ? sections : null;
+    },
+
+    /**
+     * Format the general scan settings section.
+     *
+     * Simple values become normal key/value rows. Nested objects are kept separate
+     * and flattened later so their parent context is preserved in the label.
+     */
+    formatGeneralSettings(settings) {
+      if (!settings) return {};
+
+      const general = {};
+      const nested = {};
+
+      Object.entries(settings).forEach(([key, value]) => {
+        const isObject = value !== null && typeof value === "object" && !Array.isArray(value);
+
+        if (isObject) {
+          nested[key] = value;
+        } else {
+          general[formatKey(key)] = formatInfoValue(value);
+        }
+      });
+
+      const sections = {};
+
+      if (Object.keys(general).length) {
+        sections.general = {
+          title: "General Settings",
+          items: general,
+        };
+      }
+
+      Object.entries(nested).forEach(([key, value]) => {
+        sections[key] = {
+          title: formatKey(key),
+          items: flattenGroup(value),
+        };
+      });
+
+      return sections;
+    },
+
+    /**
+     * Format stitching and output related settings.
+     *
+     * Combines:
+     * - stitching_settings
+     * - save_resolution
+     *
+     * into a single display section.
+     */
+    formatOutputSettings(scanDetails) {
+      const output = {};
+
+      if (scanDetails.stitching_settings) {
+        Object.entries(scanDetails.stitching_settings).forEach(([key, value]) => {
+          const isObject = value !== null && typeof value === "object" && !Array.isArray(value);
+
+          if (isObject) {
+            Object.assign(output, flattenGroup(value, formatKey(key)));
+          } else {
+            output[`Stitching ${formatKey(key)}`] = formatInfoValue(value);
+          }
+        });
+      }
+
+      if (scanDetails.save_resolution) {
+        output["Save Resolution"] = `${formatInfoValue(scanDetails.save_resolution)} px`;
+      }
+
+      if (!Object.keys(output).length) return {};
+
+      return {
+        output: {
+          title: "Output & Stitching",
+          items: output,
+        },
+      };
     },
   },
 };
