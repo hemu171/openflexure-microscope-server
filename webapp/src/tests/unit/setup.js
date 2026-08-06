@@ -18,6 +18,7 @@ let consoleErrorWatchdog;
 
 /**
  * Mock implementation of localStorage for testing purposes.
+ * @private
  */
 const localStorageMock = (() => {
   let store = {};
