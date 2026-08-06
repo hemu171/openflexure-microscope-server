@@ -84,12 +84,12 @@ export default {
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
     imageSource() {
-      if (this.selectedItem?.card_type === "Scan" && this.selectedItem?.dzi) {
-        return `${this.baseUri}/data/smart_scan/${this.selectedItem.name}/images/${this.selectedItem.dzi}`;
+      if (this.selectedItem?.card_type === "Scan" && this.selectedItem?.gallery_info.dzi) {
+        return `${this.baseUri}/data/${this.selectedItem.path}/${this.selectedItem.gallery_info.dzi}`;
       } else if (this.selectedItem?.card_type === "Capture") {
         return {
           type: "image",
-          url: `${this.baseUri}/data/${this.selectedItem.thing}/${this.selectedItem.name}`,
+          url: `${this.baseUri}/data/${this.selectedItem.path}`,
         };
       }
       return null;

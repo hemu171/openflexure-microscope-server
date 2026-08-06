@@ -52,7 +52,8 @@ def test_is_raspberry(system_thing):
 )
 def test_os_version_pi(version_file, expected_result, system_thing, mocker):
     """Check reading the operating system version from a Pi (mocked!)."""
-    type(system_thing).is_raspberrypi = mocker.PropertyMock(return_value=True)
+    mock_is_pi = mocker.PropertyMock(return_value=True)
+    mocker.patch.object(type(system_thing), "is_raspberrypi", mock_is_pi)
 
     mocker.patch(
         "openflexure_microscope_server.things.system.OS_VERSION_FILE", version_file
@@ -65,7 +66,8 @@ def test_os_version_not_pi(system_thing, mocker):
     mocker.patch(
         "openflexure_microscope_server.things.system.OS_VERSION_FILE", FAKE_OS_FILE
     )
-    type(system_thing).is_raspberrypi = mocker.PropertyMock(return_value=False)
+    mock_is_pi = mocker.PropertyMock(return_value=False)
+    mocker.patch.object(type(system_thing), "is_raspberrypi", mock_is_pi)
     assert system_thing.os_version is None
 
 
@@ -139,10 +141,12 @@ def test_pi_shutdown_and_restart(system_thing, mocker):
     )
 
     # Pretend to be a pi.
-    type(system_thing).is_raspberrypi = mocker.PropertyMock(return_value=True)
+    mock_is_pi = mocker.PropertyMock(return_value=True)
+    mocker.patch.object(type(system_thing), "is_raspberrypi", mock_is_pi)
 
     # Check on trixie the ofm commands are used.
-    type(system_thing).os_version = mocker.PropertyMock(return_value="trixie")
+    mock_os_version = mocker.PropertyMock(return_value="trixie")
+    mocker.patch.object(type(system_thing), "os_version", mock_os_version)
     result = system_thing.shutdown()
     assert result.output.strip() == "ofm shutdown"
     assert result.error.strip() == ""
@@ -151,7 +155,8 @@ def test_pi_shutdown_and_restart(system_thing, mocker):
     assert result.error.strip() == ""
 
     # Otherwise the legacy commands are used.
-    type(system_thing).os_version = mocker.PropertyMock(return_value="bookworm")
+    mock_os_version = mocker.PropertyMock(return_value="bookworm")
+    mocker.patch.object(type(system_thing), "os_version", mock_os_version)
     result = system_thing.shutdown()
     assert result.output.strip() == "legacy shutdown"
     assert result.error.strip() == ""
@@ -170,7 +175,8 @@ def test_non_pi_shutdown(system_thing, mocker):
     # Get this subprocess
     pid = os.getpid()
 
-    type(system_thing).is_raspberrypi = mocker.PropertyMock(return_value=False)
+    mock_is_pi = mocker.PropertyMock(return_value=False)
+    mocker.patch.object(type(system_thing), "is_raspberrypi", mock_is_pi)
 
     result = system_thing.shutdown()
 
@@ -183,7 +189,8 @@ def test_non_pi_shutdown(system_thing, mocker):
 
 def test_non_pi_reboot(system_thing, mocker):
     """Check that a server not on a pi refuses to restart."""
-    type(system_thing).is_raspberrypi = mocker.PropertyMock(return_value=False)
+    mock_is_pi = mocker.PropertyMock(return_value=False)
+    mocker.patch.object(type(system_thing), "is_raspberrypi", mock_is_pi)
     result = system_thing.reboot()
 
     # Check output is an appropriate error message

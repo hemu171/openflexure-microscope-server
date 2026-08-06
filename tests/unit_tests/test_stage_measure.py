@@ -473,8 +473,12 @@ def test_moves_for_z_prediction(stage_measure_thing, mocker):
     mocker.patch.object(
         stage_measure_thing, "_offset_from", side_effect=increasing_xy_dict_generator()
     )
-    type(stage_measure_thing._stage).position = mocker.PropertyMock(
-        side_effect=increasing_xyz_dict_generator()
+    # Use create=True as the Mock deosn't already have the property attr
+    mocker.patch.object(
+        type(stage_measure_thing._stage),
+        "position",
+        mocker.PropertyMock(side_effect=increasing_xyz_dict_generator()),
+        create=True,
     )
 
     expected_movement = {"x": -800 * stage_measure.MEDIUM_STEP / 100, "y": 0}
@@ -503,8 +507,12 @@ def test_moves_for_z_prediction(stage_measure_thing, mocker):
 def test_move_until_edge_error(stage_measure_thing, mocker):
     """Check that if there is an error while moving to the edge the stage returns to start."""
     mock_position_dict = {"x": 123, "y": 456, "z": 789}
-    type(stage_measure_thing._stage).position = mocker.PropertyMock(
-        return_value=mock_position_dict
+    # Use create=True as the Mock deosn't already have the property attr
+    mocker.patch.object(
+        type(stage_measure_thing._stage),
+        "position",
+        mocker.PropertyMock(return_value=mock_position_dict),
+        create=True,
     )
     mocker.patch.object(
         stage_measure_thing, "_moves_for_z_prediction", side_effect=RuntimeError("Mock")

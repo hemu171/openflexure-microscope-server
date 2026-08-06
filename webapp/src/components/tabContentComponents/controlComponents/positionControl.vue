@@ -2,7 +2,7 @@
 
 Do not reuse this component until we remove global listeners for move.
 
-This component shows themotor positions in a closed accordion along with the move
+This component shows the motor positions in a closed accordion along with the move
 and zero position buttons. It also includes the d-pad.
 -->
 <template>
@@ -23,25 +23,37 @@ and zero position buttons. It also includes the d-pad.
             />
             <icon-button icon="sync_alt" @click="updatePosition" />
           </div>
-          <p>
-            <action-button
-              ref="moveButton"
-              thing="stage"
-              action="move_absolute"
-              :submit-data="setPosition"
-              :submit-label="'Move'"
-              :can-terminate="true"
-              :poll-interval="0.05"
-              @finished="moveComplete"
-              @error="modalError"
-            />
-          </p>
           <action-button
+            ref="moveButton"
+            class="uk-margin"
+            thing="stage"
+            action="move_absolute"
+            :submit-data="setPosition"
+            :submit-label="'Move'"
+            :can-terminate="true"
+            :poll-interval="0.05"
+            @finished="moveComplete"
+            @error="modalError"
+          />
+          <action-button
+            class="uk-margin"
             thing="stage"
             action="set_zero_position"
-            submit-label="Zero Coordinates"
+            submit-label="Set Home"
             :can-terminate="false"
             @finished="updatePosition"
+            @error="modalError"
+          />
+          <action-button
+            class="uk-margin"
+            thing="stage"
+            action="move_to_origin"
+            :submit-label="'Move Home'"
+            :can-terminate="true"
+            :poll-interval="0.05"
+            :requires-confirmation="true"
+            :confirmation-message="'<b>Remove your sample before continuing</b><br><br>Move the stage to (0, 0, 0)?'"
+            @finished="moveComplete"
             @error="modalError"
           />
           <div class="uk-flex uk-flex-center uk-margin">
@@ -60,6 +72,7 @@ import ActionButton from "../../labThingsComponents/actionButton.vue";
 import iconButton from "@/components/genericComponents/iconButton.vue";
 import stageControlButtons from "./stageControlButtons.vue";
 import { eventBus } from "../../../eventBus.js";
+import modalMixin from "../../../mixins/modalMixins.js";
 
 export default {
   name: "PaneControl",
@@ -69,6 +82,8 @@ export default {
     iconButton,
     stageControlButtons,
   },
+
+  mixins: [modalMixin],
 
   data: function () {
     return {

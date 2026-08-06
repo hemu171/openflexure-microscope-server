@@ -34,14 +34,15 @@
             <EndpointButton
               class="uk-width-1-2"
               :button-primary="true"
-              :is-disabled="!itemData.stitch_available"
+              :is-disabled="!itemData.gallery_info.stitch_available"
               :url="downloadStitchFile"
               button-label="Download JPEG"
             />
           </div>
-          <button class="uk-button uk-button-default uk-width-1-1" @click="deleteScan">
+          <button class="uk-button uk-button-default uk-width-1-1" @click="deleteItem">
             Delete
           </button>
+          <template v-if="itemData.card_type === 'Scan'">
           <action-button
             v-if="itemData.can_stitch | (itemData.stitch_available & !itemData.dzi)"
             submit-label="Stitch Images"
@@ -60,27 +61,46 @@
           >
             Show Stitched Scan
           </button>
+          </template>
+            <button
+              v-if="itemData.gallery_info.dzi"
+              class="uk-button uk-button-default uk-width-1-1"
+              @click="requestViewer"
+            >
+              Show Stitched Scan
+            </button>
         </div>
-        <div v-if="itemData.card_type === 'Scan'" class="item-info">
+        <div class="item-info">
           <ul>
-            <li>{{ itemData.number_of_images }} images</li>
+            <li v-if="itemData.gallery_info.number_of_images">
+              {{ itemData.gallery_info.number_of_images }} images
+            </li>
             <li>Created: {{ formatDate(itemData.created) }}</li>
-            <li>Duration: {{ formatDuration(itemData.duration) }}</li>
+            <li v-if="itemData.gallery_info.duration">
+              Duration: {{ formatDuration(itemData.gallery_info.duration) }}
+            </li>
           </ul>
         </div>
       </template>
-      <div :class="{ 'thumbnail-only-warning': thumbnailOnly }">
+      <div
+        v-if="itemData.card_type === 'Scan'"
+        :class="{ 'thumbnail-only-warning': thumbnailOnly }"
+      >
         <ul>
-          <li v-if="itemData.number_of_images < 2" class="warning-msg">
+          <li v-if="itemData.gallery_info.number_of_images < 2" class="warning-msg">
             Not enough images to stitch
           </li>
           <li
+<<<<<<< webapp/src/components/tabContentComponents/galleryComponents/galleryCard.vue
             v-else-if="!itemData.dzi && !itemData.z_stack_dzis?.length && itemData.stitch_available"
+=======
+            v-else-if="!itemData.gallery_info.dzi && itemData.gallery_info.stitch_available"
+>>>>>>> webapp/src/components/tabContentComponents/galleryComponents/galleryCard.vue
             class="alert-msg"
           >
             Interactive preview not available
           </li>
-          <li v-else-if="!itemData.stitch_available" class="alert-msg">
+          <li v-else-if="!itemData.gallery_info.stitch_available" class="alert-msg">
             High quality stitch not available
           </li>
         </ul>
@@ -95,6 +115,7 @@ import actionButton from "../../labThingsComponents/actionButton.vue";
 import EndpointButton from "../../labThingsComponents/endpointButton.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
+import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
 
 // Export main app
 export default {
@@ -121,13 +142,10 @@ export default {
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
     downloadStitchFile() {
-      return `${this.baseUri}/smart_scan/get_stitch/${this.itemData.name}`;
+      return `${this.baseUri}/data/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
     },
     thumbnailPath() {
-      if (this.itemData.card_type === "Scan") {
-        return `${this.baseUri}/smart_scan/scans/stitched_thumbnail.jpg?scan_name=${this.itemData.name}&modified=${this.itemData.modified}`;
-      }
-      return `${this.baseUri}/data/${this.itemData.thing}/${this.itemData.name}`;
+      return `${this.baseUri}/data/${this.itemData.thumbnail_source}`;
     },
     /**
      * Return True if there is a viewer available for this card's data.
@@ -137,59 +155,40 @@ export default {
      * `itemData.z_stack_dzis`, from `ScanGalleryInfo.z_stack_dzis`).
      */
     viewerAvailable() {
+<<<<<<< webapp/src/components/tabContentComponents/galleryComponents/galleryCard.vue
       if (this.itemData.card_type === "Scan") {
         return Boolean(this.itemData?.dzi) || Boolean(this.itemData?.z_stack_dzis?.length);
       }
+=======
+      if (this.itemData.card_type === "Scan") return Boolean(this.itemData?.gallery_info.dzi);
+>>>>>>> webapp/src/components/tabContentComponents/galleryComponents/galleryCard.vue
       return true;
     },
   },
 
   methods: {
-    formatDate(timestamp) {
-      // Multiply by 1000 as JS uses ms not s
-      let d = new Date(timestamp * 1000);
-      // Convert to a string in a very javascript way!
-      let yyyy = d.getFullYear();
-      let mm = d.getMonth() + 1;
-      let dd = d.getDate();
-      let HH = d.getHours().toString().padStart(2, "0");
-      let MM = d.getMinutes().toString().padStart(2, "0");
-      return `${HH}:${MM} ${dd}/${mm}/${yyyy}`;
-    },
-    formatDuration(duration) {
-      if (duration == null || isNaN(duration)) return "Not known";
-
-      const h = Math.floor(duration / 3600);
-      const m = Math.floor((duration % 3600) / 60);
-      const s = Math.floor(duration % 60);
-
-      const m_pad = String(m).padStart(2, "0");
-      const s_pad = String(s).padStart(2, "0");
-
-      if (h > 0) return `${h}h ${m_pad}m ${s_pad}s`;
-      if (m > 0) return `${m_pad}m ${s_pad}s`;
-      return `${s_pad}s`;
-    },
+    formatDate,
+    formatDuration,
     requestViewer() {
       // Notify parent that thumbnail was clicked
       this.$emit("viewer-requested", this.itemData);
     },
-    async deleteScan() {
+    async deleteItem() {
       try {
         await this.modalConfirm(`Are you sure you want to delete ${this.itemData.name}?`);
-        if (this.itemData.card_type === "Scan") {
-          await axios.delete(`${this.baseUri}/smart_scan/scans/${this.itemData.name}`);
-        } else {
-          await axios.delete(
-            `${this.baseUri}/${this.itemData.thing}/capture/${this.itemData.name}`,
-          );
-        }
+        await axios.delete(`${this.baseUri}/${this.itemData.delete_endpoint}`);
         this.$emit("update-requested");
         this.modalNotify(`Deleted ${this.itemData.name}`);
       } catch (e) {
         // if the confirmation was cancelled, it's rejected with null error
         if (e) this.modalError(e);
       }
+    },
+    canStitch(info) {
+      return (
+        (!info.stitch_available && info.number_of_images > 1) ||
+        (info.stitch_available && !info.dzi)
+      );
     },
     async downloadZipFile(response) {
       const scan_name = response.input.scan_name;

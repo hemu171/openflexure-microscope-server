@@ -1,13 +1,13 @@
 <template>
   <div id="captureControl">
-    <p><b>Image Capture</b></p>
+    <p class="menu-subheading">Image Capture</p>
 
-    <toggle-switch
-      v-model="saveToGallery"
-      label-text="Save to Gallery?"
-      true-label="Saving"
-      false-label="Downloading"
-    />
+    <label for="saveLocation">On capture:</label>
+
+    <select id="saveLocation" v-model="saveLocation" class="uk-select uk-width-1-1">
+      <option value="gallery">Save to gallery</option>
+      <option value="download">Download</option>
+    </select>
 
     <div class="uk-margin">
       <action-button
@@ -25,20 +25,18 @@
 
 <script>
 import axios from "axios";
-import toggleSwitch from "@/components/genericComponents/toggleSwitch.vue";
 import ActionButton from "@/components/labThingsComponents/actionButton.vue";
 
 export default {
   name: "CaptureControl",
 
   components: {
-    toggleSwitch,
     ActionButton,
   },
 
   data: function () {
     return {
-      saveToGallery: true,
+      saveLocation: "gallery",
     };
   },
 
@@ -46,7 +44,7 @@ export default {
     submitData() {
       return {
         capture_mode: "standard",
-        retain_image: this.saveToGallery,
+        retain_image: this.saveLocation === "gallery",
       };
     },
   },
@@ -54,7 +52,7 @@ export default {
   methods: {
     handleCaptureResponse: async function (response) {
       // Retrieve the captured image and save it
-      if (this.saveToGallery) return;
+      if (this.saveLocation === "gallery") return;
       let imageUri = response.output.href;
       if (!imageUri) {
         this.modalError("No image URI returned from capture task.");

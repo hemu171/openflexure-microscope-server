@@ -8,6 +8,7 @@ See repository root for licensing information.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -27,6 +28,7 @@ from pydantic import BaseModel
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
 
+from openflexure_microscope_server.gallery_db import GalleryEntry, OFMGalleryDBEngine
 from openflexure_microscope_server.things import OFMThing, RelativeDataPath
 from openflexure_microscope_server.things.background_detect import (
     BackgroundDetectAlgorithm,
@@ -207,13 +209,10 @@ class CaptureMode(BaseModel):
 
 
 class CaptureGalleryInfo(BaseModel):
-    """Summary information for the UI about an image."""
+    """Summary information for the UI about an image.
 
-    name: str
-    created: float
-    modified: float
-    thing: str
-    card_type: Literal["Capture"] = "Capture"
+    Currently images have no extra information to transmit.
+    """
 
 
 class MJPEGStreamWithTimestamp(lt.outputs.MJPEGStream):
@@ -280,6 +279,94 @@ class MJPEGStreamDescriptorWithTimestamp(lt.outputs.MJPEGStreamDescriptor):
             return obj.__dict__[self.name]
 
 
+class CameraGalleryDBEngine(OFMGalleryDBEngine):
+    """The database engine to back gallery interactions for the captures."""
+
+    card_type = "Capture"
+    gallery_info_model = CaptureGalleryInfo
+
+    def _list_all_items_on_file_system(self) -> list[str]:
+        """List all the captures in this Thing's data directory.
+
+        :return: A list of paths.
+        """
+        files = os.listdir(self._data_dir)
+        captures = []
+        for filename in files:
+            full_path = os.path.join(self._data_dir, filename)
+            if os.path.isfile(full_path) and _file_is_capture(filename):
+                # Normalise to posix to keep database consistent across OSes
+                normalised_path = self.fullpath_to_normpath(full_path)
+                captures.append(normalised_path)
+        return captures
+
+    def _hash(self, path: str) -> str:
+        """Create a unique hash for an item.
+
+        For images in the gallery, this is just checking the image has not
+        been updated or replaced. For speed we use a blake2b 8-byte hash of the file
+        size and the modified time.
+
+        :param path: The normalised relative posixpath for the item to hash, in this
+            case, the capture file. This is the primary key of the GalleryEntry table.
+
+        :return: A unique identifier to check if the item has changed. For large items
+            that are a folder of data it is not recommended to hash the entire file as
+            this is slow. Instead, hash just enough information about the item to
+            confirm that it's unchanged.
+        """
+        stats = os.stat(self.normpath_to_fullpath(path))
+
+        # create a hash object
+        h = hashlib.blake2b(digest_size=8)
+
+        # modify the hash object with the file size and modified time
+        h.update(stats.st_size.to_bytes(8, "little"))
+        h.update(int(stats.st_mtime).to_bytes(8, "little"))
+        return h.hexdigest()
+
+    def _generate_entry(
+        self, path: str, gallery_added_data: Optional[dict] = None
+    ) -> GalleryEntry:
+        """Create a GalleryEntry for an item based on the data on disk.
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
+        :param gallery_added_data: Any data added by the gallery. This can be used to
+            persist gallery added data even if item is modified on disk.
+
+        :return: A GalleryEntry for the item.
+        """
+        st = os.stat(self.normpath_to_fullpath(path))
+        return GalleryEntry(
+            path=path,
+            hash=self._hash(path),
+            created=st.st_ctime,
+            modified=st.st_mtime,
+            gallery_info={},
+            thumbnail_source=path,
+            gallery_added_data={} if gallery_added_data is None else gallery_added_data,
+        )
+
+    def _mounted_path(self, path: str) -> str:
+        """Return the mount point for the normalised path.
+
+        This may be the mount point for an entry or another file in the data directory.
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
+        """
+        return self._thing.name + "/" + path
+
+    def _delete_endpoint(self, path: str) -> str:
+        """Return the endpoint for deleting an entry (relative to the base URL).
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
+        """
+        return self._thing.name + "/capture/" + path
+
+
 class BaseCamera(OFMThing, ABC):
     """The base class for all cameras. All cameras must directly inherit from this class.
 
@@ -330,6 +417,7 @@ class BaseCamera(OFMThing, ABC):
             selected=self._background_detector_name,
             default=self._default_background_detector,
         )
+        self._gallery_db_engine = CameraGalleryDBEngine(self.data_dir, self)
         return self
 
     def __exit__(
@@ -339,7 +427,7 @@ class BaseCamera(OFMThing, ABC):
         _traceback: Optional[TracebackType],
     ) -> None:
         """Close hardware connection when the Thing context manager is closed."""
-        pass
+        self.gallery_db_engine.dispose()
 
     @lt.endpoint(
         "get",
@@ -359,42 +447,30 @@ class BaseCamera(OFMThing, ABC):
     # Register with gallery.
     _show_data_in_gallery = True
 
+    _gallery_db_engine: Optional[CameraGalleryDBEngine] = None
+
     @property
-    def gallery_data_schema(self) -> type[CaptureGalleryInfo]:
-        """The schema (BaseModel) for passing data to the gallery."""
-        return CaptureGalleryInfo
-
-    def _all_captures(self) -> list[str]:
-        """Return the full path for all captures on disk."""
-        files = os.listdir(self._data_dir)
-        captures = []
-        for filename in files:
-            full_path = os.path.join(self.data_dir, filename)
-            if os.path.isfile(full_path) and _file_is_capture(filename):
-                captures.append(full_path)
-        return captures
-
-    def get_data_for_gallery(self) -> list[CaptureGalleryInfo]:
-        """Return all the information about the saved captures."""
-        return [
-            CaptureGalleryInfo(
-                name=os.path.basename(capture),
-                created=os.path.getctime(capture),
-                modified=os.path.getmtime(capture),
-                thing=self.name,
+    def gallery_db_engine(self) -> CameraGalleryDBEngine:
+        """The database engine."""
+        if self._gallery_db_engine is None:
+            raise RuntimeError(
+                "Gallery engine has not been created yet. Has the LabThings server "
+                "started?."
             )
-            for capture in self._all_captures()
-        ]
+        return self._gallery_db_engine
 
     def delete_all_gallery_items(self) -> None:
         """Delete all the captures on the microscope.
 
         Use with extreme caution.
         """
-        for capture in self._all_captures():
+        for path in self.gallery_db_engine.get_all_paths():
             lt.raise_if_cancelled()
-            self.logger.info(f"Deleting: {capture}")
-            os.remove(capture)
+            self.logger.info(f"Deleting: {path}")
+            fullpath = self.gallery_db_engine.normpath_to_fullpath(path)
+            os.remove(fullpath)
+            # Remove the database entry too
+            self.gallery_db_engine.delete(path)
 
     def get_gallery_bulk_actions(self) -> list[ActionButton]:
         """Return the bulk gallery actions for cameras.
@@ -425,6 +501,7 @@ class BaseCamera(OFMThing, ABC):
 
         try:
             os.remove(full_path)
+            self.gallery_db_engine.delete(name)
         except IOError as e:
             self.logger.warning(f"Failed to delete {name}.")
             raise HTTPException(
@@ -775,6 +852,9 @@ class BaseCamera(OFMThing, ABC):
             tmpdir = path.save_to_tempdir()
 
         self.capture_and_save_to_path(path, capture_mode)
+
+        if retain_image:
+            self.gallery_db_engine.add(path)
 
         if tmpdir is None:
             blob = lt.blob.Blob.from_file(path.abs_data_path)

@@ -8,15 +8,14 @@ import random
 import shutil
 import tempfile
 import time
-from collections import namedtuple
 
 import pytest
 
+from openflexure_microscope_server.gallery_db import GalleryEntry
 from openflexure_microscope_server.scan_directories import (
     SCAN_DATA_FILENAME,
-    NotEnoughFreeSpaceError,
     ScanDirectory,
-    ScanDirectoryManager,
+    ScanGalleryDBEngine,
     ScanGalleryInfo,
     get_files_in_zip,
 )
@@ -36,6 +35,7 @@ def _clear_scan_dir() -> None:
     """Delete the scan dir."""
     if os.path.exists(BASE_SCAN_DIR):
         shutil.rmtree(BASE_SCAN_DIR)
+    os.makedirs(BASE_SCAN_DIR)
 
 
 def _add_fake_image(scan_dir: ScanDirectory) -> None:
@@ -100,175 +100,84 @@ def _make_fake_dzi(scan_dir: ScanDirectory, n_layers: int = 8) -> None:
                     f_obj.write("This would normally be jpeg data")
 
 
-def test_basic_directory_operations():
-    """Test some basic operations.
-
-    Test some basic operations, including:
-    - ScanDirectoryManager creates a scan directory
-    - For a fake (dummy) scan, a path can be created and retrieved
-    - For a fake (dummy) file, a path can be created and retrieved (for both a .zip and .img file)
-    - When a scan directory is created, the directory exists as does the image directory
-    - Scan directories can be deleted and scans can be cleared
-    """
-    _clear_scan_dir()
-    assert not os.path.isdir(BASE_SCAN_DIR)
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    # Check it makes the scan directory
-    assert os.path.isdir(BASE_SCAN_DIR)
-
-    # Considering a fake scan
-    scan_name = "fake_scan_0001"
-    scan_path = os.path.join(BASE_SCAN_DIR, scan_name)
-    scan_im_dir = os.path.join(BASE_SCAN_DIR, scan_name, "images")
-
-    # It doesn't exist but we can check its paths
-    assert not scan_dir_manager.exists(scan_name)
-    assert not os.path.isdir(scan_path)
-    assert scan_dir_manager.path_for(scan_name) == scan_path
-    assert scan_dir_manager.img_dir_for(scan_name) == scan_im_dir
-
-    # Get the path of a fake file
-    fake_file = scan_dir_manager.get_file_path_from(scan_name, "foo.zip")
-    assert fake_file == os.path.join(scan_path, "foo.zip")
-    # But this is none if we check it exists
-    fake_file = scan_dir_manager.get_file_path_from(
-        scan_name, "foo.zip", check_exists=True
-    )
-    assert fake_file is None
-
-    # Get the path of another fake file
-    fake_file = scan_dir_manager.get_file_path_from_img_dir(scan_name, "bar.img")
-    assert fake_file == os.path.join(scan_im_dir, "bar.img")
-    # But this is none if we check it exists
-    fake_file = scan_dir_manager.get_file_path_from_img_dir(
-        scan_name, "bar.img", check_exists=True
-    )
-    assert fake_file is None
-
-    # Create the dir
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    # This returns a ScanDirectory object
-    assert isinstance(scan_dir, ScanDirectory)
-    # The directory now exists as does the image directory
-    assert scan_dir_manager.exists(scan_name)
-    assert os.path.isdir(scan_path)
-    assert os.path.isdir(scan_im_dir)
-
-    # Test cleanup. Delete the created scan and scan directory
-    scan_dir_manager.delete_scan(scan_name)
-    assert not scan_dir_manager.exists(scan_name)
-    assert not os.path.isdir(scan_path)
-
-
 def test_bad_scan_names():
     """Check scan names with spaces, or worse BASH commands are not allowed."""
     _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("fake scan")
+    scan_dir = ScanDirectory.new_scan_dir("fake_scan_0001", BASE_SCAN_DIR)
     assert scan_dir.name == "fake_scan_0001"
-    scan_dir = scan_dir_manager.new_scan_dir("fake scan;rm -rf /;")
-    assert scan_dir.name == "fake_scan_rm_-rf_0001"
+    with pytest.raises(ValueError, match=r".*contains unsafe characters."):
+        scan_dir = ScanDirectory.new_scan_dir("fake scan;rm -rf /;", BASE_SCAN_DIR)
 
 
-def test_scan_sequence_and_listing(caplog):
-    """Check created scans are added in order and listed correctly."""
+@pytest.fixture
+def db_engine(mocker):
+    """Clear scan directory and yield a new gallery database engine."""
     _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
+    mock_thing = mocker.Mock()
+    mock_thing.name = "mock"
+    engine = ScanGalleryDBEngine(BASE_SCAN_DIR, mock_thing)
+    yield engine
+    engine.dispose()
 
+
+def _make_dir_and_add_to_db(scan_name, db_engine, scan_data=None, force_unique=True):
+    """Create a scan dir and add it to the database.
+
+    A helper function, can aslso provide scan data.
+    """
+    name = db_engine.unique_scan_name(scan_name) if force_unique else scan_name
+    scan_dir = ScanDirectory.new_scan_dir(name, BASE_SCAN_DIR)
+    if scan_data is not None:
+        scan_dir.save_scan_data(scan_data)
+    db_engine.add(name)
+    return scan_dir
+
+
+def test_scan_sequence_and_listing(db_engine, caplog):
+    """Check created scans are added in order and listed correctly."""
     # Create some scan data and mark it as successful to get an end date.
     scan_data = fake_active_scan_data()
     scan_data.set_final_data(result="Success")
     # Make 4 scans
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
+    for _i in range(4):
+        _make_dir_and_add_to_db("fake_scan", db_engine, scan_data=scan_data)
 
     # Check they exist and are numbered sequentially
-    all_scans = scan_dir_manager.all_scans
+    all_scans = db_engine.get_all_paths()
     assert_unique_of_length(all_scans, 4)
     assert "fake_scan_0001" in all_scans
     assert "fake_scan_0002" in all_scans
     assert "fake_scan_0003" in all_scans
     assert "fake_scan_0004" in all_scans
 
-    # Start capturing warnings
     with caplog.at_level(logging.WARNING):
-        # Check scan data can be read for all of them
+        # Check entries can be read for all of them
         # (more detailed scan_info tests below)
-        all_scan_info = scan_dir_manager.all_scans_info()
-        for scan_info in all_scan_info:
-            assert isinstance(scan_info, ScanGalleryInfo)
-            assert scan_info.name.startswith("fake_scan_000")
+
+        for entry in db_engine.get_all_entries():
+            assert isinstance(entry, GalleryEntry)
+            assert entry.path.startswith("fake_scan_000")
+            scan_info = ScanGalleryInfo.model_validate(entry.gallery_info)
             assert scan_info.number_of_images == 0
             assert scan_info.duration is not None
         # There are no warnings or errors
         assert len(caplog.records) == 0
 
-        # Mess up the JSON of the final scan
-        with open(scan_dir.scan_data_path, "w", encoding="utf-8") as f:
-            f.write("Mock JSON")
 
-        # Re-read the data with bad data for fake_scan_0004
-        all_scan_info = scan_dir_manager.all_scans_info()
-        for scan_info in all_scan_info:
-            assert isinstance(scan_info, ScanGalleryInfo)
-            assert scan_info.name.startswith("fake_scan_000")
-            assert scan_info.number_of_images == 0
-            # Bad data for scan 0004. So duration is None.
-            if scan_info.name == "fake_scan_0004":
-                assert scan_info.duration is None
-            else:
-                assert scan_info.duration is not None
-        # This should have warned about the bad data
-        assert len(caplog.records) == 1
-        assert (
-            caplog.records[0].message == "Could not load scan data for fake_scan_0004."
-        )
-
-        # Clear the warning logs
-        caplog.clear()
-        # Re-read the data again claiming fake_scan_0004 is ongoing
-        all_scan_info = scan_dir_manager.all_scans_info(ongoing="fake_scan_0004")
-        for scan_info in all_scan_info:
-            assert isinstance(scan_info, ScanGalleryInfo)
-            assert scan_info.name.startswith("fake_scan_000")
-            assert scan_info.number_of_images == 0
-            # scan 0004 is marked as ongoing, so duration is None.
-            if scan_info.name == "fake_scan_0004":
-                assert scan_info.duration is None
-            else:
-                assert scan_info.duration is not None
-        # This time there is no warning
-        assert len(caplog.records) == 0
-
-
-def test_scan_sequence_case_sensitive():
+def test_scan_sequence_case_sensitive(db_engine):
     """Check created scans are added in order and listed correctly, even when cases are different."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-
     # Create some scan data and mark it as successful to get an end date.
     scan_data = fake_active_scan_data()
     scan_data.set_final_data(result="Success")
-    # Make 4 scans
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("FAKE_SCAN")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("Fake_Scan")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("FAKE_scan")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("fAkE_sCaN")
-    scan_dir.save_scan_data(scan_data)
+
+    _make_dir_and_add_to_db("fake_scan", db_engine, scan_data=scan_data)
+    _make_dir_and_add_to_db("FAKE_SCAN", db_engine, scan_data=scan_data)
+    _make_dir_and_add_to_db("Fake_Scan", db_engine, scan_data=scan_data)
+    _make_dir_and_add_to_db("FAKE_scan", db_engine, scan_data=scan_data)
+    _make_dir_and_add_to_db("fAkE_sCaN", db_engine, scan_data=scan_data)
 
     # Check they exist and are numbered sequentially
-    all_scans = scan_dir_manager.all_scans
+    all_scans = db_engine.get_all_paths()
     assert_unique_of_length(all_scans, 5)
     assert "fake_scan_0001" in all_scans
     assert "fake_scan_0002" in all_scans
@@ -277,26 +186,19 @@ def test_scan_sequence_case_sensitive():
     assert "fake_scan_0005" in all_scans
 
 
-def test_scan_names_have_single_underscores():
+def test_scan_names_have_single_underscores(db_engine):
     """Check created scans have only one underscore in them, not two."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-
     # Create some scan data and mark it as successful to get an end date.
     scan_data = fake_active_scan_data()
     scan_data.set_final_data(result="Success")
-    # Make 4 scans
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan_")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan__")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan_______")
-    scan_dir.save_scan_data(scan_data)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_dir.save_scan_data(scan_data)
+
+    _make_dir_and_add_to_db("fake_scan_", db_engine, scan_data=scan_data)
+    _make_dir_and_add_to_db("fake_scan__", db_engine, scan_data=scan_data)
+    _make_dir_and_add_to_db("fake_scan_______", db_engine, scan_data=scan_data)
+    _make_dir_and_add_to_db("fake_scan", db_engine, scan_data=scan_data)
 
     # Check they exist and are numbered sequentially
-    all_scans = scan_dir_manager.all_scans
+    all_scans = db_engine.get_all_paths()
     assert_unique_of_length(all_scans, 4)
     assert "fake_scan_0001" in all_scans
     assert "fake_scan_0002" in all_scans
@@ -304,21 +206,21 @@ def test_scan_names_have_single_underscores():
     assert "fake_scan_0004" in all_scans
 
 
-def test_scan_name_non_sequential():
+def test_scan_name_non_sequential(db_engine):
     """Check new scan has the correct name if the directories are not sequential."""
-    _clear_scan_dir()
-    os.makedirs(os.path.join(BASE_SCAN_DIR, "fake_scan_0001"))
-    os.makedirs(os.path.join(BASE_SCAN_DIR, "fake_scan_0002"))
-    os.makedirs(os.path.join(BASE_SCAN_DIR, "fake_scan_0003"))
-    os.makedirs(os.path.join(BASE_SCAN_DIR, "fake_scan_0005"))
-    os.makedirs(os.path.join(BASE_SCAN_DIR, "fake_scan_0007"))
-    os.makedirs(os.path.join(BASE_SCAN_DIR, "fake_scan_0011"))
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
+    # Create a number of non-sequential scans
+    _make_dir_and_add_to_db("fake_scan_0001", db_engine, force_unique=False)
+    _make_dir_and_add_to_db("fake_scan_0002", db_engine, force_unique=False)
+    _make_dir_and_add_to_db("fake_scan_0003", db_engine, force_unique=False)
+    _make_dir_and_add_to_db("fake_scan_0005", db_engine, force_unique=False)
+    _make_dir_and_add_to_db("fake_scan_0007", db_engine, force_unique=False)
+    _make_dir_and_add_to_db("fake_scan_0011", db_engine, force_unique=False)
 
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
+    # Now make one forcing a inique name
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine, force_unique=True)
     assert scan_dir.name == "fake_scan_0012"
 
-    all_scans = scan_dir_manager.all_scans
+    all_scans = db_engine.get_all_paths()
     assert_unique_of_length(all_scans, 7)
     assert "fake_scan_0001" in all_scans
     assert "fake_scan_0002" in all_scans
@@ -329,38 +231,29 @@ def test_scan_name_non_sequential():
     assert "fake_scan_0012" in all_scans
 
 
-def test_all_scan_names_taken():
+def test_all_scan_names_taken(db_engine):
     """If the next sequential scan name needs more than 4 digits check error is thrown."""
-    _clear_scan_dir()
-    os.makedirs(os.path.join(BASE_SCAN_DIR, "fake_scan_9999"))
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
+    _make_dir_and_add_to_db("fake_scan_9999", db_engine, force_unique=False)
     with pytest.raises(FileExistsError):
-        scan_dir_manager.new_scan_dir("fake_scan")
+        _make_dir_and_add_to_db("fake_scan", db_engine, force_unique=True)
 
 
-def test_no_scan_names_given():
+def test_no_scan_names_given(db_engine):
     """Check correct default scan name is used if empty string is given."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("")
+    scan_dir = _make_dir_and_add_to_db("", db_engine, force_unique=True)
     assert scan_dir.name == "scan_0001"
 
 
-def test_scan_info():
+def test_scan_info(db_engine):
     """Test the scan info is correct even using fake scan data."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine, force_unique=True)
 
     for _i in range(17):
         _add_fake_image(scan_dir)
     info = scan_dir.scan_info()
-    now = time.time()
 
-    assert info.name == "fake_scan_0001"
-    # Created and modified in the last 5 seconds
-    assert now - 5 < info.created < now
-    assert now - 5 < info.modified < now
+    assert scan_dir.name == "fake_scan_0001"
+
     assert info.number_of_images == 17
     assert not info.stitch_available
     assert info.dzi is None
@@ -368,152 +261,130 @@ def test_scan_info():
     # Add a fake stitched images and check this is recognised as a stitch not
     # a scan image
     _add_fake_file(scan_dir, "fake_scan_0001_stitched.jpg", in_im_dir=True)
-    info = scan_dir.scan_info()
+
+    # Make the database rebuild the record now it changed
+    db_engine.rebuild("fake_scan_0001")
+    # Then fetch
+    entry = db_engine.get("fake_scan_0001")
+    info = ScanGalleryInfo.model_validate(entry.gallery_info)
     assert info.number_of_images == 17
     assert info.stitch_available
+    # Created and modified in the last 5 seconds
+    now = time.time()
+    assert now - 5 < entry.created < now
+    assert now - 5 < entry.modified < now
 
 
-def test_get_final_stitch():
+def test_get_final_stitch(db_engine):
     """Check that the final stitch can be retrieved."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine)
 
     # Create some scan images files
     for _i in range(17):
         _add_fake_image(scan_dir)
 
-    # No scans, so None should be returned, from both manager and scan dir
-    assert scan_dir_manager.get_final_stitch_path(scan_dir.name) is None
+    # No scans, so None should be returned, from both database and scan dir
     assert scan_dir.get_final_stitch_name() is None
+    assert db_engine.get("fake_scan_0001").gallery_info["stitched_jpeg"] is None
 
     fake_scan_name = "fake_scan_0001_stitched.jpg"
-    fake_scan_path = scan_dir_manager.get_file_path_from_img_dir(
-        scan_name=scan_dir.name,
-        filename="fake_scan_0001_stitched.jpg",
-        check_exists=False,
-    )
+
     # Add a fake scan
     _add_fake_file(scan_dir, fake_scan_name, in_im_dir=True)
-    # Manager returns full path
-    assert scan_dir_manager.get_final_stitch_path(scan_dir.name) == fake_scan_path
+    # And rebuild the database entry
+    db_engine.rebuild("fake_scan_0001")
+
     # ScanDirectory object returns just the filename
     assert scan_dir.get_final_stitch_name() == fake_scan_name
+    # database the includes the directory
+    db_final_stitch = db_engine.get("fake_scan_0001").gallery_info["stitched_jpeg"]
+    assert db_final_stitch == "images/" + fake_scan_name
 
 
-def test_get_scan_data_path():
+def test_get_scan_data_path(db_engine):
     """Check that a scan data path behaves as expected."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_name = scan_dir.name
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine)
     expected_path = os.path.join(scan_dir.images_dir, SCAN_DATA_FILENAME)
-    # Asking the scan manager for the path will return None as there is no file.
-    assert scan_dir_manager.get_scan_data_path(scan_name) is None
+
     # Asking the scan directly will return the location the file should be located
     # this is so it can be created.
     assert scan_dir.scan_data_path == expected_path
 
-    # Remove the images directory.
-    shutil.rmtree(scan_dir.images_dir)
-    # When the images directory is deleted, internally `scan_dir.images_dir`
-    # will return `None`. Check that `get_scan_data_path` copes with the `None`
-    # return from `scan_dir.images_dir`.
-    assert scan_dir_manager.get_scan_data_path(scan_name) is None
 
-
-def test_get_scan_data():
+def test_get_scan_data(db_engine):
     """Check that the scan data is returned, or None if doesn't exist."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
-    scan_name = scan_dir.name
-    # Doesn't yet exist
-    assert scan_dir_manager.get_scan_data(scan_name) is None
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine)
 
     fake_active_data = fake_active_scan_data()
     with open(scan_dir.scan_data_path, "w", encoding="utf-8") as json_file:
         json.dump(fake_active_data.model_dump(), json_file)
 
     # Should now be able to load this fake data from disk
-    fake_historic_data = scan_dir_manager.get_scan_data(scan_name)
+    fake_historic_data = scan_dir.get_scan_data()
     assert_active_and_historic_data_equivalent(fake_active_data, fake_historic_data)
 
     # Check None is returned if the data cannot be read.
     with open(scan_dir.scan_data_path, "w", encoding="utf-8") as json_file:
         json_file.write("this is not json")
-    assert scan_dir_manager.get_scan_data(scan_name) is None
+    assert scan_dir.get_scan_data() is None
 
     # Check None is returned if the data cannot or is json but cannot be serialised to
     # the data model
     with open(scan_dir.scan_data_path, "w", encoding="utf-8") as json_file:
         json_file.write(json.dumps({"foo": "bar"}))
-    assert scan_dir_manager.get_scan_data(scan_name) is None
+    assert scan_dir.get_scan_data() is None
 
 
-def test_empty_scan_info():
+def test_empty_scan_info(db_engine):
     """Test the scan info is correct even if the scan is empty."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine)
 
     info = scan_dir.scan_info()
     now = time.time()
 
-    assert info.name == "fake_scan_0001"
+    assert scan_dir.name == "fake_scan_0001"
     # Created and modified in the last 5 seconds
-    assert now - 5 < info.created < now
-    assert now - 5 < info.modified < now
+    assert now - 5 < scan_dir.created_time < now
+    assert now - 5 < scan_dir.get_modified_time() < now
     assert info.number_of_images == 0
     assert not info.stitch_available
     assert info.dzi is None
 
 
-def test_zipping_scan_data():
+def test_zipping_scan_data(db_engine):
     """Test zipping the scan images with fake image data."""
-    # Run twice, once calling the ScanDirectory directly,
-    # Once calling the ScanDirectoryManager
-    for caller in ["scan_dir", "manager"]:
-        _clear_scan_dir()
-        scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-        scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine)
 
-        # Create 21 fake scan images, a fake stitch, and a fake zip
-        for _i in range(21):
-            _add_fake_image(scan_dir)
-        _add_fake_file(scan_dir, "fake_scan_0001_stitched.jpg", in_im_dir=True)
-        _add_fake_file(scan_dir, "zipfile.zip")
+    # Create 21 fake scan images, a fake stitch, and a fake zip
+    for _i in range(21):
+        _add_fake_image(scan_dir)
+    _add_fake_file(scan_dir, "fake_scan_0001_stitched.jpg", in_im_dir=True)
+    _add_fake_file(scan_dir, "zipfile.zip")
 
-        # This fake dzi should have loads of images. The DZI should not be zipped!
-        _make_fake_dzi(scan_dir)
+    # This fake dzi should have loads of images. The DZI should not be zipped!
+    _make_fake_dzi(scan_dir)
 
-        # zip the directory without setting as the final version. It should only
-        # zip the 21 scan images
-        if caller == "scan_dir":
-            zip_fname = scan_dir.zip_files()
-        else:
-            zip_fname = scan_dir_manager.zip_scan("fake_scan_0001")
-        zip_files = get_files_in_zip(zip_fname)
-        assert_unique_of_length(zip_files, 21)
+    # zip the directory without setting as the final version. It should only
+    # zip the 21 scan images
+    zip_fname = scan_dir.zip_files()
 
-        # Zip again with final version on and there should be 22 images
-        if caller == "scan_dir":
-            scan_dir.zip_files(final_version=True)
-        else:
-            scan_dir_manager.zip_scan("fake_scan_0001", final_version=True)
-        zip_files = get_files_in_zip(zip_fname)
-        assert_unique_of_length(get_files_in_zip(zip_fname), 22)
-        # Check the zips are not in the zip
-        for file in zip_files:
-            assert not file.endswith(".zip")
-            assert not file.endswith(".dzi")
+    zip_files = get_files_in_zip(zip_fname)
+    assert_unique_of_length(zip_files, 21)
+
+    # Zip again with final version on and there should be 22 images
+    scan_dir.zip_files(final_version=True)
+
+    zip_files = get_files_in_zip(zip_fname)
+    assert_unique_of_length(get_files_in_zip(zip_fname), 22)
+    # Check the zips are not in the zip
+    for file in zip_files:
+        assert not file.endswith(".zip")
+        assert not file.endswith(".dzi")
 
 
-def test_saving_scan_data_error():
+def test_saving_scan_data_error(db_engine):
     """Test that saving scan data if there is no images directory raises FileNotFoundError."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine)
 
     # Remove the images directory.
     shutil.rmtree(scan_dir.images_dir)
@@ -522,11 +393,9 @@ def test_saving_scan_data_error():
         scan_dir.save_scan_data(fake_active_scan_data())
 
 
-def test_all_files():
+def test_all_files(db_engine):
     """Test all_files returns the path, and respects skipped directories."""
-    _clear_scan_dir()
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir = scan_dir_manager.new_scan_dir("fake_scan")
+    scan_dir = _make_dir_and_add_to_db("fake_scan", db_engine)
     # This fake dzi should have loads of images. The DZI should not be zipped!
     _make_fake_dzi(scan_dir)
     all_files = scan_dir.all_files()
@@ -623,39 +492,3 @@ def test_extracting_files():
     # And check the names are as expected
     assert stitches[0] == "fake_scan_0001_stitched.jpg"
     assert dzi_files[0] == "fake_scan_0001.dzi"
-
-
-DiskUsage = namedtuple("DiskUsage", ["total", "used", "free"])
-
-
-@pytest.mark.parametrize("free_space", [500_000_001, 700_000_000, 5_000_000_000])
-def test_disk_not_full(mocker, free_space):
-    """Check no error thrown if disk has over 500MB of space."""
-    total_space = 16_000_000_000
-    # Mock the disk_usage
-    mocker.patch(
-        "shutil.disk_usage",
-        return_value=DiskUsage(
-            total=total_space, used=total_space - free_space, free=free_space
-        ),
-    )
-
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    scan_dir_manager.check_free_disk_space()
-
-
-@pytest.mark.parametrize("free_space", [100_000_000, 499_999_999])
-def test_disk_full(mocker, free_space):
-    """Check error thrown if disk has under 500MB of space."""
-    total_space = 16_000_000_000
-    # Mock the disk_usage
-    mocker.patch(
-        "shutil.disk_usage",
-        return_value=DiskUsage(
-            total=total_space, used=total_space - free_space, free=free_space
-        ),
-    )
-
-    scan_dir_manager = ScanDirectoryManager(BASE_SCAN_DIR)
-    with pytest.raises(NotEnoughFreeSpaceError):
-        scan_dir_manager.check_free_disk_space()

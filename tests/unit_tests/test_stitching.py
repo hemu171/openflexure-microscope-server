@@ -329,29 +329,24 @@ def test_final_stitching_command_error(mocker):
 
 def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing):
     """Test stitching all continues after an error and logs as expected."""
-    scans = [
-        mocker.Mock(name="scan1", dzi=None),
-        mocker.Mock(name="scan2", dzi=None),
-        mocker.Mock(name="scan3", dzi=None),
-        mocker.Mock(name="scan4", dzi=None),
-    ]
-    scans[0].name = "scan1"
-    scans[1].name = "scan2"
-    scans[2].name = "scan3"
-    scans[3].name = "scan4"
+    # The info as a dictionary. This must Validate as ScanGalleryInfo
+    base_info = {
+        "duration": 20,
+        "number_of_images": 10,
+        "stitch_available": False,
+        "dzi": None,
+        "stitched_jpeg": None,
+    }
 
+    scans = [
+        mocker.Mock(path="scan1", gallery_info=base_info.copy()),
+        mocker.Mock(path="scan2", gallery_info=base_info.copy()),
+        mocker.Mock(path="scan3", gallery_info=base_info.copy()),
+        mocker.Mock(path="scan4", gallery_info=base_info.copy()),
+    ]
     # stitch_all skips any scans with less than 2 images, without logging
 
-    scans[0].number_of_images = 10
-    scans[1].number_of_images = 10
-    scans[2].number_of_images = 1
-    scans[3].number_of_images = 10
-
-    mocker.patch.object(
-        smart_scan_thing,
-        "get_data_for_gallery",
-        return_value=scans,
-    )
+    scans[2].gallery_info["number_of_images"] = 1
 
     # ensure scan data exists for all scans
     scan_data = mocker.Mock()
@@ -360,11 +355,22 @@ def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing
         correlation_resize=0.5,
     )
 
+    def mocked_scan_dir(name):
+        scan_dir = mocker.Mock()
+        scan_dir.images_dir = os.path.join(name, "images")
+        scan_dir.get_scan_data.return_value = scan_data
+        return scan_dir
+
     with smart_scan_thing:
         mocker.patch.object(
-            smart_scan_thing._scan_dir_manager,
-            "get_scan_data",
-            return_value=scan_data,
+            smart_scan_thing,
+            "_get_scan_dir",
+            side_effect=mocked_scan_dir,
+        )
+        mocker.patch.object(
+            smart_scan_thing.gallery_db_engine,
+            "get_all_entries",
+            return_value=scans,
         )
 
     def run_side_effect(self):
