@@ -1,3 +1,7 @@
+/**
+ * @module setup
+ */
+
 import { vi, beforeEach, afterEach } from "vitest";
 
 /**
@@ -14,6 +18,7 @@ let consoleErrorWatchdog;
 
 /**
  * Mock implementation of localStorage for testing purposes.
+ * @private
  */
 const localStorageMock = (() => {
   let store = {};

@@ -1,5 +1,14 @@
+/** * @module settings
+ * @description Settings and state related to the microscope connection.
+ */
+
 import { defineStore } from "pinia";
 import { ref } from "vue";
+
+/**
+ * Get the origin from the current window location.
+ * @returns {string} The origin URL (e.g., "http://microscope.local:5000/api/v3").
+ */
 
 function getOriginFromLocation() {
   // This will default to the same origin that's serving
@@ -8,7 +17,12 @@ function getOriginFromLocation() {
   return `${url.origin}/api/v3`;
 }
 
-// Define Pinia store
+/**
+ * A Pinia store for managing application settings and state related to the microscope connection.
+ * This store includes state variables for connection status, error messages, active streams,
+ * and user preferences such as theme and navigation settings. It also provides actions to
+ * reset the state, set the connection status, and manage active streams.
+ */
 export const useSettingsStore = defineStore(
   "settings",
   () => {
