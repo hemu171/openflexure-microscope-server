@@ -147,9 +147,9 @@ export default {
       } else {
         // Don't destroy if viewer is in fullscreen
         if (this.osdViewer && !this.osdViewer.isFullPage()) {
-          this.osdViewer.destroy();
-          this.osdViewer = null;
-        }
+        this.osdViewer.destroy();
+        this.osdViewer = null;
+      }
       }
     },
 
@@ -171,15 +171,11 @@ export default {
       }
       await this.$nextTick();
 
-      if (this.$refs.osdContainer) {
-        this.$refs.osdContainer.innerHTML = "";
-      }
-
       this.osdViewer = OpenSeaDragon({
         element: this.$refs.osdContainer,
         crossOriginPolicy: "Anonymous",
         drawer: "auto",
-        preserveViewport: false,
+        preserveViewport: true,
         buildPyramid: false,
         tileSources: this.currentSource,
         showNavigationControl: false,
@@ -187,32 +183,19 @@ export default {
         gestureSettingsMouse: {
           clickToZoom: false,
         },
-        imageLoaderLimit: 1,
-        maxImageCacheCount: 300,
+        imageLoaderLimit: 2,
+        maxImageCacheCount: 100,
         timeout: 30000,
       });
-      // This detects if the OSD API has Context Recovery and enables it
-      if (
-        this.osdViewer.drawer &&
-        typeof this.osdViewer.drawer.setContextRecoveryEnabled === "function"
-      ) {
-        this.osdViewer.drawer.setContextRecoveryEnabled(true);
-      }
 
       this.updateFilter();
     },
 
-    // Switch to a different depth in the z-stack. Rather than calling
-    // `viewer.open()` (which tears down and rebuilds the whole viewer, and
-    // shows the black background in between), this adds the new depth as a
-    // second, initially-transparent image on top of the current one, and
-    // only swaps it in - by fading it to opacity 1 and removing the old
-    // image - once it's actually fully loaded. The current view stays on
-    // screen, unchanged, for the entire load.
+    // Switch to a different depth in the z-stack.
     switchZLevel(index) {
       if (!this.osdViewer) return;
-      const clamped = Math.min(Math.max(index, 0), this.activeSources.length - 1);
-      if (clamped === this.currentZIndex) {
+      const nextIndex = Math.min(Math.max(index, 0), this.activeSources.length - 1);
+      if (nextIndex === this.currentZIndex) {
         console.log(`[z-stack] switchZLevel(${index}): already at this level, ignoring`);
         return;
       }
@@ -222,22 +205,19 @@ export default {
           `[z-stack] switchZLevel(${index}): a switch is already in flight, ` +
             `queueing as pending (was pending=${this.pendingZIndex})`,
         );
-        this.pendingZIndex = clamped;
+        this.pendingZIndex = nextIndex;
         return;
       }
 
-      this.beginZLevelSwitch(clamped);
+      this.beginZLevelSwitch(nextIndex);
     },
 
     beginZLevelSwitch(index) {
       const viewer = this.osdViewer;
-      const previousZIndex = this.currentZIndex;
-      const previousItem =
-        viewer.world.getItemCount() > 0
-          ? viewer.world.getItemAt(viewer.world.getItemCount() - 1)
-          : null;
+      const oldItem = viewer.world.getItemCount()
+        ? viewer.world.getItemAt(viewer.world.getItemCount() - 1)
+        : null;
 
-      console.log(`[z-stack] beginZLevelSwitch: ${previousZIndex} -> ${index}`);
 
       this.zLevelSwitching = true;
       this.currentZIndex = index;
@@ -245,94 +225,44 @@ export default {
       viewer.addTiledImage({
         tileSource: this.activeSources[index],
         opacity: 0,
-        // Without this, OpenSeaDragon skips loading tiles for an image at
-        // opacity 0 entirely (it assumes an invisible image doesn't need
-        // loading yet), so getFullyLoaded() would never become true and
-        // we'd always fall through to the timeout below. This was the
-        // actual bug - the wait logic itself was fine, nothing was ever
-        // being loaded for it to detect.
-        preload: true,
-        success: (event) => {
-          console.log(`[z-stack] level ${index}: addTiledImage success, waiting for tiles`);
-          this.waitForFullyLoaded(event.item, index, () => {
-            this.completeZLevelSwitch(event.item, previousItem, index);
-          });
+
+        success: ({ item }) => {
+          // Preserve exact camera position
+          const center = viewer.viewport.getCenter();
+          const zoom = viewer.viewport.getZoom();
+
+          viewer.viewport.zoomTo(zoom, null, true);
+          viewer.viewport.panTo(center, true);
+
+          // Smooth swap
+          let opacity = 0;
+
+          const fade = setInterval(() => {
+            opacity += 0.15;
+            item.setOpacity(Math.min(opacity, 1));
+
+            if (opacity >= 1) {
+              clearInterval(fade);
+
+              if (oldItem) {
+                viewer.world.removeItem(oldItem);
+              }
+
+              this.zLevelSwitching = false;
+
+              if (this.pendingZIndex !== null && this.pendingZIndex !== this.currentZIndex) {
+                const next = this.pendingZIndex;
+                this.pendingZIndex = null;
+                this.beginZLevelSwitch(next);
+              }
+            }
+          }, 30);
         },
-        error: (event) => {
-          console.error(`[z-stack] level ${index}: addTiledImage failed`, event);
-          this.currentZIndex = previousZIndex;
-          this.zLevelSwitching = false;
-          this.pendingZIndex = null;
+
+        error(error) {
+          console.error("[z-stack] failed loading DZI", error);
         },
       });
-    },
-
-    // Wait for `item` to report itself fully loaded, then call `onLoaded`.
-    // OpenSeaDragon *should* raise a `fully-loaded-change` event for this,
-    // but that isn't reliable in every version/configuration (in particular
-    // for an item added at opacity 0), so this also polls `getFullyLoaded()`
-    // directly, and gives up after a timeout so a switch can never hang
-    // forever. Whichever path actually fires is logged, so it's obvious
-    // which (if any) of the three is working.
-    waitForFullyLoaded(item, index, onLoaded) {
-      if (item.getFullyLoaded()) {
-        console.log(`[z-stack] level ${index}: getFullyLoaded() already true, no wait needed`);
-        onLoaded();
-        return;
-      }
-
-      let settled = false;
-      const cleanup = () => {
-        item.removeHandler("fully-loaded-change", onFullyLoadedChange);
-        clearInterval(pollId);
-        clearTimeout(timeoutId);
-      };
-      const finish = (reason) => {
-        if (settled) return;
-        settled = true;
-        console.log(`[z-stack] level ${index}: fully loaded (via ${reason})`);
-        cleanup();
-        onLoaded();
-      };
-
-      const onFullyLoadedChange = (changeEvent) => {
-        console.log(
-          `[z-stack] level ${index}: fully-loaded-change event fired, ` +
-            `fullyLoaded=${changeEvent.fullyLoaded}`,
-        );
-        if (changeEvent.fullyLoaded) finish("event");
-      };
-      item.addHandler("fully-loaded-change", onFullyLoadedChange);
-
-      const pollId = setInterval(() => {
-        if (item.getFullyLoaded()) finish("poll");
-      }, 200);
-
-      const timeoutId = setTimeout(() => {
-        console.warn(
-          `[z-stack] level ${index}: gave up waiting for fully-loaded after 8s ` +
-            "(neither the event nor polling reported it), switching anyway",
-        );
-        finish("timeout");
-      }, 8000);
-    },
-
-    completeZLevelSwitch(newItem, previousItem, index) {
-      newItem.setOpacity(1);
-      if (previousItem) {
-        this.osdViewer.world.removeItem(previousItem);
-      }
-      this.zLevelSwitching = false;
-      console.log(`[z-stack] level ${index}: now showing`);
-
-      if (this.pendingZIndex !== null && this.pendingZIndex !== this.currentZIndex) {
-        const next = this.pendingZIndex;
-        console.log(`[z-stack] picking up queued request for level ${next}`);
-        this.pendingZIndex = null;
-        this.beginZLevelSwitch(next);
-      } else {
-        this.pendingZIndex = null;
-      }
     },
 
     onSliderInput(event) {

@@ -19,7 +19,7 @@
       <template v-if="!thumbnailOnly">
         <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
         <div class="button-container">
-          <div v-if="itemData.card_type === 'Scan'" class="uk-button-group gallery-card-buttons">
+          <div v-if="itemData?.card_type === 'Scan'" class="uk-button-group gallery-card-buttons">
             <action-button
               class="uk-width-1-2"
               thing="smart_scan"
@@ -34,7 +34,7 @@
             <EndpointButton
               class="uk-width-1-2"
               :button-primary="true"
-              :is-disabled="!itemData.gallery_info.stitch_available"
+              :is-disabled="!itemData?.gallery_info?.stitch_available"
               :url="downloadStitchFile"
               button-label="Download JPEG"
             />
@@ -43,64 +43,49 @@
             Delete
           </button>
           <template v-if="itemData.card_type === 'Scan'">
-          <action-button
-            v-if="itemData.can_stitch | (itemData.stitch_available & !itemData.dzi)"
-            submit-label="Stitch Images"
-            thing="smart_scan"
-            action="stitch_scan"
-            :can-terminate="true"
-            :submit-data="{ scan_name: itemData.name }"
-            :button-primary="false"
-            :modal-progress="true"
-            @error="modalError"
-          />
-          <button
-            v-if="itemData.dzi || itemData.z_stack_dzis?.length"
-            class="uk-button uk-button-default uk-width-1-1"
-            @click="requestViewer"
-          >
-            Show Stitched Scan
-          </button>
-          </template>
+            <action-button
+              v-if="canStitch(itemData)"
+              submit-label="Stitch Images"
+              thing="smart_scan"
+              action="stitch_scan"
+              :can-terminate="true"
+              :submit-data="{ scan_name: itemData.name }"
+              :button-primary="false"
+              :modal-progress="true"
+              @error="modalError"
+            />
             <button
-              v-if="itemData.gallery_info.dzi"
+              v-if="viewerAvailable"
               class="uk-button uk-button-default uk-width-1-1"
               @click="requestViewer"
             >
               Show Stitched Scan
             </button>
+          </template>
         </div>
         <div class="item-info">
           <ul>
-            <li v-if="itemData.gallery_info.number_of_images">
+            <li v-if="itemData?.gallery_info?.number_of_images">
               {{ itemData.gallery_info.number_of_images }} images
             </li>
-            <li>Created: {{ formatDate(itemData.created) }}</li>
-            <li v-if="itemData.gallery_info.duration">
-              Duration: {{ formatDuration(itemData.gallery_info.duration) }}
+            <li>Created: {{ formatDate(itemData?.created) }}</li>
+            <li v-if="itemData?.gallery_info?.duration">
+              Duration:
+              {{ formatDuration(itemData.gallery_info.duration) }}
             </li>
           </ul>
         </div>
       </template>
       <div
-        v-if="itemData.card_type === 'Scan'"
+        v-if="itemData?.card_type === 'Scan'"
         :class="{ 'thumbnail-only-warning': thumbnailOnly }"
       >
         <ul>
-          <li v-if="itemData.gallery_info.number_of_images < 2" class="warning-msg">
+          <li v-if="itemData?.gallery_info?.number_of_images < 2" class="warning-msg">
             Not enough images to stitch
           </li>
-          <li
-<<<<<<< webapp/src/components/tabContentComponents/galleryComponents/galleryCard.vue
-            v-else-if="!itemData.dzi && !itemData.z_stack_dzis?.length && itemData.stitch_available"
-=======
-            v-else-if="!itemData.gallery_info.dzi && itemData.gallery_info.stitch_available"
->>>>>>> webapp/src/components/tabContentComponents/galleryComponents/galleryCard.vue
-            class="alert-msg"
-          >
-            Interactive preview not available
-          </li>
-          <li v-else-if="!itemData.gallery_info.stitch_available" class="alert-msg">
+          <li v-else-if="!viewerAvailable" class="alert-msg">Interactive preview not available</li>
+          <li v-else-if="!itemData?.gallery_info?.stitch_available" class="alert-msg">
             High quality stitch not available
           </li>
         </ul>
@@ -142,7 +127,7 @@ export default {
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
     downloadStitchFile() {
-      return `${this.baseUri}/data/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
+      return `${this.baseUri}/data/${this.itemData.path}/${this.itemData?.gallery_info?.stitched_jpeg}`;
     },
     thumbnailPath() {
       return `${this.baseUri}/data/${this.itemData.thumbnail_source}`;
@@ -155,14 +140,9 @@ export default {
      * `itemData.z_stack_dzis`, from `ScanGalleryInfo.z_stack_dzis`).
      */
     viewerAvailable() {
-<<<<<<< webapp/src/components/tabContentComponents/galleryComponents/galleryCard.vue
-      if (this.itemData.card_type === "Scan") {
-        return Boolean(this.itemData?.dzi) || Boolean(this.itemData?.z_stack_dzis?.length);
-      }
-=======
-      if (this.itemData.card_type === "Scan") return Boolean(this.itemData?.gallery_info.dzi);
->>>>>>> webapp/src/components/tabContentComponents/galleryComponents/galleryCard.vue
-      return true;
+      return Boolean(
+        this.itemData?.gallery_info?.dzi || this.itemData?.gallery_info?.z_stack_dzis?.length,
+      );
     },
   },
 
@@ -184,10 +164,11 @@ export default {
         if (e) this.modalError(e);
       }
     },
-    canStitch(info) {
+    canStitch(item) {
+      const info = item?.gallery_info;
       return (
-        (!info.stitch_available && info.number_of_images > 1) ||
-        (info.stitch_available && !info.dzi)
+        (!info?.stitch_available && info?.number_of_images > 1) ||
+        (info?.stitch_available && !info?.dzi)
       );
     },
     async downloadZipFile(response) {

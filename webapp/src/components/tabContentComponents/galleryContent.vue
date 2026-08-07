@@ -261,7 +261,7 @@ export default {
         // z-stack scans) at least one per-depth dzi - see
         // `ScanGalleryInfo.z_stack_dzis` and `galleryCard.vue`'s
         // `viewerAvailable`.
-        if (itemData.dzi || itemData.z_stack_dzis?.length) {
+        if (itemData?.gallery_info?.dzi || itemData.gallery_info?.z_stack_dzis?.length) {
           this.selectedItem = itemData;
           this.$refs.viewerModal.show();
         } else {

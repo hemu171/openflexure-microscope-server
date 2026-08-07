@@ -84,12 +84,15 @@ export default {
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
     imageSource() {
-      if (this.selectedItem?.card_type === "Scan" && this.selectedItem?.gallery_info.dzi) {
-        return `${this.baseUri}/data/${this.selectedItem.path}/${this.selectedItem.gallery_info.dzi}`;
-      } else if (this.selectedItem?.card_type === "Capture") {
+      const item = this.selectedItem;
+
+      if (item?.card_type === "Scan" && item?.gallery_info?.dzi) {
+        return `${this.baseUri}/data/${item.path}/${item.gallery_info.dzi}`;
+      }
+      if (item?.card_type === "Capture") {
         return {
           type: "image",
-          url: `${this.baseUri}/data/${this.selectedItem.path}`,
+          url: `${this.baseUri}/data/${item.path}`,
         };
       }
       return null;
@@ -97,21 +100,25 @@ export default {
     /**
      * Ordered list of DZI urls for each depth level of a z-stack stitch
      * (shallowest to deepest), or an empty array if this scan has no
-     * z-stack stitch. See `ScanGalleryInfo.z_stack_dzis` on the backend.
+     * z-stack stitch. See `ScanGalleryInfo.z_stack_dzis` in scan directories.
      */
     zStackSources() {
-      if (this.selectedItem?.card_type !== "Scan" || !this.selectedItem?.z_stack_dzis?.length) {
+      const zStackDzis = this.selectedItem?.gallery_info?.z_stack_dzis;
+      if (
+        this.selectedItem?.card_type !== "Scan" ||
+        !Array.isArray(zStackDzis) ||
+        !zStackDzis.length
+      ) {
         return [];
       }
-      return this.selectedItem.z_stack_dzis.map(
-        (filename) =>
-          `${this.baseUri}/data/smart_scan/${this.selectedItem.name}/images/${filename}`,
+      return zStackDzis.map(
+        (filename) => `${this.baseUri}/data/${this.selectedItem.path}/images/${filename}`,
       );
     },
     // Whether there's anything at all to show - a main stitched dzi, or (for
     // z-stack scans with no main dzi, like `thick`) at least one z-stack level.
     hasViewer() {
-      return Boolean(this.imageSource) || this.zStackSources.length > 0;
+      return Boolean(this.imageSource || this.zStackSources.length);
     },
   },
   mounted() {
