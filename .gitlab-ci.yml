@@ -171,11 +171,15 @@ build:
   script:
     # Build JS application for production
     - npm run build
+    # Generate the webapp documentation
+    - npm run build:docs
   artifacts:
     name: "dist"
     expire_in: 1 week
     paths:
       - "src/openflexure_microscope_server/static/"
+      # Documentation output
+      - "apidocs"
 
 # Only runs when a .py file is edited unless the commit branch is V3
 build-docs:
@@ -201,12 +205,26 @@ build-docs:
     name: "${CI_PROJECT_NAME}-${CI_JOB_NAME}-${CI_COMMIT_REF_NAME}-${CI_COMMIT_SHORT_SHA}-docs"
     paths:
       - apidocs
-    reports:
-      dotenv: build-docs.env
+
+# Merges client and server docs for the Developer Documentation.
+merge-docs:
+  stage: integration
+  extends: .rules_common
+  image: alpine:latest
+  needs:
+    - job: build
+      artifacts: true
+    - job: build-docs
+      artifacts: true
+  script:
+    - echo "Merging docs..." 
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - apidocs
   environment:
     name: review/$CI_COMMIT_REF_SLUG
-    url: https://$CI_PROJECT_ROOT_NAMESPACE.gitlab.io/-/openflexure-microscope-server/-/jobs/$JOB_ID/artifacts/apidocs/index.html
-
+    url: https://$CI_PROJECT_ROOT_NAMESPACE.gitlab.io/-/openflexure-microscope-server/-/jobs/$CI_JOB_ID/artifacts/apidocs/index.html
 
 # Only runs when a .py file is edited
 server_lifecycle_test:
@@ -231,6 +249,8 @@ integration_tests:
 pages:
   needs:
     - job: build-docs
+      artifacts: true
+    - job: build
       artifacts: true
   stage: deploy
   image: "alpine:latest"

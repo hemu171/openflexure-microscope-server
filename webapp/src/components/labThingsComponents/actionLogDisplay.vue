@@ -138,6 +138,10 @@ export default {
   },
 
   methods: {
+    /**
+     * Toggles the log visibility and scrolls to the bottom if opened.
+     * @public
+     */
     toggleLog() {
       this.isCollapsed = !this.isCollapsed;
 
@@ -146,13 +150,24 @@ export default {
       }
     },
 
+    /**
+     * Sets the userIsHovering state to true when the mouse enters the log area.
+     * @public
+     */
     onMouseEnter() {
       this.userIsHovering = true;
     },
+    /**
+     * Sets the userIsHovering state to false when the mouse leaves the log area.
+     * @public
+     */
     onMouseLeave() {
       this.userIsHovering = false;
     },
-
+    /**
+     * Scrolls the log container to the bottom unless the user is hovering over it.
+     * @public
+     */
     scrollToBottom() {
       /*Scroll to bottom of log unless the user is hovering over the log.*/
       this.$nextTick(() => {
