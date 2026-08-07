@@ -785,23 +785,41 @@ class AutofocusThing(lt.Thing):
         # stack so check is fair
         ims_to_check = slice(-stack_parameters.min_images_to_test, None)
 
+        images_each_side = (stack_parameters.images_to_save - 1) // 2
+        safe_buffer_max = stack_parameters.min_images_to_test + images_each_side
         # If the sharpest image isn't found within the maximum number of images
         # end the loop and return False indicating the stack failed.
         while len(captures) < stack_parameters.max_images_to_test:
             time.sleep(stack_parameters.settling_time)
 
             # Append a new image to the stack
-            captures.append(
-                self.capture_stack_image(buffer_max=stack_parameters.min_images_to_test)
-            )
+            cap_info = self.capture_stack_image(buffer_max=safe_buffer_max)
+            captures.append(cap_info)
 
             # If the number of images is enough to test, test them
             if len(captures) >= stack_parameters.min_images_to_test:
+                subset_to_check = captures[ims_to_check]
                 result, capture_id = self.check_stack_result(
-                    captures[ims_to_check], check_turning_points=check_turning_points
+                    subset_to_check, check_turning_points=check_turning_points
                 )
 
                 if result == "success":
+                    sharpest_index = _get_capture_index_by_id(captures, capture_id)
+
+                    # Calculate how many trailing images are still needed
+                    current_trailing = (len(captures) - 1) - sharpest_index
+                    shortfall = images_each_side - current_trailing
+
+                    shortfall = max(0, shortfall)
+
+                    # Capture the shortfall to complete the symmetric slice
+                    for _ in range(shortfall):
+                        self._stage.move_relative(z=stack_parameters.stack_dz)
+                        time.sleep(stack_parameters.settling_time)
+
+                        cap_info = self.capture_stack_image(buffer_max=safe_buffer_max)
+                        captures.append(cap_info)
+
                     return True, captures, capture_id
 
                 if result == "restart":
