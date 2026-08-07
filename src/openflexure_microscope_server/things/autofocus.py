@@ -174,7 +174,7 @@ class SmartStackParams(StackParams):
 
     def slice_to_save(self, sharpest_index: int) -> slice:
         """Return the slice of images to save given the index of the sharpest image."""
-        images_each_side = (self.images_to_save) // 2
+        images_each_side = (self.images_to_save - 1) // 2
         return slice(
             max(sharpest_index - images_each_side, 0),
             sharpest_index + images_each_side + 1,
@@ -785,7 +785,7 @@ class AutofocusThing(lt.Thing):
         # stack so check is fair
         ims_to_check = slice(-stack_parameters.min_images_to_test, None)
 
-        images_each_side = (stack_parameters.images_to_save) // 2
+        images_each_side = (stack_parameters.images_to_save - 1) // 2
         safe_buffer_max = stack_parameters.min_images_to_test + images_each_side
         # If the sharpest image isn't found within the maximum number of images
         # end the loop and return False indicating the stack failed.
