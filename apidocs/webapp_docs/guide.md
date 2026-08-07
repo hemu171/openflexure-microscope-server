@@ -75,7 +75,7 @@ For standard functions, place the comment block directly above the `export` or f
 /**
  * Example of how to document JS files like stores, tests, helpers, and configurations.
  * Formats a raw date string into a localized human-readable format.
- * * @param {string} dateString - The raw ISO date string from the API
+ * @param {string} dateString - The raw ISO date string from the API
  * @param {boolean} [includeTime=false] - Whether to include hours and minutes
  * @returns {string} The localized date string (e.g., "Jan 1, 2026")
  */
