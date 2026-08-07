@@ -87,7 +87,7 @@ This project uses VUE version 3 and JavaScript ECMA version 2021.
 
 Run `npm run build:docs` to regenerate the API reference. The script runs both generators in sequence — first `vue-docgen -c docgen.config.js` for the `.vue` components, then `jsdoc2md --configure .jsdoc2md.json` for the plain JavaScript files, writing the output to `../apidocs/webapp_docs/JS.md`.
 
-To change this behavior refer to the package.json file.
+To change this behaviour refer to the package.json file.
 
 At the following links you will find detailed information on how-to write JSDoc strings, and HTML strings to document your component.
 

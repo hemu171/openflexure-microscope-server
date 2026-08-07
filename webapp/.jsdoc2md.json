@@ -1,8 +1,7 @@
 {
   "files": [
     "*.config.js",
-    "src/**/*.js",
-    "!src/**/*.spec.js"
+    "src/**/*.js"  
   ],
   "configure": "./jsdoc.conf.json",
   "template": "../apidocs/webapp_docs/jsdoc-template.hbs",
