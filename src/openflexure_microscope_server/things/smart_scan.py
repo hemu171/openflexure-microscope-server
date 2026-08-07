@@ -552,7 +552,7 @@ class SmartScanThing(OFMThing):
                 new_pos_xyz[1],
                 self._stage.position["z"],
             )
-            imaged, focus_height = workflow.acquisition_routine(
+            imaged, focus_height, site_image_count = workflow.acquisition_routine(
                 workflow_settings, current_pos_xyz
             )
 
@@ -567,17 +567,7 @@ class SmartScanThing(OFMThing):
             )
 
             if imaged:
-                # Get saved images number from workflow settings
-                settings = self.scan_data.workflow_settings
-
-                if hasattr(settings, "smart_stack_params"):
-                    self.scan_data.image_count += (
-                        settings.smart_stack_params.images_to_save
-                    )
-                elif hasattr(settings, "stack_params"):
-                    self.scan_data.image_count += settings.stack_params.images_to_save
-                else:
-                    self.scan_data.image_count += 1
+                self.scan_data.image_count += site_image_count
                 # Add it to the incremental zip
                 self.ongoing_scan.zip_files()
             self.ongoing_scan.save_scan_log(self)

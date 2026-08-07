@@ -148,12 +148,13 @@ class ScanWorkflow(Generic[SettingModelType], lt.Thing):
 
     def acquisition_routine(
         self, settings: SettingModelType, xyz_pos: tuple[int, int, int]
-    ) -> tuple[bool, Optional[int]]:
+    ) -> tuple[bool, Optional[int], int]:
         """Overload to set the acquisition routine that happens at each scan site.
 
         :param settings: The settings for this scan, which should be a SettingModelType
         :param xyz_pos: The current position as a tuple or 3 ints.
-        :return: A tuple of whether an image was taken, and the z-position for focus.
+        :return: A tuple of whether an image was taken, the z-position for focus, and
+            the number of images captured at this site.
             If failed to find focus, returns for the focus z-position.
         """
         raise NotImplementedError(
@@ -166,7 +167,7 @@ class ScanWorkflow(Generic[SettingModelType], lt.Thing):
         dz: int,
         images_dir: RelativeDataPath,
         capture_mode: str,
-    ) -> tuple[bool, Optional[int]]:
+    ) -> tuple[bool, Optional[int], int]:
         """Autofocus and then capture, this can be used as an acquisition routine.
 
         :param dz: The dz for autofocus.
@@ -174,7 +175,7 @@ class ScanWorkflow(Generic[SettingModelType], lt.Thing):
         :param capture_mode: The name of the camera capture mode.
 
         :return: A tuple ready to pass out of acquisition routine. In this method,
-            image is always taken, so first return is True.
+            image is always taken, so first return is True, and the last is 1.
 
         """
         self._autofocus.fast_autofocus(dz=dz)
@@ -185,7 +186,7 @@ class ScanWorkflow(Generic[SettingModelType], lt.Thing):
             capture_mode=capture_mode,
         )
 
-        return True, focus_height
+        return True, focus_height, 1
 
     @lt.endpoint("get", "settings_ui", responses=UI_ELEMENT_RESPONSE)
     def settings_ui(self) -> UIElementList:
@@ -426,7 +427,7 @@ class SmartStackMixin:
 
     def _perform_smart_stack(
         self, settings: SmartStackCompatibleSettings, xyz_pos: tuple[int, int, int]
-    ) -> tuple[bool, Optional[int]]:
+    ) -> tuple[bool, Optional[int], int]:
         """Perform acquisition a smart stack.
 
         :param settings: The settings for this scan as a HistoScanSettingsModel
@@ -452,7 +453,11 @@ class SmartStackMixin:
         if not focused:
             focus_height = None
 
-        return imaged, focus_height
+        return (
+            imaged,
+            focus_height,
+            settings.smart_stack_params.images_to_save if imaged else 0,
+        )
 
     def smart_stack_property_controls(self) -> list[PropertyControl]:
         """Return smart stack property controls for the UI."""
@@ -621,12 +626,13 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
 
     def acquisition_routine(
         self, settings: HistoScanSettingsModel, xyz_pos: tuple[int, int, int]
-    ) -> tuple[bool, Optional[int]]:
-        """Perform acquisition routine. This is run at each scan location.
+    ) -> tuple[bool, Optional[int], int]:
+        """Overload to set the acquisition routine that happens at each scan site.
 
-        :param settings: The settings for this scan as a HistoScanSettingsModel
+        :param settings: The settings for this scan, which should be a SettingModelType
         :param xyz_pos: The current position as a tuple or 3 ints.
-        :return: A tuple of whether an image was taken, and the z-position for focus.
+        :return: A tuple of whether an image was taken, the z-position for focus, and
+            the number of images captured at this site.
             If failed to find focus, returns for the focus z-position.
         """
         if settings.skip_background:
@@ -642,7 +648,7 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
                 # Return early if the image is background.
                 msg = f"Skipping {xyz_pos} as it is {bg_message}."
                 self.logger.info(msg)
-                return False, None
+                return False, None, 0
 
         return self._perform_smart_stack(settings, xyz_pos)
 
@@ -805,12 +811,13 @@ class RegularGridWorkflow(
 
     def acquisition_routine(
         self, settings: RegGridSettingModelType, xyz_pos: tuple[int, int, int]
-    ) -> tuple[bool, Optional[int]]:
+    ) -> tuple[bool, Optional[int], int]:
         """Autofocus and capture.
 
         :param settings: The settings for this scan as the relevant SettingsModel type.
         :param xyz_pos: The current position as a tuple or 3 ints.
-        :return: A tuple of whether an image was taken, and the z-position for focus.
+        :return: A tuple of whether an image was taken, the z-position for focus, and
+            the number of images captured at this site.
             If failed to find focus, returns for the focus z-position.
         """
         return self._perform_smart_stack(settings, xyz_pos)
@@ -984,7 +991,7 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
         self,
         settings: CChipScanSettingsModel,
         xyz_pos: tuple[int, int, int],  # noqa: ARG002
-    ) -> tuple[bool, Optional[int]]:
+    ) -> tuple[bool, Optional[int], int]:
         """Autofocus and capture a z-stack starting at the focused position.
 
         The routine performs a fast autofocus using the provided ``dz``.
@@ -998,15 +1005,16 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
         :param xyz_pos: The (x, y, z) position associated with this acquisition.
         :param settings: The settings for this scan as a CChipSettingsModel
 
-        :return: (True, focus_height) where focus_height is the autofocus
-            z-position and the height of the first image in the stack.
+        :return: (True, focus_height, image_count) where focus_height is the
+            autofocus z-position and the height of the first image in the stack,
+            and image_count is the number of images captured at this site.
         """
         # Perform autofocus
         self._autofocus.fast_autofocus(dz=settings.autofocus_params.dz)
         focus_height = self._stage.get_xyz_position()[2]
         self._autofocus.run_basic_stack(settings.stack_params, settings.capture_params)
 
-        return True, focus_height
+        return True, focus_height, settings.stack_params.images_to_save
 
     @lt.property
     def settings_ui(self) -> list[PropertyControl]:
