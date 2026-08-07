@@ -1,6 +1,6 @@
 # Component & Script Documentation Guide
 
-Consistent documentation keeps our codebase maintainable and lets our automated tools (`vue-docgen` and `jsdoc2md`) generate accurate API references. This guide covers the templates, placement rules, and field-by-field instructions for documenting Vue UI components and plain JavaScript files (helpers, Pinia stores, configuration).
+This guide covers the templates, placement rules, and field-by-field instructions for documenting Vue UI components and plain JavaScript files (helpers, Pinia stores, configuration). Following it keeps the codebase maintainable and lets the automated tools (`vue-docgen` and `jsdoc2md`) generate accurate API references.
 
 ## Opt-in vs opt-out
 
@@ -9,19 +9,19 @@ The two toolchains have **opposite defaults**:
 - **Vue components (`vue-docgen`) are opt-in for methods.** A method is documented only if tagged `@public`. Props, events, slots, and the component description are picked up automatically.
 - **Plain JS files (`jsdoc2md`) are opt-out.** Every exported symbol is documented unless tagged `@private` or `@inner`.
 
-On the Vue side you add tags to *reveal*; on the JS side you add tags to *hide*.
+On the Vue side, add tags to *reveal*; on the JS side, add tags to *hide*.
 
 ---
 
 ## Vue Components (Options API)
 
-`vue-docgen` reads the Abstract Syntax Tree (AST) of the code, so **where** you place a comment matters as much as what you write.
+`vue-docgen` reads the Abstract Syntax Tree (AST) of the code, so **where** a comment is placed matters as much as what it says.
 
 By default, the generated Markdown contains only: the component description, props, events, slots, and public methods.
 
-> This template is a generic pattern. Adapt the names and payloads to your component.
-
 ### Template: Vue Component
+
+Adapt the names and payloads to the target component.
 
 ```html
 <template>
@@ -88,8 +88,8 @@ export default {
 | Slots | Above the `<slot>` in the template | `<!-- @slot Description -->` |
 | Methods | Above the method definition | `@public` (required, or omitted) |
 
-- **Props:** don't write `@type` or `@param` — type, `required`, and `default` are inferred from the prop definition. Describe the purpose only.
-- **Events:** document the payload with `@property` lines; the event comment must sit directly above `$emit`, not inside the method's own block.
+- **Props:** do not write `@type` or `@param` — type, `required`, and `default` are inferred from the prop definition. Describe the purpose only.
+- **Events:** document the payload with `@property` lines; place the event comment directly above `$emit`, not inside the method's own block.
 
 ---
 
@@ -114,7 +114,7 @@ The name after `@module` becomes the section heading (`## settings`). Use the lo
 
 ### Template: Pinia Store (setup store)
 
-A Pinia setup store is an exported constant assigned from `defineStore`. Document it as a `@constant`. Because the store function returns the reactive state and actions, note that with `@returns {Object}`. The description block sits directly above the `export const`.
+A Pinia setup store is an exported constant assigned from `defineStore`. Document it as a `@constant`. Because the store function returns the reactive state and actions, note that with `@returns {Object}`. Place the description block directly above the `export const`.
 
 ```javascript
 /**
@@ -176,7 +176,7 @@ export function formatDate(dateString, includeTime = false) {
 
 ### Template: JS Objects & Constants
 
-Declare the type as `Object` and map out the internal properties so other developers know exactly what the object contains without console-logging it. Use dotted names for nested fields.
+Declare the type as `Object` and map out the internal properties so the object's shape is clear without console-logging it. Use dotted names for nested fields.
 
 ```javascript
 /**
@@ -203,7 +203,7 @@ An `export const` or `export function` inside a `@module` file is automatically 
 
 ### Hiding a symbol
 
-Because JS is opt-out, any non-exported helper is documented as an **inner** member by default. To keep an internal helper out of the reference, add **`@private`**. The build runs with `"private": false`, so `@private` symbols are dropped.
+Any non-exported helper is documented as an **inner** member by default. To keep an internal helper out of the reference, add **`@private`**. The build runs with `"private": false`, so `@private` symbols are dropped.
 
 ```javascript
 /**
@@ -222,7 +222,7 @@ function getOriginFromLocation() {
 
 ## Quick reference
 
-| I want to... | Vue component | Plain JS file |
+| Goal | Vue component | Plain JS file |
 | --- | --- | --- |
 | Set the section title | `@displayName Name` | `@module name` |
 | Document a value/prop | Comment above the prop (type inferred) | `@type` + `@property` rows |
@@ -237,11 +237,11 @@ function getOriginFromLocation() {
 
 ## How the tooling is configured
 
-This section is a kickstart, not a full reference. It states the versions and files we currently use and the handful of options that matter for our setup. For every other option, consult the official docs (linked below) — don't rely on this document for exhaustive detail, as flags and defaults change between versions.
+This section states the versions, working files, and the options relevant to this project. Consult the official docs (linked below) for every other option, as flags and defaults change between versions.
 
 ### jsdoc2md (JavaScript files)
 
-We generate the JS API reference with **jsdoc-to-markdown 9.1.3** (which bundles **jsdoc 4.0.5** as the parser and **dmd 6.2.3** as the Markdown template engine).
+The JS API reference is generated with **jsdoc-to-markdown 9.1.3** (which bundles **jsdoc 4.0.5** as the parser and **dmd 6.2.3** as the Markdown template engine).
 
 **Working files:**
 
@@ -256,22 +256,22 @@ We generate the JS API reference with **jsdoc-to-markdown 9.1.3** (which bundles
 jsdoc2md -c .jsdoc2md.json > apidocs/webapp_docs/JS.md
 ```
 
-**The options that matter for us:**
+**Relevant options:**
 
-- `files` — an **explicit list** of the `.js` files to document. Negation globs (`!**/*.spec.js`) are **not** honoured when read from the config file, so we list the files we want rather than trying to exclude the ones we don't.
+- `files` — an **explicit list** of the `.js` files to document. Negation globs (`!**/*.spec.js`) are **not** honoured when read from the config file; list the files to include rather than excluding the ones to skip.
 - `configure` — points at `jsdoc.conf.json`. That file sets `"private": false`, which drops any symbol tagged `@private` from the output.
-- `template` / `partial` — point at our root template and partial overrides.
+- `template` / `partial` — point at the root template and partial overrides.
 - `heading-depth: 2` — modules render at `##`, their members nest at `###`/`####`.
 - `member-index-format` / `module-index-format` / `global-index-format: "none"` — suppress the auto-generated index lists.
 - `param-list-format` / `property-list-format: "table"` — render `@param` and `@property` as tables.
 
-To document a new file, **add its path to the `files` array** in `.jsdoc2md.json`. To hide a symbol inside a documented file, tag it `@private` (see the "Hiding a symbol" section above).
+To document a new file, **add its path to the `files` array** in `.jsdoc2md.json`. To hide a symbol inside a documented file, tag it `@private` (see "Hiding a symbol" above).
 
 Official docs: <https://github.com/jsdoc2md/jsdoc-to-markdown/wiki> · jsdoc tags: <https://jsdoc.app>
 
 ### vue-docgen (Vue components)
 
-We generate the component reference with **vue-docgen-cli** (current release **4.79.0**; it uses **vue-docgen-api** to parse components into documentation objects).
+The component reference is generated with **vue-docgen-cli** (current release **4.79.0**; it uses **vue-docgen-api** to parse components into documentation objects).
 
 **Working files:**
 
@@ -283,16 +283,26 @@ We generate the component reference with **vue-docgen-cli** (current release **4
 vue-docgen -c docgen.config.js
 ```
 
-**The options that matter for us:**
+**Relevant options:**
 
 - `componentsRoot` — the folder where the CLI starts searching for components.
 - `components` — the glob defining which files are documented (relative to `componentsRoot`), e.g. `**/[A-Z]*.vue`.
 - `outDir` — the folder where generated docs are written.
 - `outFile` — when set, all component docs are concatenated into a single file (relative to `outDir`).
-- `getDocFileName` — controls the per-component output name; returning `false` disables separate files, which we rely on to enforce the single `outFile`.
-- `templates` — custom render functions that override vue-docgen's default output (we use this to skip components that contain no documentation).
-- `apiOptions` — passed through to vue-docgen-api; set `jsx: true` here only if components use JSX, and mirror your webpack/vite aliases so imports resolve.
+- `getDocFileName` — controls the per-component output name; returning `false` disables separate files, enforcing the single `outFile`.
+- `templates` — custom render functions that override vue-docgen's default output (used to skip components that contain no documentation).
+- `apiOptions` — passed through to vue-docgen-api; set `jsx: true` only if components use JSX, and mirror the webpack/vite aliases so imports resolve.
 
 All CLI arguments except `--config` can be moved into `docgen.config.js`. To document new components, adjust the `components` glob or `componentsRoot` rather than listing files individually.
 
 Official docs: <https://vue-styleguidist.github.io/docs/docgen-cli.html> · custom tags: <https://vue-styleguidist.github.io/docs/Docgen.html>
+
+### Regenerating all documentation
+
+Run both generators in sequence with:
+
+```bash
+npm run build:docs
+```
+
+This runs `vue-docgen -c docgen.config.js` first, then `jsdoc2md --configure .jsdoc2md.json`, writing the JavaScript output to `../apidocs/webapp_docs/JS.md`. Because the two commands are joined with `&&`, `jsdoc2md` runs only if `vue-docgen` succeeds.
