@@ -141,8 +141,8 @@ export function formatKey(key) {
  * This nests to arbitrary depth, e.g. a value three levels deep would be
  * labelled "Key1: Key2: Key3".
  *
- * :param obj: The object to flatten.
- * :param prefix: The (already-formatted) label context to prepend to each
+ * @param {Object} obj - The object to flatten.
+ * @param {String} prefix - The (already-formatted) label context to prepend to each
  *     key at this level. Leave unset when calling from the top level.
  */
 export function flattenGroup(obj, prefix = "") {
