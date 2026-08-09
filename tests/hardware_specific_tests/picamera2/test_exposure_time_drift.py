@@ -11,7 +11,9 @@ import tempfile
 import time
 from typing import Any
 
-from .cam_test_utils import camera_test_client
+from openflexure_microscope_server.things.camera.picamera import StreamingPiCamera2
+
+from .cam_test_utils import camera_test_client, camera_test_env
 
 logging.basicConfig(level=logging.DEBUG)
 
@@ -129,10 +131,18 @@ def _save_setting(settings: dict[str, Any], setting_file: str):
         json.dump(settings, file_obj)
 
 
+def _camera_setting_file_basename():
+    """Start a test env to get the setting file name of the camera."""
+    with camera_test_env() as env:
+        camera = env.get_thing_by_type(StreamingPiCamera2)
+        return os.path.basename(camera._thing_server_interface.settings_file_path)
+
+
 def test_exposure_time_saves_and_loads():
     """Check that exposure time saves to disk and loads correctly."""
+    setting_file_basename = _camera_setting_file_basename()
     with tempfile.TemporaryDirectory() as tmpdir:
-        setting_file = os.path.join(tmpdir, "camera", "settings.json")
+        setting_file = os.path.join(tmpdir, "camera", setting_file_basename)
 
         # Create a server, take some images, and get the exposure time
         initial_exposure = _load_camera_and_return_exposure(tmpdir)

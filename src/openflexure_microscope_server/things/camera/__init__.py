@@ -17,7 +17,7 @@ from abc import ABC, abstractmethod
 from copy import deepcopy
 from datetime import datetime
 from types import TracebackType
-from typing import Any, Literal, Mapping, Optional, Self, Union, overload
+from typing import Any, Literal, Mapping, Optional, Self
 
 import numpy as np
 import piexif
@@ -215,70 +215,6 @@ class CaptureGalleryInfo(BaseModel):
     """
 
 
-class MJPEGStreamWithTimestamp(lt.outputs.MJPEGStream):
-    """An MJPEG stream where the frame time can be recorded with the frame.
-
-    This can be used to capture when the image was taken by the sensor if known
-    rather than take the time it is added into the ring buffer.
-    """
-
-    def add_frame(self, frame: bytes, timestamp: Optional[datetime] = None) -> None:
-        """Add a JPEG to the MJPEG stream.
-
-        Modify the standard function to have an option to send in the capture time.
-
-        :param frame: The frame to add
-        :param timestamp: The time the frame was captured.
-
-        :raise ValueError: if the supplied frame does not start with the JPEG
-            start bytes and end with the end bytes.
-        """
-        if not (
-            frame[0] == 0xFF
-            and frame[1] == 0xD8
-            and frame[-2] == 0xFF
-            and frame[-1] == 0xD9
-        ):
-            raise ValueError("Invalid JPEG")
-        with self._lock:
-            entry = self._ringbuffer[(self.last_frame_i + 1) % len(self._ringbuffer)]
-            entry.timestamp = timestamp if timestamp is not None else datetime.now()
-            entry.frame = frame
-            entry.index = self.last_frame_i + 1
-            self._thing_server_interface.start_async_task_soon(
-                self.notify_new_frame, entry.index
-            )
-
-
-class MJPEGStreamDescriptorWithTimestamp(lt.outputs.MJPEGStreamDescriptor):
-    """Subclass the Labthings descriptor to return our own class."""
-
-    @overload
-    def __get__(self, obj: Literal[None], type: type | None = None) -> Self: ...
-
-    @overload
-    def __get__(
-        self, obj: lt.Thing, type: type | None = None
-    ) -> MJPEGStreamWithTimestamp: ...
-
-    def __get__(
-        self,
-        obj: Optional[lt.Thing],
-        type: type[lt.Thing] | None = None,  # noqa: A002
-    ) -> Union[MJPEGStreamWithTimestamp | Self]:
-        """Return our own MJPEG Stream with timestamp."""
-        if obj is None:
-            return self
-        try:
-            return obj.__dict__[self.name]
-        except KeyError:
-            obj.__dict__[self.name] = MJPEGStreamWithTimestamp(
-                **self._kwargs,
-                thing_server_interface=obj._thing_server_interface,
-            )
-            return obj.__dict__[self.name]
-
-
 class CameraGalleryDBEngine(OFMGalleryDBEngine):
     """The database engine to back gallery interactions for the captures."""
 
@@ -378,8 +314,8 @@ class BaseCamera(OFMThing, ABC):
 
     _all_background_detectors: Mapping[str, BackgroundDetectAlgorithm] = lt.thing_slot()
 
-    mjpeg_stream = MJPEGStreamDescriptorWithTimestamp()
-    lores_mjpeg_stream = MJPEGStreamDescriptorWithTimestamp()
+    mjpeg_stream = lt.outputs.MJPEGStreamDescriptor()
+    lores_mjpeg_stream = lt.outputs.MJPEGStreamDescriptor()
     _memory_buffer = CameraMemoryBuffer()
     supports_focus_fom: bool = False
 
