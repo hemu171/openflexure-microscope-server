@@ -1,7 +1,6 @@
 <template>
   <!-- Grid managing tab content -->
   <div uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
-    <calibrationWizard ref="calibrationWizard"></calibrationWizard>
     <div class="settings-nav">
       <ul class="uk-nav uk-nav-default">
         <li class="uk-nav-header">Application Settings</li>
@@ -23,7 +22,7 @@
           submit-label="Launch Calibration Wizard"
           type="button"
           class="uk-button uk-button-default uk-width-1-1"
-          @click="startModals"
+          @click="$emit('startCalModal')"
         >
           Launch Calibration Wizard
         </button>
@@ -78,6 +77,8 @@ export default {
     tabContent,
     calibrationWizard,
   },
+
+  emits: ["startCalModal"],
 
   data: function () {
     return {
@@ -149,9 +150,6 @@ export default {
       if (!(this.currentTab == tab)) {
         this.currentTab = tab;
       }
-    },
-    startModals: function () {
-      this.$refs.calibrationWizard.force_show();
     },
   },
 };
