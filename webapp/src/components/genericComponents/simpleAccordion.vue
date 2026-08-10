@@ -1,9 +1,11 @@
 <template>
   <ul uk-accordion="multiple: true">
     <li>
-      <a class="uk-accordion-title" href="#">{{ title }}</a>
+      <a class="uk-accordion-title" :class="{ 'ofm-highlighted-title': highlighted }" href="#">
+        {{ title }}
+      </a>
       <div class="uk-accordion-content">
-        <slot></slot>
+        <slot />
       </div>
     </li>
   </ul>
@@ -17,7 +19,13 @@ export default {
       type: String,
       required: true,
     },
+    /* Set to true if the contents of the accordion are in a modified state.*/
+    highlighted: {
+      type: Boolean,
+      default: false,
+    },
   },
 };
 </script>
-<style scoped></style>
+
+<style lang="less"></style>

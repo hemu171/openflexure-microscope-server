@@ -9,6 +9,7 @@
     :options="propertyData.options"
     :step="propertyData.step"
     :is-broken="propertyData.broken"
+    @changed="$emit('changed', $event)"
   />
 </template>
 
@@ -29,6 +30,8 @@ export default {
       required: true,
     },
   },
+
+  emits: ["changed"],
 };
 </script>
 
