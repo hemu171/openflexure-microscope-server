@@ -703,7 +703,11 @@ class AutofocusThing(lt.Thing):
         else:
             image_count = 0
 
-        return success, _get_capture_by_id(captures, sharpest_id).position["z"], image_count
+        return (
+            success,
+            _get_capture_by_id(captures, sharpest_id).position["z"],
+            image_count,
+        )
 
     def reset_stack(
         self,
