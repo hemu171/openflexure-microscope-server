@@ -1,5 +1,5 @@
 <template>
-  <div ref="loggingDisplay" class="uk-padding uk-padding-remove-top">
+  <div ref="loggingDisplay" class="uk-padding uk-padding-remove-top logging-content">
     <!-- Logging nav bar -->
     <nav class="logging-navbar uk-navbar-container uk-navbar-transparent" uk-navbar="mode: click">
       <!-- Left side controls -->
@@ -36,67 +36,37 @@
     </nav>
 
     <!-- Logging items -->
-    <div class="uk-width-xlarge uk-align-center">
-      <div v-if="filteredItems.length == 0" class="logging-entry" uk-alert>
+    <div class="uk-align-center" style="width: 90%">
+      <div v-if="filteredGroups.length === 0" class="logging-entry logging-entry-empty" uk-alert>
         <div class="logging-entry-body">
-          <p>
+          <p v-if="groups.length === 0">No log entries have been recorded yet.</p>
+          <p v-else>
             No log entries found at the current filter level (<strong>{{ filterLevel }}</strong> or
-            higher).
+            higher) — {{ groups.length }} group{{ groups.length === 1 ? "" : "s" }} hidden below
+            this level.
           </p>
-          <p>You can include lower levels using the dropdown in the top left.</p>
+          <p v-if="groups.length > 0">
+            You can include lower levels using the dropdown in the top left.
+          </p>
         </div>
       </div>
 
-      <div
-        v-for="item in pagedItems"
-        :key="item.sequence"
-        uk-alert
-        class="logging-entry"
-        :class="{
-          'uk-alert-warning uk-alert': item.level == 'WARNING',
-          'uk-alert-danger uk-alert': item.level == 'ERROR',
-        }"
-      >
-        <div class="logging-header">
-          <span class="log-date">
-            {{ formatDateTime(item.timestamp) }}
-          </span>
-          <span class="log-level">
-            {{ item.level }}
-          </span>
-        </div>
-        <div class="logging-entry-body">
-          <div class="logging-summary">
-            {{ item.summary }}
-          </div>
-          <div class="more-info-container">
-            <a
-              v-if="(item.summary != item.message) & !item.expanded"
-              class="more-info"
-              @click="item.expanded = true"
-            >
-              More info...
-            </a>
-            <a
-              v-if="(item.summary != item.message) & item.expanded"
-              class="more-info"
-              @click="item.expanded = false"
-            >
-              Hide info...
-            </a>
-          </div>
-        </div>
-        <!-- eslint-disable vue/no-v-html -->
-        <div v-if="item.expanded" class="logging-message" v-html="item.message"></div>
-        <!-- eslint-enable -->
-      </div>
-      <PaginateLinks
-        v-if="filteredItems.length > 0"
-        :total-pages="totalPages"
-        :current-page="currentPage"
-        @change-page="changePage"
+      <!-- One card per log group - pagedGroups are filtered groups on this page -->
+      <LogCard
+        v-for="group in pagedGroups"
+        :key="group.key"
+        :group="group"
+        @toggle="toggleGroup(group)"
       />
     </div>
+
+    <!-- Hidden entirely when there are no groups at all, rather than showing an empty pager -->
+    <PaginateLinks
+      v-if="filteredGroups.length > 0"
+      :total-pages="totalPages"
+      :current-page="currentPage"
+      @change-page="changePage"
+    />
   </div>
 </template>
 
@@ -104,6 +74,7 @@
 import axios from "axios";
 import PaginateLinks from "@/components/genericComponents/paginateLinks.vue";
 import EndpointButton from "../labThingsComponents/endpointButton.vue";
+import LogCard from "./loggingComponents/logCard.vue";
 import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState } from "pinia";
@@ -114,15 +85,17 @@ export default {
   components: {
     PaginateLinks,
     EndpointButton,
+    LogCard,
   },
 
   emits: ["scrollTop"],
 
   data: function () {
     return {
-      maxitems: 20,
-      currentPage: 1,
       logs: [],
+      groups: [],
+      currentPage: 1,
+      maxitems: 10,
       allLevels: ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
       filterLevel: "WARNING",
     };
@@ -130,20 +103,12 @@ export default {
 
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
-    filteredLevels: function () {
-      let cutoffIndex = this.allLevels.indexOf(this.filterLevel);
-      return this.allLevels.slice(cutoffIndex);
-    },
-    filteredItems: function () {
-      var items = [];
-      for (var item of this.logs) {
-        // Add to capture list if matched
-        if (this.filteredLevels.includes(item.level)) {
-          items.push(item);
-        }
-      }
-
-      return items;
+    filteredGroups() {
+      const cutoff = this.allLevels.indexOf(this.filterLevel);
+      return this.groups.filter((g) => {
+        const gLevelIndex = this.allLevels.indexOf(g.highestLevel);
+        return gLevelIndex >= cutoff;
+      });
     },
     logURI: function () {
       return `${this.baseUri}/log/`;
@@ -151,12 +116,18 @@ export default {
     logFileURI: function () {
       return `${this.baseUri}/logfile/`;
     },
-    pagedItems: function () {
-      let startIndex = (this.currentPage - 1) * this.maxitems;
-      return this.filteredItems.slice(startIndex, startIndex + this.maxitems);
+    pagedGroups: function () {
+      const startIndex = (this.currentPage - 1) * this.maxitems;
+      return this.filteredGroups.slice(startIndex, startIndex + this.maxitems);
     },
     totalPages: function () {
-      return Math.floor(this.filteredItems.length / this.maxitems);
+      return Math.ceil(this.filteredGroups.length / this.maxitems);
+    },
+  },
+
+  watch: {
+    filterLevel() {
+      this.currentPage = 1;
     },
   },
 
@@ -173,43 +144,97 @@ export default {
   },
 
   methods: {
-    changePage(page) {
-      if (page >= 1 && page <= this.totalPages && this.currentPage != page) {
-        this.$emit("scrollTop");
-        this.currentPage = page;
-      }
+    toggleGroup(group) {
+      group.expanded = !group.expanded;
     },
     visibilityChanged(isVisible) {
       if (isVisible) {
-        this.updateLogs();
+        this.updateLogs({ collapseAll: true });
       }
     },
-    async updateLogs() {
+    // Fetches the latest logs and rebuilds the group list.
+    // collapseAll: whether groups should be collapsed, or left in
+    // their current state
+    async updateLogs({ collapseAll = false } = {}) {
       let logs = await axios.get(this.logURI);
       this.logs = Object.values(logs.data);
+      this.groups = this.groupLogs(this.logs, { collapseAll });
+
+      // Ensure current page doesn't exceed limits after a refresh
+      if (this.currentPage > this.totalPages) {
+        this.currentPage = Math.max(this.totalPages, 1);
+      }
     },
-    formatDateTime: function (isoDateTimeString) {
-      isoDateTimeString = isoDateTimeString.replace(",", ".");
-      let date = new Date(isoDateTimeString);
-      return date.toLocaleDateString() + " " + date.toLocaleTimeString();
+
+    // Buckets the flat log list into groups based on invocationID and order.
+    // Also summarises the groups with their level
+    groupLogs(logs, { collapseAll = false } = {}) {
+      // Keep which groups were open before refreshing, so refreshing to see a current
+      // action update doesn't close it.
+      const previouslyExpanded = collapseAll
+        ? new Set()
+        : new Set(this.groups.filter((group) => group.expanded).map((group) => group.key));
+
+      const groups = [];
+      let currentGroup = null;
+      let currentInvocationId = undefined;
+
+      for (const log of logs) {
+        const invocationId = log.invocation_id || null;
+        // Start a new group whenever the invocation id changes (including no invocation id)
+        if (!currentGroup || invocationId !== currentInvocationId) {
+          // Logs without an invocation_id fall into their own one-off "gap"
+          // group
+          const key = invocationId
+            ? `invocation:${invocationId}:${log.sequence}`
+            : `gap:${log.sequence}`;
+
+          currentGroup = {
+            key,
+            invocationId,
+            context: log.logger,
+            firstTimestamp: log.timestamp,
+            logs: [],
+            counts: { DEBUG: 0, INFO: 0, WARNING: 0, ERROR: 0, CRITICAL: 0 },
+            total: 0,
+            highestLevelIndex: 0,
+            highestLevel: "DEBUG",
+            expanded: previouslyExpanded.has(key),
+          };
+          groups.push(currentGroup);
+          currentInvocationId = invocationId;
+        }
+
+        currentGroup.logs.push(log);
+        currentGroup.counts[log.level]++;
+        currentGroup.total++;
+
+        // Track the most severe level in this group
+        const idx = this.allLevels.indexOf(log.level);
+        if (idx > currentGroup.highestLevelIndex) {
+          currentGroup.highestLevelIndex = idx;
+          currentGroup.highestLevel = log.level;
+        }
+      }
+
+      // Newest group first
+      return groups.sort((a, b) => b.firstTimestamp.localeCompare(a.firstTimestamp));
     },
-    escapeText: function (unsafeText) {
-      let div = document.createElement("div");
-      div.textContent = unsafeText;
-      return div.innerHTML;
+
+    // Ensure we can't exceed the current top page
+    changePage(page) {
+      if (page >= 1 && page <= this.totalPages) {
+        this.currentPage = page;
+      }
     },
   },
 };
 </script>
 
 <style lang="less" scoped>
-// Pinched from ui-kit
-@info-bg-color: #d5d5d5;
-@warning-color: #faa05a;
-@warning-bg-color: #fff6ee;
-@error-color: #f0506e;
-@error-bg-color: #fef4f6;
+@import url("../../assets/less/variables.less");
 
+// Top bar holding the level filter dropdown and the refresh/download buttons
 .logging-navbar {
   border-width: 0 0 1px;
   border-style: solid;
@@ -218,80 +243,9 @@ export default {
   height: 80px;
 }
 
-.logging-entry {
-  white-space: break-spaces;
-  padding: 0;
-  overflow: hidden;
-}
-
-.logging-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 600;
-  padding: 6px 12px;
-  background: darken(@info-bg-color, 15%);
-}
-
-.uk-light .logging-header {
-  background: darken(@info-bg-color, 35%);
-  color: lighten(@info-bg-color, 35%);
-}
-
-.uk-alert-warning .logging-header {
-  background: darken(@warning-bg-color, 15%);
-  color: darken(@warning-color, 15%);
-}
-
-.uk-alert-danger .logging-header {
-  background: darken(@error-bg-color, 15%);
-  color: darken(@error-color, 15%);
-}
-
-.uk-light .uk-alert-warning .logging-header {
-  background: desaturate(darken(@warning-color, 15%), 10%);
-  color: darken(@warning-bg-color, 5%);
-}
-
-.uk-light .uk-alert-danger .logging-header {
-  background: desaturate(darken(@error-color, 10%), 10%);
-  color: darken(@error-bg-color, 5%);
-}
-
-.logging-entry-body {
-  padding: 15px 29px 15px 15px;
-}
-
-.logging-summary {
-  font-weight: 500;
-}
-
-.logging-message {
-  font-family: monospace;
-  overflow-x: auto;
-  text-wrap: nowrap;
-  margin-left: 15px;
-  max-height: 60vh;
-  scrollbar-width: thin;
-  scrollbar-color: #888 transparent;
-}
-
-.logging-message::-webkit-scrollbar {
-  width: 8px;
-}
-
-.logging-message::-webkit-scrollbar-thumb {
-  background: #888;
+.logging-entry-empty {
+  border: 1px solid rgba(180, 180, 180, 0.25);
   border-radius: 6px;
-}
-
-.more-info-container {
-  display: flex;
-}
-
-.more-info {
-  color: inherit;
-  text-decoration: underline;
-  margin-left: auto;
+  margin-bottom: 14px;
 }
 </style>
