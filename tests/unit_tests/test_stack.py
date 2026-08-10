@@ -1,6 +1,7 @@
 """Tests for the smart and fast stacking."""
 
 import logging
+from pathlib import PurePosixPath, PureWindowsPath
 from random import randint
 from typing import Optional
 from unittest.mock import Mock
@@ -14,6 +15,7 @@ from pydantic import ValidationError
 
 from labthings_fastapi.testing import create_thing_without_server
 
+from openflexure_microscope_server import things
 from openflexure_microscope_server.scan_directories import IMAGE_REGEX
 from openflexure_microscope_server.things import RelativeDataPath
 from openflexure_microscope_server.things.autofocus import (
@@ -374,7 +376,7 @@ def test_run_smart_stack(pass_on, histo_scan_workflow, autofocus_thing, mocker):
     autofocus_thing.looping_autofocus = mocker.Mock()
 
     # Run it
-    success, final_z = autofocus_thing.run_smart_stack(
+    success, final_z, image_count = autofocus_thing.run_smart_stack(
         stack_parameters=scan_settings.smart_stack_params,
         capture_parameters=scan_settings.capture_params,
         autofocus_parameters=scan_settings.autofocus_params,
@@ -384,6 +386,7 @@ def test_run_smart_stack(pass_on, histo_scan_workflow, autofocus_thing, mocker):
     assert success == (pass_on <= scan_settings.smart_stack_params.max_attempts)
     # Final z is the one from the id returned by the stack "pick_me"
     assert final_z == 555
+    assert image_count == (1 if pass_on < 4 else 0)
 
     # smart_z_stack should run up until the time it passes. Running no more than
     # max_attempts
@@ -893,8 +896,25 @@ def test_invalid_stack_settling_raises():
         ("/usr/bin/bash", ValidationError),
     ],
 )
-def test_invalid_capture_dir_raises(bad_path, error_type):
-    """Test basic stack raises expected error for bad image dir paths."""
+def test_invalid_capture_dir_raises_posix(bad_path, error_type, monkeypatch):
+    """Test CaptureParams raises expected error for bad image dir paths on POSIX."""
+    monkeypatch.setattr(things, "PurePath", PurePosixPath)
+    with pytest.raises(error_type):
+        CaptureParams(images_dir=bad_path, capture_mode="foo")
+
+
+@pytest.mark.parametrize(
+    ("bad_path", "error_type"),
+    [
+        (None, TypeError),
+        (67, TypeError),
+        ("../dangerous", ValidationError),
+        (r"C:\Windows\System32", ValidationError),
+    ],
+)
+def test_invalid_capture_dir_raises_windows(bad_path, error_type, monkeypatch):
+    """Test CaptureParams raises expected error for bad image dir paths on Windows."""
+    monkeypatch.setattr(things, "PurePath", PureWindowsPath)
     with pytest.raises(error_type):
         CaptureParams(images_dir=bad_path, capture_mode="foo")
 
