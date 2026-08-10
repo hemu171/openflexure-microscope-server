@@ -274,6 +274,8 @@ export default {
     },
     onActionFinished(action) {
       // No modal will appear, so refresh immediately.
+      // It is important not to refresh if there is a modal open, as the modal may
+      // lose the context of the component that created it, making it hard to close.
       if (!action.modal_progress) {
         this.refreshGallery();
       }
