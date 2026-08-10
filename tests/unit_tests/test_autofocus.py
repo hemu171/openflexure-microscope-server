@@ -3,6 +3,8 @@
 This doesn't check the behaviour of the JPEG shaprness monitor.
 """
 
+from dataclasses import dataclass
+
 import numpy as np
 import pytest
 
@@ -32,28 +34,68 @@ def fake_sharpness_data(
     return times, np.array(heights), np.array(sharpnesses)
 
 
-@pytest.mark.parametrize(
-    ("start_z", "max_loc", "centre", "attempts_expected", "passes"),
-    [
-        # To complete, the max must be in the central 1200, so -600 to 600 when looping
-        # from -1000 to 1000
-        (0, 550, True, 1, True),  # Found in loop1 from -1000 to 1000
-        (0, 650, True, 2, True),  # Just outside the limit in loop1
-        (0, 1300, True, 2, True),  # Found in loop2 from 0 to 2000
-        (0, 1300, False, 1, True),  # Found in loop1 from 0 to 2000 (as start="base")
-        (0, -1300, True, 2, True),  # Found in loop2 from 0 to 2000
-        (0, 7300, True, 8, True),  # Found in loop8 from 6000 to 8000
-        (0, 9300, True, 10, True),  # Found in loop10 from 8000 to 10000
-        (0, 9900, True, 10, False),  # Still not central in loop 10, doesn't pass
-    ],
-)
-def test_looping_autofocus(start_z, max_loc, centre, attempts_expected, passes, mocker):
+@dataclass
+class LoopingAutofocusTestCase:
+    """Parameters for the test looping autofocus function."""
+
+    start_z: int
+    """Starting z position."""
+    max_loc: int
+    """Location of the maximum."""
+    centre: int
+    """Whether the starting position is the centre of the looping autofocus."""
+    attempts_expected: int
+    """Expected number of autofocus attempts."""
+    passes: int
+    """Whether looping autofocus is expected to exit without an error."""
+
+
+# To complete, the max must be in the central 1200, so -600 to 600 when looping
+# from -1000 to 1000
+LOOPING_AUTOFOCUS_TEST_CASES = [
+    # Case 0: Found in loop1 from -1000 to 1000
+    LoopingAutofocusTestCase(
+        start_z=0, max_loc=550, centre=True, attempts_expected=1, passes=True
+    ),
+    # Case 1: Just outside the limit in loop1
+    LoopingAutofocusTestCase(
+        start_z=0, max_loc=650, centre=True, attempts_expected=2, passes=True
+    ),
+    # Case 2: Found in loop2 from 0 to 2000
+    LoopingAutofocusTestCase(
+        start_z=0, max_loc=1300, centre=True, attempts_expected=2, passes=True
+    ),
+    # Case 3: Found in loop1 from 0 to 2000 (as start="base")
+    LoopingAutofocusTestCase(
+        start_z=0, max_loc=1300, centre=False, attempts_expected=1, passes=True
+    ),
+    # Case 4: Found in loop2 from -2000 to 0
+    LoopingAutofocusTestCase(
+        start_z=0, max_loc=-1300, centre=True, attempts_expected=2, passes=True
+    ),
+    # Case 5: Found in loop8 from 6000 to 8000
+    LoopingAutofocusTestCase(
+        start_z=0, max_loc=7300, centre=True, attempts_expected=8, passes=True
+    ),
+    # Case 6: Found in loop10 from 8000 to 10000
+    LoopingAutofocusTestCase(
+        start_z=0, max_loc=9300, centre=True, attempts_expected=10, passes=True
+    ),
+    # Case 7: Found in loop10 from 8000 to 10000
+    LoopingAutofocusTestCase(
+        start_z=0, max_loc=9900, centre=True, attempts_expected=10, passes=False
+    ),
+]
+
+
+@pytest.mark.parametrize("testcase", LOOPING_AUTOFOCUS_TEST_CASES)
+def test_looping_autofocus(testcase, mocker):
     """Test the high level looping autofocus algorithm."""
     dz = 2000
     autofocus_thing = create_thing_without_server(AutofocusThing, mock_all_slots=True)
 
     # Make a mock stage where move_absolute abs and relative updates the position counter.
-    autofocus_thing._stage.position = {"x": 0, "y": 0, "z": start_z}
+    autofocus_thing._stage.position = {"x": 0, "y": 0, "z": testcase.start_z}
 
     def set_pos(**kwargs: int) -> None:
         """Move absolute should update position. So make a side effect for the mock."""
@@ -79,7 +121,7 @@ def test_looping_autofocus(start_z, max_loc, centre, attempts_expected, passes, 
         return fake_sharpness_data(
             dz=dz,
             start_z=autofocus_thing._stage.position["z"],
-            max_loc=max_loc,
+            max_loc=testcase.max_loc,
         )
 
     sharpness_monitor.move_data.side_effect = return_sharpness
@@ -91,15 +133,15 @@ def test_looping_autofocus(start_z, max_loc, centre, attempts_expected, passes, 
     mock_context.return_value.__enter__.return_value = sharpness_monitor
     mock_context.return_value.__exit__.return_value = None
 
-    if passes:
-        autofocus_thing.looping_autofocus(dz=dz, start="centre" if centre else "base")
+    start = "centre" if testcase.centre else "base"
+    if testcase.passes:
+        autofocus_thing.looping_autofocus(dz=dz, start=start)
     else:
         with pytest.raises(NoFocusFoundError):
-            autofocus_thing.looping_autofocus(
-                dz=dz, start="centre" if centre else "base"
-            )
-    assert sharpness_monitor.focus_rel.call_count == attempts_expected
-    assert abs(max_loc - autofocus_thing._stage.position["z"]) < dz / 40
+            autofocus_thing.looping_autofocus(dz=dz, start=start)
+
+    assert sharpness_monitor.focus_rel.call_count == testcase.attempts_expected
+    assert abs(testcase.max_loc - autofocus_thing._stage.position["z"]) < dz / 40
 
 
 @pytest.fixture
