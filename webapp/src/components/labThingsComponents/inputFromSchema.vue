@@ -206,7 +206,7 @@ export default {
     },
   },
 
-  emits: ["requestUpdate", "sendValue", "animationShown"],
+  emits: ["requestUpdate", "sendValue", "animationShown", "changed"],
 
   compatConfig: { COMPONENT_V_MODEL: false },
 
@@ -346,6 +346,12 @@ export default {
       if (updated) {
         this.animateUpdate = true;
       }
+    },
+    isChangedFomDefault: {
+      immediate: true,
+      handler(val) {
+        this.$emit("changed", val);
+      },
     },
   },
 

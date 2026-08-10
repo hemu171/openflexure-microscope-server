@@ -10,6 +10,7 @@
     @request-update="readProperty"
     @send-value="writeProperty"
     @animation-shown="resetAnimate"
+    @changed="$emit('changed', $event)"
   />
   <div
     v-else
@@ -70,6 +71,8 @@ export default {
       default: false,
     },
   },
+
+  emits: ["changed"],
 
   data() {
     return {
