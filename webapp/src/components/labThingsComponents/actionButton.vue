@@ -25,7 +25,7 @@
       :task-status="taskStatus"
       :display-stream="modalProgress && streamWithModal"
       @terminate-task="terminateTask"
-      @action-modal-closed="$emit('actionButtonModalClosed')"
+      @action-modal-closed="$emit('actionModalClosed')"
     />
   </div>
 </template>
@@ -146,7 +146,7 @@ export default {
     "cancelled",
     "finished",
     "error",
-    "actionButtonModalClosed",
+    "actionModalClosed",
   ],
 
   data: function () {
