@@ -16,7 +16,7 @@
   <server-specified-interface :elements="workflowSettings" @request-update="readSettings" />
   <ul uk-accordion="multiple: true">
     <li class="uk-open">
-      <a class="uk-accordion-title" :class="{ 'ofm-highlighted-label': stitchingSettingsChanged }" href="#">Stitching Settings</a>
+      <a class="uk-accordion-title" :class="{ 'ofm-highlighted-title': stitchingSettingsChanged }" href="#">Stitching Settings</a>
       <div class="uk-accordion-content">
         <div class="uk-margin">
           <propertyControl
@@ -135,8 +135,4 @@ export default {
 };
 </script>
 
-<style scoped>
-.ofm-highlighted-label {
-  font-weight: 900;
-}
-</style>
+<style  lang="less"> </style>
