@@ -285,7 +285,7 @@ def test_histo_acquisition_with_background_detected(histo_workflow, mocker, capl
     )
 
     with caplog.at_level(logging.INFO):
-        imaged, focus_height = histo_workflow.acquisition_routine(
+        imaged, focus_height, _ = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
 
@@ -323,7 +323,7 @@ def test_histo_acquisition_not_skipping_background(histo_workflow, mocker, caplo
     with caplog.at_level(logging.INFO):
         # First set smart stack to report failure
         histo_workflow._autofocus.run_smart_stack.return_value = (False, 123)
-        imaged, focus_height = histo_workflow.acquisition_routine(
+        imaged, focus_height, _ = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
         # Check return
@@ -332,7 +332,7 @@ def test_histo_acquisition_not_skipping_background(histo_workflow, mocker, caplo
 
         # And again reporting a successful stack
         histo_workflow._autofocus.run_smart_stack.return_value = (True, 123)
-        imaged, focus_height = histo_workflow.acquisition_routine(
+        imaged, focus_height, _ = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
         # Check return
@@ -365,7 +365,7 @@ def test_histo_acquisition_on_sample(histo_workflow, mocker, caplog):
     with caplog.at_level(logging.INFO):
         # First set smart stack to report failure
         histo_workflow._autofocus.run_smart_stack.return_value = (False, 123)
-        imaged, focus_height = histo_workflow.acquisition_routine(
+        imaged, focus_height, _ = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
         # Check return:
@@ -376,7 +376,7 @@ def test_histo_acquisition_on_sample(histo_workflow, mocker, caplog):
 
         # And again reporting a successful stack
         histo_workflow._autofocus.run_smart_stack.return_value = (True, 123)
-        imaged, focus_height = histo_workflow.acquisition_routine(
+        imaged, focus_height, _ = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
         # Check return

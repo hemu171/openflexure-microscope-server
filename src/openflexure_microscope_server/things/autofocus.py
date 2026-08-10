@@ -651,7 +651,7 @@ class AutofocusThing(lt.Thing):
         stack_parameters: SmartStackParams,
         capture_parameters: CaptureParams,
         autofocus_parameters: AutofocusParams,
-    ) -> tuple[bool, int]:
+    ) -> tuple[bool, int, int]:
         """Run a smart stack.
 
         A smart stack captures images offset in z, testing whether the sharpest image
@@ -667,6 +667,7 @@ class AutofocusThing(lt.Thing):
 
             * A boolean, True if stack was successfully
             * The z position of the sharpest image
+            * The number of images captured in the stack, as an int
         """
         attempt = 0
         while True:
@@ -698,7 +699,11 @@ class AutofocusThing(lt.Thing):
                 capture_parameters=capture_parameters,
             )
 
-        return success, _get_capture_by_id(captures, sharpest_id).position["z"]
+            image_count = stack_parameters.images_to_save
+        else:
+            image_count = 0
+
+        return success, _get_capture_by_id(captures, sharpest_id).position["z"], image_count
 
     def reset_stack(
         self,
