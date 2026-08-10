@@ -16,7 +16,12 @@
   <server-specified-interface :elements="workflowSettings" @request-update="readSettings" />
   <ul uk-accordion="multiple: true">
     <li class="uk-open">
-      <a class="uk-accordion-title" :class="{ 'ofm-highlighted-title': stitchingSettingsChanged }" href="#">Stitching Settings</a>
+      <a
+        class="uk-accordion-title"
+        :class="{ 'ofm-highlighted-title': stitchingSettingsChanged }"
+        href="#"
+        >Stitching Settings</a
+      >
       <div class="uk-accordion-content">
         <div class="uk-margin">
           <propertyControl
@@ -43,7 +48,6 @@
 <script>
 import propertyControl from "@/components/labThingsComponents/propertyControl.vue";
 import ServerSpecifiedInterface from "@/components/labThingsComponents/serverSpecifiedInterface.vue";
-import SimpleAccordion from "@/components/genericComponents/simpleAccordion.vue";
 import { useIntersectionObserver } from "@vueuse/core";
 
 export default {
@@ -52,7 +56,6 @@ export default {
   components: {
     propertyControl,
     ServerSpecifiedInterface,
-    SimpleAccordion,
   },
 
   data() {
@@ -135,4 +138,4 @@ export default {
 };
 </script>
 
-<style  lang="less"> </style>
+<style lang="less"></style>
