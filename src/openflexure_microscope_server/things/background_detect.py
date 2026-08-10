@@ -323,6 +323,49 @@ class ChannelDeviationLUV(BackgroundDetectAlgorithm):
         self.background_stds = std.tolist()
 
 
+class LuminanceDeviation(ChannelDeviationLUV):
+    """Detect based on the standard deviation of the L channel of LUV in a grid.
+
+    Using an LUV colour space, each image is divided into an 8x8 grid of images.
+    The standard deviation of the L channel of each image is calculated and compared
+    to the median standard deviation for a grid of background images.
+
+    This is designed for samples with an angled coverslip, or a coverslip with large
+    bubbles that result in a rainbow effect in the image background.
+    """
+
+    display_name: str = lt.property(default="Luminance Deviation", readonly=True)
+
+    @lt.property
+    def ready(self) -> bool:
+        """Whether the background detector is ready."""
+        return self.background_stds is not None
+
+    def get_sample_coverage(self, image: np.ndarray) -> float:
+        """Return the percentage of the input image that is background.
+
+        Evaluate whether it is foreground or background by comparing the standard
+        deviations of an 8x8 grid of sub-images to the median standard deviation
+        from a background image.
+
+        :returns: A value (between 0 and 100) that is the percentage of the image that is
+            sample.
+        """
+        if self.background_stds is None:
+            raise MissingBackgroundDataError(
+                "Background is not set: you need to calibrate background detection."
+            )
+        image_luv = cv2.cvtColor(image, cv2.COLOR_RGB2LUV)
+        stds = _chunked_stds(image_luv, 8, 8)
+
+        bg_stds = self.background_stds
+        l_cut = bg_stds[0] * self.channel_tolerance
+
+        populated_regions = stds[:, :, 0] > l_cut
+
+        return float(100 * np.sum(populated_regions) / 64)
+
+
 def _chunked_stds(img: np.ndarray, n_rows: int = 8, n_cols: int = 8) -> np.ndarray:
     """Split image into a grid and calculate std of each channel in each chunk.
 
