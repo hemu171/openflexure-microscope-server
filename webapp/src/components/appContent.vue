@@ -69,7 +69,7 @@
         :require-connection="true"
         :current-tab="currentTab"
       >
-        <component :is="item.component" @scroll-top="scrollToTop"></component>
+        <component :is="item.component" v-on="item.events" @scroll-top="scrollToTop"></component>
       </tabContent>
     </div>
   </div>
@@ -115,24 +115,30 @@ export default {
           icon: "settings",
           component: markRaw(settingsContent),
           class: "uk-margin-auto-top",
+          events: {
+            startCalModal: this.forceStartCalModal,
+          },
         },
         {
           id: "logging",
           title: "Logging",
           icon: "assignment_late",
           component: markRaw(loggingContent),
+          events: {},
         },
         {
           id: "about",
           title: "About",
           icon: "info",
           component: markRaw(aboutContent),
+          events: {},
         },
         {
           id: "power",
           title: "Power",
           icon: "power_settings_new",
           component: markRaw(powerContent),
+          events: {},
         },
       ],
       coreTopTabs: [
@@ -142,6 +148,7 @@ export default {
           icon: "visibility",
           component: markRaw(viewContent),
           requiredThings: [],
+          events: {},
         },
         {
           id: "control",
@@ -149,6 +156,7 @@ export default {
           icon: "gamepad",
           component: markRaw(controlContent),
           requiredThings: [],
+          events: {},
         },
         {
           id: "slide-scan",
@@ -156,6 +164,7 @@ export default {
           icon: "settings_overscan",
           component: markRaw(slideScanContent),
           requiredThings: ["smart_scan"],
+          events: {},
         },
         {
           id: "gallery",
@@ -163,6 +172,7 @@ export default {
           icon: "photo_library",
           component: markRaw(galleryContent),
           requiredThings: ["smart_scan"],
+          events: {},
         },
       ],
     };
@@ -205,7 +215,7 @@ export default {
     // A global signal listener to decrement tab
     eventBus.on("globalDecrementTab", this.handleGlobalDecrementTab);
     if (store.ready) {
-      this.startModals();
+      this.startCalModalIfNeeded();
     }
   },
 
@@ -241,7 +251,10 @@ export default {
       const newId = this.tabOrder[newIndex];
       this.currentTab = newId;
     },
-    startModals: function () {
+    forceStartCalModal() {
+      this.$refs.calibrationWizard.force_show();
+    },
+    startCalModalIfNeeded: function () {
       this.$refs.calibrationWizard.show_if_needed();
     },
     enterApp: function () {
