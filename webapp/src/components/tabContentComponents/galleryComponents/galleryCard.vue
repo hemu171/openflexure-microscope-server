@@ -42,6 +42,9 @@
           <button class="uk-button uk-button-default uk-width-1-1" @click="deleteItem">
             Delete
           </button>
+          <!-- Note that action button can't just use @finished, as that would refresh when the action
+          is finished, not when the modal closes. The refresh would orphan the modal, making it
+          impossible to close -->
           <template v-if="itemData.card_type === 'Scan'">
             <action-button
               v-if="canStitch(itemData.gallery_info)"
@@ -53,6 +56,7 @@
               :button-primary="false"
               :modal-progress="true"
               @error="modalError"
+              @action-modal-closed="stitchFinished"
             />
             <button
               v-if="itemData.gallery_info.dzi"
@@ -148,6 +152,9 @@ export default {
   methods: {
     formatDate,
     formatDuration,
+    stitchFinished() {
+      this.$emit("update-requested");
+    },
     requestViewer() {
       // Notify parent that thumbnail was clicked
       this.$emit("viewer-requested", this.itemData);
