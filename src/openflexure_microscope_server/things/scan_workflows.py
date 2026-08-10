@@ -445,10 +445,12 @@ class SmartStackMixin:
             If failed to find focus, returns for the focus z-position.
         """
         focus_height: Optional[int]
-        focused, focus_height = self.as_workflow._autofocus.run_smart_stack(
-            stack_parameters=settings.smart_stack_params,
-            capture_parameters=settings.capture_params,
-            autofocus_parameters=settings.autofocus_params,
+        focused, focus_height, image_count = (
+            self.as_workflow._autofocus.run_smart_stack(
+                stack_parameters=settings.smart_stack_params,
+                capture_parameters=settings.capture_params,
+                autofocus_parameters=settings.autofocus_params,
+            )
         )
         # An image was captured if we are focussed or we are not skipping background.
         imaged = focused or settings.smart_stack_params.save_on_failure
