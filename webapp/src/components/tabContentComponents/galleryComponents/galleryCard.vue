@@ -56,7 +56,7 @@
             :button-primary="false"
             :modal-progress="true"
             @error="modalError"
-            @action-button-modal-closed="stitchFinished"
+            @action-modal-closed="stitchFinished"
           />
           <button
             v-if="itemData.dzi"
