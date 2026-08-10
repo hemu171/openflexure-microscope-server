@@ -13,12 +13,14 @@ from labthings_fastapi.testing import create_thing_without_server
 from openflexure_microscope_server.scan_planners import SmartSpiral
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things import RelativeDataPath
-from openflexure_microscope_server.things.autofocus import SmartStackParams
+from openflexure_microscope_server.things.autofocus import SmartStackParams, StackParams
 from openflexure_microscope_server.things.camera_stage_mapping import csm_img_to_stage
 from openflexure_microscope_server.things.scan_workflows import (
+    CChipWorkflow,
     HistoScanSettingsModel,
     HistoScanWorkflow,
     ScanWorkflow,
+    SnakeWorkflow,
 )
 from openflexure_microscope_server.ui import (
     Accordion,
@@ -72,6 +74,26 @@ def histo_workflow():
     workflow = create_thing_without_server(HistoScanWorkflow, mock_all_slots=True)
     workflow._cam.capture_modes = {"standard": "Mock"}
     workflow._cam._capture_image.return_value = Image.new("RGB", (1111, 1222))
+    return workflow
+
+
+@pytest.fixture
+def snake_workflow():
+    """Return a SnakeScanWorkflow thing with slots mocked."""
+    workflow = create_thing_without_server(SnakeWorkflow, mock_all_slots=True)
+    workflow._cam.capture_modes = {"standard": "Mock"}
+    workflow._cam._capture_image.return_value = Image.new("RGB", (1111, 1222))
+    workflow._stage.get_xyz_position.return_value = (1, 2, 3)
+    return workflow
+
+
+@pytest.fixture
+def cchip_workflow():
+    """Return a CChipWorkflow thing with slots mocked."""
+    workflow = create_thing_without_server(CChipWorkflow, mock_all_slots=True)
+    workflow._cam.capture_modes = {"standard": "Mock"}
+    workflow._cam._capture_image.return_value = Image.new("RGB", (1111, 1222))
+    workflow._stage.get_xyz_position.return_value = (1, 2, 3)
     return workflow
 
 
@@ -152,7 +174,7 @@ def test_histo_workflow_settings_generation(histo_workflow, mocker):
     assert workflow_settings.dx == 123
     assert workflow_settings.dy == 456
     # And that the input image dir is passed to stack the stack parameter for saving
-    assert workflow_settings.capture_params.images_dir.root == "this/img_dir"
+    assert workflow_settings.capture_params.images_dir.posixpath == "this/img_dir"
 
 
 def test_histo_workflow_settings_generation_equal_overlap(histo_workflow, mocker):
@@ -285,13 +307,14 @@ def test_histo_acquisition_with_background_detected(histo_workflow, mocker, capl
     )
 
     with caplog.at_level(logging.INFO):
-        imaged, focus_height, _ = histo_workflow.acquisition_routine(
+        imaged, focus_height, image_count = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
 
     # Check returns
     assert imaged is False
     assert focus_height is None  # None meaning not focussed
+    assert image_count == 0
     # Check there is a log explaining what happened
     assert len(caplog.records) == 1
     assert caplog.records[0].message == "Skipping (1, 2, 3) as it is totally empty."
@@ -322,22 +345,25 @@ def test_histo_acquisition_not_skipping_background(histo_workflow, mocker, caplo
 
     with caplog.at_level(logging.INFO):
         # First set smart stack to report failure
-        histo_workflow._autofocus.run_smart_stack.return_value = (False, 123)
-        imaged, focus_height, _ = histo_workflow.acquisition_routine(
+        histo_workflow._autofocus.run_smart_stack.return_value = (False, 123, 3)
+        imaged, focus_height, image_count = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
         # Check return
         assert imaged is True  # Always images if not skipping background
-        assert focus_height is None  # None meaning didn't focus
+        assert focus_height is None
+        assert image_count == 3
 
-        # And again reporting a successful stack
-        histo_workflow._autofocus.run_smart_stack.return_value = (True, 123)
-        imaged, focus_height, _ = histo_workflow.acquisition_routine(
+        # Successful smart stack
+        histo_workflow._autofocus.run_smart_stack.return_value = (True, 123, 3)
+
+        imaged, focus_height, image_count = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
         # Check return
         assert imaged is True  # Always images if not skipping background
         assert focus_height == 123
+        assert image_count == mock_settings.smart_stack_params.images_to_save
 
     # Should never warn
     assert len(caplog.records) == 0
@@ -364,8 +390,8 @@ def test_histo_acquisition_on_sample(histo_workflow, mocker, caplog):
 
     with caplog.at_level(logging.INFO):
         # First set smart stack to report failure
-        histo_workflow._autofocus.run_smart_stack.return_value = (False, 123)
-        imaged, focus_height, _ = histo_workflow.acquisition_routine(
+        histo_workflow._autofocus.run_smart_stack.return_value = (False, 123, 0)
+        imaged, focus_height, image_count = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
         # Check return:
@@ -373,15 +399,17 @@ def test_histo_acquisition_on_sample(histo_workflow, mocker, caplog):
         # background
         assert imaged is False
         assert focus_height is None  # None meaning didn't focus
+        assert image_count == 0
 
-        # And again reporting a successful stack
-        histo_workflow._autofocus.run_smart_stack.return_value = (True, 123)
-        imaged, focus_height, _ = histo_workflow.acquisition_routine(
+        # Successful smart stack
+        histo_workflow._autofocus.run_smart_stack.return_value = (True, 123, 3)
+        imaged, focus_height, image_count = histo_workflow.acquisition_routine(
             mock_settings, xyz_pos=(1, 2, 3)
         )
         # Check return
         assert imaged is True  # Always images if not skipping background
         assert focus_height == 123
+        assert image_count == mock_settings.smart_stack_params.images_to_save
 
     # Should never warn
     assert len(caplog.records) == 1
@@ -391,6 +419,53 @@ def test_histo_acquisition_on_sample(histo_workflow, mocker, caplog):
 
     # And that smart stack never ran
     assert histo_workflow._autofocus.run_smart_stack.call_count == 2
+
+
+def test_autofocus_and_capture_returns_one_image(snake_workflow, mocker):
+    """Test snake scan acquisition returns one image."""
+    mock_settings = mocker.Mock()
+    mock_settings.smart_stack_params = StackParams(
+        stack_dz=5,
+        images_to_save=7,
+        min_images_to_test=7,
+        save_on_failure=False,
+        check_turning_points=True,
+    )
+    snake_workflow._autofocus.run_smart_stack.return_value = (
+        True,
+        123,
+        mock_settings.smart_stack_params.images_to_save,
+    )
+
+    imaged, focus_height, image_count = snake_workflow.acquisition_routine(
+        mock_settings,
+        xyz_pos=(1, 2, 3),
+    )
+
+    assert imaged
+    assert image_count == 7
+
+
+def test_cchip_acquisition_returns_stack_image_count(cchip_workflow, mocker):
+    """Check cchip acquisition returns the number of images in the basic stack param."""
+    # Mocking for settings as above
+    mock_settings = mocker.Mock()
+    mock_settings.skip_background = True
+    mock_settings.stack_params = StackParams(
+        stack_dz=5,
+        images_to_save=7,
+        min_images_to_test=7,
+        save_on_failure=False,
+        check_turning_points=True,
+    )
+
+    imaged, focus_height, image_count = cchip_workflow.acquisition_routine(
+        mock_settings, xyz_pos=(1, 2, 3)
+    )
+
+    assert imaged
+    assert focus_height == 3
+    assert image_count == 7
 
 
 def test_histo_workflow_settings_ui(histo_workflow, mocker):
