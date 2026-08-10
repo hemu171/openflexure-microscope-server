@@ -25,7 +25,7 @@ dependencies = [
   "openflexure-stitching[libvips]==0.2.5",
   "pillow ~= 10.4",
   "anyio ~= 4.0",
-  "numpy ~= 2.2",
+  "numpy ~= 2.4.6",
   "scipy ~=1.14",
   "piexif",
   "pydantic", # Pydantic is not pinned to avoid conflicts with how LabThings pins pydantic
