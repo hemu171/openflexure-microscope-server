@@ -16,7 +16,7 @@
     @response="actionResponse"
     @error="modalError"
     @finished="actionFinished"
-    @action-button-modal-closed="actionModalClosed"
+    @action-modal-closed="actionModalClosed"
   />
 </template>
 
