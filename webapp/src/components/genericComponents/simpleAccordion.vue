@@ -19,6 +19,7 @@ export default {
       type: String,
       required: true,
     },
+    /* Set to true if the contents of the accordion are in a modified state.*/
     highlighted: {
       type: Boolean,
       default: false,
