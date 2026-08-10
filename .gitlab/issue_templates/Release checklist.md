@@ -44,8 +44,10 @@ This phase focuses on planning the release and, crucially, getting any major inf
 * [ ] **Deadline:** **UPSTREAM RELEASES**. Any of our repos/packages upstream of the OS and server should have a defined release, for this release to target.
     * [ ] Stitching Released
     * [ ] Final OS changes merged
+* [ ] **Test default frontend settings with frozen features** (eg scan settings)
 * [ ] **Communication:** Inform the team that all new feature work should target the *next* milestone.
 * [ ] **Final Server Repo Commit:** Create a (hopefully) final commit to the server before building the OS with the new version and updated changelog. This commit should include the following:
+    * [ ] **Adjusted default frontend settings if required** (eg scan settings)
     * [ ] Update version string in:
         * [ ] `pyproject.toml`
         * [ ] `test_version_strings.py`
