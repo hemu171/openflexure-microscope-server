@@ -16,13 +16,19 @@
   <server-specified-interface :elements="workflowSettings" @request-update="readSettings" />
   <ul uk-accordion="multiple: true">
     <li class="uk-open">
-      <a class="uk-accordion-title" href="#">Stitching Settings</a>
+      <a
+        class="uk-accordion-title"
+        :class="{ 'ofm-highlighted-title': stitchingSettingsChanged }"
+        href="#"
+        >Stitching Settings</a
+      >
       <div class="uk-accordion-content">
         <div class="uk-margin">
           <propertyControl
             thing-name="smart_scan"
             property-name="stitch_automatically"
             label="Automatically Stitch Images Together"
+            @changed="propertyChanged('stitch_automatically', $event)"
           />
         </div>
         <div class="uk-margin">
@@ -31,6 +37,7 @@
             thing-name="smart_scan"
             property-name="stitch_tiff"
             label="When Stitching, Produce a Pyramidal TIFF"
+            @changed="propertyChanged('stitch_tiff', $event)"
           />
         </div>
       </div>
@@ -57,7 +64,14 @@ export default {
       workflowSettings: [],
       workflowOptions: [],
       workflowReady: false,
+      stitchingChangedProperties: {},
     };
+  },
+
+  computed: {
+    stitchingSettingsChanged() {
+      return Object.values(this.stitchingChangedProperties).some(Boolean);
+    },
   },
 
   async created() {
@@ -87,6 +101,9 @@ export default {
       if (isVisible) {
         this.readSettings();
       }
+    },
+    propertyChanged(key, changed) {
+      this.stitchingChangedProperties[key] = changed;
     },
     async readSettings() {
       this.workflowName = await this.readThingProperty("smart_scan", "workflow_name");
@@ -121,4 +138,4 @@ export default {
 };
 </script>
 
-<style scoped></style>
+<style lang="less"></style>
