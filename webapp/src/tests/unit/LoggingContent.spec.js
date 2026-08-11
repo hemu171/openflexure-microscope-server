@@ -110,26 +110,67 @@ describe("Test LoggingContent.vue", () => {
   });
 
   // Test 3: Filter logging file information
-  it("filters logs based on the selected level", async () => {
+  it("shows warning and above groups by default", async () => {
     await wrapper.vm.updateLogs();
 
-    // Set filter to WARNING wait and compare expected length
-    wrapper.vm.filterLevel = "WARNING";
-    await wrapper.vm.$nextTick();
-    expect(wrapper.vm.filteredItems.length).toBe(5);
-    expect(wrapper.vm.filteredItems[0].level).toBe("WARNING");
+    expect(wrapper.vm.filterLevel).toBe("WARNING");
+    expect(wrapper.vm.filteredGroups).toHaveLength(5);
+  });
 
-    // Set filter to INFO wait and compare expected length
+  it("shows INFO and above groups when INFO is selected", async () => {
+    await wrapper.vm.updateLogs();
+
     wrapper.vm.filterLevel = "INFO";
     await wrapper.vm.$nextTick();
-    expect(wrapper.vm.filteredItems.length).toBe(113);
-    expect(wrapper.vm.filteredItems[0].level).toBe("INFO");
 
-    // Set filter to ERROR wait and compare expected length
+    expect(wrapper.vm.filteredGroups).toHaveLength(13);
+  });
+
+  it("shows all groups when DEBUG is selected", async () => {
+    await wrapper.vm.updateLogs();
+
+    wrapper.vm.filterLevel = "DEBUG";
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.filteredGroups).toHaveLength(13);
+  });
+
+  it("only shows errors when ERROR is selected", async () => {
+    await wrapper.vm.updateLogs();
+
     wrapper.vm.filterLevel = "ERROR";
     await wrapper.vm.$nextTick();
-    expect(wrapper.vm.filteredItems.length).toBe(1);
-    expect(wrapper.vm.filteredItems[0].level).toBe("ERROR");
+
+    expect(wrapper.vm.filteredGroups).toHaveLength(1);
+  });
+
+  it("shows no groups when CRITICAL is selected", async () => {
+    await wrapper.vm.updateLogs();
+
+    wrapper.vm.filterLevel = "CRITICAL";
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.filteredGroups).toHaveLength(0);
+  });
+
+  it("keeps the failed calibration group visible at ERROR level", async () => {
+    await wrapper.vm.updateLogs();
+
+    wrapper.vm.filterLevel = "ERROR";
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.filteredGroups[0].highestLevel).toBe("ERROR");
+    expect(wrapper.vm.filteredGroups[0].context).toBe(
+      "labthings_fastapi.things.camera_stage_mapping",
+    );
+  });
+
+  it("filters out INFO-only smart scan groups at WARNING level", async () => {
+    await wrapper.vm.updateLogs();
+
+    const warningGroups = wrapper.vm.filteredGroups;
+
+    expect(warningGroups.some((group) => group.level === "WARNING")).toBe(false);
   });
 
   // Test 4: Click buttons
