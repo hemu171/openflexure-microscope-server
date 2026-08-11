@@ -227,7 +227,7 @@ export default {
   font-size: 0.9rem;
 }
 
-// Fixed-width severity badge (DEBUG/INFO/WARNING/ERROR/CRITICAL) on each row
+// Fixed-width severity badge (INFO/WARNING/ERROR) on each row
 .log-level {
   font-size: 0.8rem;
   font-weight: 600;
