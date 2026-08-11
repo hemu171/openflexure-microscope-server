@@ -19,6 +19,8 @@
       <template v-if="!thumbnailOnly">
         <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
         <div class="button-container">
+          <!-- Scans require their own download buttons, as their logic works differently.
+          Scans can either download their entire ZIP, or just a JPEG from downloadURL -->
           <div v-if="itemData.card_type === 'Scan'" class="uk-button-group gallery-card-buttons">
             <action-button
               class="uk-width-1-2"
@@ -35,10 +37,17 @@
               class="uk-width-1-2"
               :button-primary="true"
               :is-disabled="!itemData.gallery_info.stitch_available"
-              :url="downloadStitchFile"
+              :url="downloadUrl"
               button-label="Download JPEG"
             />
           </div>
+          <EndpointButton
+            v-if="canDownload()"
+            class="uk-width-1"
+            :button-primary="true"
+            :url="downloadUrl"
+            button-label="Download"
+          />
           <button class="uk-button uk-button-default uk-width-1-1" @click="deleteItem">
             Delete
           </button>
@@ -47,7 +56,7 @@
           impossible to close -->
           <template v-if="itemData.card_type === 'Scan'">
             <action-button
-              v-if="canStitch(itemData.gallery_info)"
+              v-if="canStitch()"
               submit-label="Stitch Images"
               thing="smart_scan"
               action="stitch_scan"
@@ -58,14 +67,14 @@
               @error="modalError"
               @action-modal-closed="stitchFinished"
             />
-            <button
-              v-if="itemData.gallery_info.dzi"
-              class="uk-button uk-button-default uk-width-1-1"
-              @click="requestViewer"
-            >
-              Show Stitched Scan
-            </button>
           </template>
+          <button
+            v-if="canView()"
+            class="uk-button uk-button-default uk-width-1-1"
+            @click="requestViewer"
+          >
+            View
+          </button>
         </div>
         <div class="item-info">
           <ul>
@@ -134,11 +143,16 @@ export default {
 
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
-    downloadStitchFile() {
-      return `${this.baseUri}/data/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
+    dataUri() {
+      return `${this.baseUri}/data/`;
+    },
+    downloadUrl() {
+      if (this.itemData.card_type === "Scan")
+        return `${this.dataUri}/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
+      return `${this.dataUri}/${this.itemData.path}`;
     },
     thumbnailPath() {
-      return `${this.baseUri}/data/${this.itemData.thumbnail_source}`;
+      return `${this.dataUri}/${this.itemData.thumbnail_source}`;
     },
     /**
      * Return True if there is a viewer available for this card's data.
@@ -170,11 +184,19 @@ export default {
         if (e) this.modalError(e);
       }
     },
-    canStitch(info) {
+    canDownload() {
+      // Returns true if not a scan, as scans have their own buttons.
+      return this.itemData.card_type !== "Scan";
+    },
+    canStitch() {
       return (
-        (!info.stitch_available && info.number_of_images > 1) ||
-        (info.stitch_available && !info.dzi)
+        (!this.itemData.stitch_available && this.itemData.number_of_images > 1) ||
+        (this.itemData.stitch_available && !this.itemData.dzi)
       );
+    },
+    canView() {
+      if (this.itemData.card_type !== "Scan") return true;
+      return Boolean(this.itemData.gallery_info.dzi);
     },
     async downloadZipFile(response) {
       const scan_name = response.input.scan_name;
