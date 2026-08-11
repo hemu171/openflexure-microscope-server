@@ -120,6 +120,22 @@ def retrieve_log_from_file() -> PlainTextResponse:
         ) from e
 
 
+class InvocationIdFormatter(logging.Formatter):
+    """A formatter that annotates records with an invocation ID string.
+
+    This only adds ``invocation_id_str`` for use in the format string; unlike
+    ``OFMLogFileFormatter`` it does not rename ``uvicorn.error`` records.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        """Compute invocation_id_str from the record before formatting."""
+        invocation_id = getattr(record, "invocation_id", None)
+        record.invocation_id_str = (
+            f" [invocation:{invocation_id}]" if invocation_id else ""
+        )
+        return super().format(record)
+
+
 class OFMLogFileFormatter(logging.Formatter):
     """The formatter used for the OpenFlexure Microscope Server log file.
 
@@ -146,7 +162,7 @@ class OFMLogFileFormatter(logging.Formatter):
 
 
 class OFMHandler(logging.Handler):
-    """A logging.Handler that stores the most recent logs for access by the server."""
+    """A logging.Handler that stores the most recent logs for access by the server and GUI."""
 
     def __init__(self, level: int = logging.INFO, max_logs: int = 250) -> None:
         """Initialise the handler with a set logging level and message buffer size.
