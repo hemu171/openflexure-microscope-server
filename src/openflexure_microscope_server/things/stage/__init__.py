@@ -338,7 +338,7 @@ class BaseStage(lt.Thing):
     def _backlash_state_after_move(
         self, move: Mapping[str, int], axes_to_check: tuple[str, ...]
     ) -> Mapping[str, float]:
-        """Return the backash state after a given move.
+        """Return the backlash state after a given move.
 
         This is used to determine if a correction is to be applied, so it is not clipped
         to the 0-1 range.
@@ -349,9 +349,9 @@ class BaseStage(lt.Thing):
                 # If an axis has no backlash then it is always engaged so return 1.
                 state[ax] = 1.0
             else:
-                # Calculated the size of the movement relative to the correction.
+                # Calculate the size of the movement relative to the correction.
                 move_rel_to_correction = move[ax] / self.backlash_steps[ax]
-                # Apply coorection
+                # Apply correction
                 state[ax] = self._backlash_state[ax] + move_rel_to_correction
         return state
 
