@@ -97,7 +97,7 @@ export default {
       currentPage: 1,
       maxitems: 10,
       allLevels: ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-      filterLevel: "WARNING",
+      filterLevel: "INFO",
     };
   },
 
