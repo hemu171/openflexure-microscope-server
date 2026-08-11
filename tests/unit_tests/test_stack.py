@@ -374,7 +374,7 @@ def test_run_smart_stack(pass_on, histo_scan_workflow, autofocus_thing, mocker):
     autofocus_thing.looping_autofocus = mocker.Mock()
 
     # Run it
-    success, final_z = autofocus_thing.run_smart_stack(
+    success, final_z, image_count = autofocus_thing.run_smart_stack(
         stack_parameters=scan_settings.smart_stack_params,
         capture_parameters=scan_settings.capture_params,
         autofocus_parameters=scan_settings.autofocus_params,
@@ -384,6 +384,7 @@ def test_run_smart_stack(pass_on, histo_scan_workflow, autofocus_thing, mocker):
     assert success == (pass_on <= scan_settings.smart_stack_params.max_attempts)
     # Final z is the one from the id returned by the stack "pick_me"
     assert final_z == 555
+    assert image_count == (1 if pass_on < 4 else 0)
 
     # smart_z_stack should run up until the time it passes. Running no more than
     # max_attempts
