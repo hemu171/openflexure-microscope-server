@@ -110,20 +110,19 @@ describe("Test LoggingContent.vue", () => {
   });
 
   // Test 3: Filter logging file information
-  it("shows warning and above groups by default", async () => {
+  it("shows info and above groups by default", async () => {
     await wrapper.vm.updateLogs();
+    expect(wrapper.vm.filterLevel).toBe("INFO");
+    expect(wrapper.vm.filteredGroups).toHaveLength(13);
+  });
+  it("shows WARNING and above groups when WARNING is selected", async () => {
+    await wrapper.vm.updateLogs();
+
+    wrapper.vm.filterLevel = "WARNING";
+    await wrapper.vm.$nextTick();
 
     expect(wrapper.vm.filterLevel).toBe("WARNING");
     expect(wrapper.vm.filteredGroups).toHaveLength(5);
-  });
-
-  it("shows INFO and above groups when INFO is selected", async () => {
-    await wrapper.vm.updateLogs();
-
-    wrapper.vm.filterLevel = "INFO";
-    await wrapper.vm.$nextTick();
-
-    expect(wrapper.vm.filteredGroups).toHaveLength(13);
   });
 
   it("shows all groups when DEBUG is selected", async () => {
