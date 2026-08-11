@@ -10,6 +10,7 @@
       class="uk-align-center uk-margin-remove-bottom"
       :src="streamImgUri"
       alt="Stream"
+      @load="updateStreamAspectRatio"
       @dblclick="clickMonitor"
     />
 
@@ -235,6 +236,15 @@ export default {
 
       this.displaySize = elementSize;
       this.displayPosition = elementPositionOnDisplay;
+    },
+    updateStreamAspectRatio(event) {
+      if (!this.store.cameraStreamAspectRatio) {
+        const img = event.target;
+
+        if (img && img.naturalWidth > 1 && img.naturalHeight > 1) {
+          this.store.setCameraStreamAspectRatio(img.naturalWidth, img.naturalHeight);
+        }
+      }
     },
   },
 };
