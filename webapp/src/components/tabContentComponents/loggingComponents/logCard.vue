@@ -52,6 +52,8 @@
 </template>
 
 <script>
+import { formatKey } from "@/js_utils/formatter.mjs";
+
 export default {
   name: "LogCard",
 
@@ -78,9 +80,9 @@ export default {
     },
     // Get the group title as the last part of the logger supplying the message
     groupTitle() {
-      if (!this.group.context) return "Log";
+      if (!this.group.context || !this.group.invocationId) return "Device";
       const parts = this.group.context.split(".");
-      return parts[parts.length - 1];
+      return formatKey(parts[parts.length - 1]);
     },
     reversedLogs() {
       return [...this.group.logs].reverse();
