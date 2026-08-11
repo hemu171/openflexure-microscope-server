@@ -8,7 +8,11 @@
         uk-close
         @click.stop.prevent="confirmClose"
       ></button>
-      <h2 class="uk-modal-title">Microscope Calibration</h2>
+      <template v-if="onWelcomePage">
+        <img src="/logo_colour_curves.svg" alt="OpenFlexure Microscope" />
+        <h1>Welcome to your microscope</h1>
+      </template>
+      <h2 v-else class="uk-modal-title">Microscope Calibration</h2>
 
       <component
         v-bind="currentTask.props"
@@ -44,6 +48,7 @@ export default {
   data: function () {
     return {
       isNeeded: undefined,
+      includeWelcome: false,
       availableCalibrationTasks: {},
       tasks: [],
       taskIndex: 0,
@@ -54,6 +59,9 @@ export default {
   },
 
   computed: {
+    onWelcomePage() {
+      return this.includeWelcome && this.taskIndex === 0;
+    },
     currentTask() {
       return this.tasks[this.taskIndex] || null;
     },
@@ -112,6 +120,8 @@ export default {
      * Create the calibration wizard task list dynamically.
      */
     create_task_list: function (thingsToCal, includeWelcome = true) {
+      //Set includeWelcome so it is possible to check if on the welcome page.
+      this.includeWelcome = includeWelcome;
       const tasks = [];
 
       // Optionally include the welcome screen
