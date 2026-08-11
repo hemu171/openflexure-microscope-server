@@ -19,6 +19,8 @@
       <template v-if="!thumbnailOnly">
         <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
         <div class="button-container">
+          <!-- Scans require their own download buttons, as their logic works differently.
+          Scans can either download their entire ZIP, or just a JPEG from downloadURL -->
           <div v-if="itemData.card_type === 'Scan'" class="uk-button-group gallery-card-buttons">
             <action-button
               class="uk-width-1-2"
@@ -141,13 +143,16 @@ export default {
 
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
+    dataUri() {
+      return `${this.baseUri}/data/`;
+    },
     downloadUrl() {
       if (this.itemData.card_type === "Scan")
-        return `${this.baseUri}/data/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
-      return `${this.baseUri}/data/${this.itemData.path}`;
+        return `${this.dataUri}/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
+      return `${this.dataUri}/${this.itemData.path}`;
     },
     thumbnailPath() {
-      return `${this.baseUri}/data/${this.itemData.thumbnail_source}`;
+      return `${this.dataUri}/${this.itemData.thumbnail_source}`;
     },
     /**
      * Return True if there is a viewer available for this card's data.
@@ -180,7 +185,7 @@ export default {
       }
     },
     canDownload() {
-      // Everything that is not a scan can download. Scans have their own buttons.
+      // Returns true if not a scan, as scans have their own buttons.
       return this.itemData.card_type !== "Scan";
     },
     canStitch() {
