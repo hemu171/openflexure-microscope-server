@@ -32,7 +32,7 @@
 <script>
 import singleStepTask from "./calibrationWizardComponents/singleStepTask.vue";
 import welcomeStep from "./calibrationWizardComponents/welcomeStep.vue";
-import zMotorCalibrationTask from "./calibrationWizardComponents/zMotorCalibrationTask.vue";
+import zMotorDirectionStep from "./calibrationWizardComponents/zMotorDirectionStep.vue";
 import cameraCalibrationTask from "./calibrationWizardComponents/cameraCalibrationTask.vue";
 import cameraStageMappingTask from "./calibrationWizardComponents/cameraStageMappingTask.vue";
 import finalStep from "./calibrationWizardComponents/finalStep.vue";
@@ -77,9 +77,18 @@ export default {
     this.$refs["calibrationModalEl"].addEventListener("hidden", this.onHide);
     // Check which Things are available on mount.
     const allCalibrationTasks = {
-      stage: markRaw(zMotorCalibrationTask),
-      camera: markRaw(cameraCalibrationTask),
-      camera_stage_mapping: markRaw(cameraStageMappingTask),
+      stage: {
+        component: markRaw(singleStepTask),
+        props: { stepComponent: zMotorDirectionStep },
+      },
+      camera: {
+        component: markRaw(cameraCalibrationTask),
+        props: {},
+      },
+      camera_stage_mapping: {
+        component: markRaw(cameraStageMappingTask),
+        props: {},
+      },
     };
     this.availableCalibrationTasks = Object.fromEntries(
       Object.entries(allCalibrationTasks).filter(([thing]) => this.thingAvailable(thing)),
@@ -107,7 +116,6 @@ export default {
           }
         }
       }
-
       return needsCalibration;
     },
 
@@ -134,8 +142,7 @@ export default {
 
       // Add calibration task for each thing
       for (const thing of thingsToCal) {
-        const taskComponent = this.availableCalibrationTasks[thing];
-        tasks.push({ component: markRaw(taskComponent), props: {} });
+        tasks.push(this.availableCalibrationTasks[thing]);
       }
 
       // Always include the final step
