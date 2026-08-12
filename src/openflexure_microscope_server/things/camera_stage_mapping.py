@@ -42,6 +42,13 @@ class MappingError(RuntimeError):
     """Failure during the Camera Stage Mapping procedure."""
 
 
+def _csm_matrix_to_string(mat: np.ndarray) -> str:
+    return (
+        f"[[{round(mat[0, 0], 2)}, {round(mat[0, 1], 2)},],"
+        f"[{round(mat[1, 0], 2)}, {round(mat[1, 1], 2)}]]"
+    )
+
+
 class CameraStageMapper(OFMThing):
     """A Thing to manage mapping between image and stage coordinates.
 
@@ -71,6 +78,43 @@ class CameraStageMapper(OFMThing):
         # Strictly typed definitions to iterate over for MyPys sake.
         axes: tuple[Literal["x", "y"], ...] = ("y", "x")
         for axis in axes:
+            cal_data |= self._measure_single_axis(
+                axis,
+                target_movement_px=target_movement_px,
+                starting_position=starting_position,
+            )
+
+        # If the data was collected always save it even if there is an error in fitting
+        try:
+            # Fit all the results
+            self.logger.info("Fitting all data")
+            csm_matrix_np, backlash = self._fit_all_csm_runs(cal_data)
+
+            self.logger.info(f"Estimated backlash {backlash} steps")
+            self.logger.info(f"CSM matrix is {_csm_matrix_to_string(csm_matrix_np)}.")
+
+            csm_matrix = csm_matrix_np.tolist()
+            cal_data["csm_matrix"] = csm_matrix
+            cal_data["backlash"] = backlash
+        finally:
+            timestamp = self._write_csm_data_to_disk(cal_data)
+
+        # Save settings if successfully fitted.
+        self.image_to_stage_displacement_matrix = csm_matrix
+        self.image_resolution = image_resolution
+        # Data is saved on an error, but the timestamp isn't updated.
+        self.last_cal_timestamp = timestamp
+
+    def _measure_single_axis(
+        self,
+        axis: Literal["x", "y"],
+        *,
+        target_movement_px: int,
+        starting_position: Mapping[str, int],
+    ) -> dict[str, Any]:
+        """Measure a single axis, and return the measurement data in a dictionary."""
+        cal_data: dict[str, Any] = {}
+        try:
             self.logger.info(f"Measuring {axis} axis")
             # First using increasing steps to find motion
             self.logger.info("Moving until motion is detected")
@@ -102,36 +146,11 @@ class CameraStageMapper(OFMThing):
                         "cam_offsets": cam_offsets,
                     }
                 )
-
+        finally:
             self._stage.move_absolute(
                 **starting_position, block_cancellation=True, backlash_compensation=None
             )
-
-        # If the data was collected always save it even if there is an error in fitting
-        try:
-            # Fit all the results
-            self.logger.info("Fitting all data")
-            csm_matrix_np, backlash = self._fit_all_csm_runs(cal_data)
-            csm_matrix = csm_matrix_np.tolist()
-
-            csm_as_string = (
-                f"[{round(csm_matrix[0][0], 2)}, {round(csm_matrix[0][1], 2)},],"
-                f"[{round(csm_matrix[1][0], 2)}, {round(csm_matrix[1][1], 2)}]"
-            )
-
-            self.logger.info(f"Estimated backlash {backlash} steps")
-            self.logger.info(f"CSM matrix is {csm_as_string}.")
-
-            cal_data["csm_matrix"] = csm_matrix
-            cal_data["backlash"] = backlash
-        finally:
-            timestamp = self._write_csm_data_to_disk(cal_data)
-
-        # Save settings if successfully fitted.
-        self.image_to_stage_displacement_matrix = csm_matrix
-        self.image_resolution = image_resolution
-        # Data is saved on an error, but the timestamp isn't updated.
-        self.last_cal_timestamp = timestamp
+        return cal_data
 
     def _write_csm_data_to_disk(self, data: dict[str, Any]) -> str:
         """Write the CSM data to disk and return the timestamp."""
@@ -148,6 +167,11 @@ class CameraStageMapper(OFMThing):
 
         :return: Two lists, One of absolute x positions and camera .
         """
+        is_sample, _bg_message = self._cam.image_is_sample()
+        if not is_sample:
+            raise MappingError(
+                "No sample detected. Camera stage mapping requires a sample."
+            )
         stage_pos = [self._stage.get_xyz_position()]
         cam_pos = [(0.0, 0.0)]
 
@@ -279,6 +303,7 @@ class CameraStageMapper(OFMThing):
         # The backlash for the lowest standard error fit.
         backlash = abs(backlashes[np.argmin(errs)])
         points_to_remove = int(np.ceil(abs(backlash / (stage_pos[1] - stage_pos[0]))))
+        # If the standard error of the residuals is above 5 pixels raise an error.
         if np.min(errs) > 5:
             raise MappingError("Large residuals detected during fitting stage motion.")
         return float(backlash), points_to_remove
