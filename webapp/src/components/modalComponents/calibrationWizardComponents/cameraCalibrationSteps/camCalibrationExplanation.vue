@@ -1,7 +1,7 @@
 <template>
   <div>
     <p>
-      <b> Before starting camera calibration: </b>
+      <b> Before continuing camera calibration: </b>
     </p>
     <p>Insert a slide with some empty areas within the coverslip.</p>
     <p>Centre the objective over an empty area within the coverslip.</p>
