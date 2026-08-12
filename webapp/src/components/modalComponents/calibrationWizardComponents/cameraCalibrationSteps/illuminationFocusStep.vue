@@ -2,7 +2,7 @@
   <stepTemplateWithStream>
     <div>
       <p><b>Focusing the illumination</b></p>
-      <p><b>If not:</b></p>
+      <p>To adjust illumination focus:</p>
       <ul class="uk-list uk-list-bullet">
         <li>Loosen the thumbscrew on the condenser.</li>
         <li>
