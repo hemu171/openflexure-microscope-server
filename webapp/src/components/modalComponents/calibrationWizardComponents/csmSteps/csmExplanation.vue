@@ -8,6 +8,7 @@
       <li>Add a sample with dense features to the microscope.</li>
       <li>Ensure the sample is reasonably well centered on the microscope.</li>
     </ul>
+    <img src="/calibration_images/view-sample.svg" alt="View sample" />
   </div>
 </template>
 
