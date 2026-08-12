@@ -18,6 +18,7 @@ skip = node_modules,
        *.egg-info,
        src/tests/unit,
        ./webapp/coverage/*,
+       *.svg,
 
 regex = [a-zA-Z0-9\-'’]+
 ignore-words-list = fom, afterAll
