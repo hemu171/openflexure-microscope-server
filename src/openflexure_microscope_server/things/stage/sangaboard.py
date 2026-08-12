@@ -90,6 +90,11 @@ class SangaboardThing(BaseStage):
         """
         return not self.z_axis_calibrated
 
+    @lt.property
+    def can_calibrate(self) -> bool:
+        """Whether the Thing permits calibration."""
+        return True
+
     @lt.action
     def calibrate_z_direction(
         self, positive_motion: Literal["clockwise", "anti-clockwise"]

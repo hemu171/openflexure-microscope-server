@@ -465,6 +465,11 @@ class BaseCamera(OFMThing, ABC):
         return False
 
     @lt.property
+    def can_calibrate(self) -> bool:
+        """Whether the Thing permits calibration."""
+        return True
+
+    @lt.property
     def streaming_modes(self) -> Mapping[str, StreamingMode]:
         """Modes the camera can stream in."""
         return {
