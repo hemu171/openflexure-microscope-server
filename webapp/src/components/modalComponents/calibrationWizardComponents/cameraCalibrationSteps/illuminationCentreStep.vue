@@ -1,33 +1,35 @@
 <template>
   <stepTemplateWithStream>
-    <div>
-      <p>Look at the microscope stream below. Is the light <b>centred</b> in the stream?</p>
-      <p><b>If not:</b></p>
-      <ul class="uk-list uk-list-bullet">
-        <li>Loosen the screws at the bottom of the illumination column.</li>
-        <li>Move the illumination horizontally to centre the light in the stream.</li>
-        <li>Tighten the screws, taking care not move the illumination.</li>
-      </ul>
-
-      <p v-if="showResetCalButton">
+    <div v-if="showResetCalButton">
+      <p>
         <strong>
           <i>
             The camera is calibrated. Aligning illumination is easier if you reset calibration.
           </i>
         </strong>
-        <br />
-        <action-button
-          :button-primary="true"
-          :can-terminate="false"
-          thing="camera"
-          action="reset_lens_shading"
-          submit-label="Reset Calibration"
-          @error="modalError"
-          @finished="checkCalibrationState"
-        />
       </p>
+      <action-button
+        :button-primary="true"
+        :can-terminate="false"
+        thing="camera"
+        action="reset_lens_shading"
+        submit-label="Reset Calibration"
+        @error="modalError"
+        @finished="checkCalibrationState"
+      />
     </div>
-    <template v-if="canAdjustExposure" #below-stream>
+    <template v-else>
+      <div>
+        <p>Look at the microscope stream below. Is the light <b>centred</b> in the stream?</p>
+        <p><b>If not:</b></p>
+        <ul class="uk-list uk-list-bullet">
+          <li>Loosen the screws at the bottom of the illumination column.</li>
+          <li>Move the illumination horizontally to centre the light in the stream.</li>
+          <li>Tighten the screws, taking care not move the illumination.</li>
+        </ul>
+      </div>
+    </template>
+    <template v-if="canAdjustExposure && !showResetCalButton" #below-stream>
       <div class="uk-flex uk-flex-center uk-margin-top">
         If the image is either too dark or too bright to see broad spot in the stream, then adjust
         the exposure with the buttons below.
