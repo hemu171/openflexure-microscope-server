@@ -29,7 +29,7 @@
     </template>
     <template v-if="canAdjustExposure && !showResetCalButton" #below-stream>
       <div class="uk-flex uk-flex-center uk-margin-top">
-        If the image is either too dark or too bright to see broad spot in the stream, then adjust
+        If the image is either too dark or too bright to see the diffuse spot in the stream, adjust
         the exposure with the buttons below.
       </div>
       <div class="uk-flex uk-flex-center uk-flex-middle button-gap">
