@@ -190,8 +190,9 @@ export default {
     },
     canStitch() {
       return (
-        (!this.itemData.stitch_available && this.itemData.number_of_images > 1) ||
-        (this.itemData.stitch_available && !this.itemData.dzi)
+        (!this.itemData.gallery_info.stitch_available &&
+          this.itemData.gallery_info.number_of_images > 1) ||
+        (this.itemData.gallery_info.stitch_available && !this.itemData.gallery_info.dzi)
       );
     },
     canView() {
