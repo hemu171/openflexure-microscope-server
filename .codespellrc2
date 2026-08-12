@@ -22,6 +22,7 @@ skip = node_modules,
        CHANGELOG.md,
        ./webapp/src/tests/fixtures/*,
        ./webapp/coverage/*,
+       *.svg,
 
 # Ignores split by |
 # Ignore hexadecimal numbers preceded by #
