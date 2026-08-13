@@ -1,6 +1,9 @@
 <template>
   <div>
-    <p>Look at the exposed z gear from above while holding the <b>Turn z motor</b> button.</p>
+    <ul class="uk-list uk-list-bullet">
+      <li>Look at the exposed z gear from above.</li>
+      <li>Press and hold the <b>Turn z motor</b> button to see the gear turn.</li>
+    </ul>
     <div class="uk-margin uk-flex uk-flex-center">
       <button
         class="uk-button uk-button-primary jog-z-btn"
@@ -18,7 +21,7 @@
       <!-- Anti-clockwise column -->
       <div class="uk-width-1-2 dir-option">
         <img
-          src="/direction_AC.png"
+          src="/calibration_images/direction_AC.png"
           alt="Anti-clockwise"
           class="dir-image clickable"
           @click="reportDirection('anti-clockwise')"
@@ -36,7 +39,7 @@
       <!-- Clockwise column -->
       <div class="uk-width-1-2 dir-option">
         <img
-          src="/direction_CW.png"
+          src="/calibration_images/direction_CW.png"
           alt="Clockwise"
           class="dir-image clickable"
           @click="reportDirection('clockwise')"
