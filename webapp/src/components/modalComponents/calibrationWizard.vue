@@ -8,7 +8,11 @@
         uk-close
         @click.stop.prevent="confirmClose"
       ></button>
-      <h2 class="uk-modal-title">Microscope Calibration</h2>
+      <template v-if="onWelcomePage">
+        <img src="/logo_colour_curves.svg" alt="OpenFlexure Microscope" />
+        <h1>Welcome to your microscope</h1>
+      </template>
+      <h2 v-else class="uk-modal-title">Microscope Calibration</h2>
 
       <component
         v-bind="currentTask.props"
@@ -28,7 +32,7 @@
 <script>
 import singleStepTask from "./calibrationWizardComponents/singleStepTask.vue";
 import welcomeStep from "./calibrationWizardComponents/welcomeStep.vue";
-import zMotorCalibrationTask from "./calibrationWizardComponents/zMotorCalibrationTask.vue";
+import zMotorDirectionStep from "./calibrationWizardComponents/zMotorDirectionStep.vue";
 import cameraCalibrationTask from "./calibrationWizardComponents/cameraCalibrationTask.vue";
 import cameraStageMappingTask from "./calibrationWizardComponents/cameraStageMappingTask.vue";
 import finalStep from "./calibrationWizardComponents/finalStep.vue";
@@ -44,6 +48,7 @@ export default {
   data: function () {
     return {
       isNeeded: undefined,
+      includeWelcome: false,
       availableCalibrationTasks: {},
       tasks: [],
       taskIndex: 0,
@@ -54,6 +59,9 @@ export default {
   },
 
   computed: {
+    onWelcomePage() {
+      return this.includeWelcome && this.taskIndex === 0;
+    },
     currentTask() {
       return this.tasks[this.taskIndex] || null;
     },
@@ -69,9 +77,18 @@ export default {
     this.$refs["calibrationModalEl"].addEventListener("hidden", this.onHide);
     // Check which Things are available on mount.
     const allCalibrationTasks = {
-      stage: markRaw(zMotorCalibrationTask),
-      camera: markRaw(cameraCalibrationTask),
-      camera_stage_mapping: markRaw(cameraStageMappingTask),
+      stage: {
+        component: markRaw(singleStepTask),
+        props: { stepComponent: zMotorDirectionStep, title: "Stage Calibration" },
+      },
+      camera: {
+        component: markRaw(cameraCalibrationTask),
+        props: {},
+      },
+      camera_stage_mapping: {
+        component: markRaw(cameraStageMappingTask),
+        props: {},
+      },
     };
     this.availableCalibrationTasks = Object.fromEntries(
       Object.entries(allCalibrationTasks).filter(([thing]) => this.thingAvailable(thing)),
@@ -99,7 +116,6 @@ export default {
           }
         }
       }
-
       return needsCalibration;
     },
 
@@ -112,6 +128,8 @@ export default {
      * Create the calibration wizard task list dynamically.
      */
     create_task_list: function (thingsToCal, includeWelcome = true) {
+      //Set includeWelcome so it is possible to check if on the welcome page.
+      this.includeWelcome = includeWelcome;
       const tasks = [];
 
       // Optionally include the welcome screen
@@ -124,8 +142,7 @@ export default {
 
       // Add calibration task for each thing
       for (const thing of thingsToCal) {
-        const taskComponent = this.availableCalibrationTasks[thing];
-        tasks.push({ component: markRaw(taskComponent), props: {} });
+        tasks.push(this.availableCalibrationTasks[thing]);
       }
 
       // Always include the final step
