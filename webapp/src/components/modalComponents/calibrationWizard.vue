@@ -65,7 +65,7 @@ export default {
     },
   },
 
-  mounted() {
+  async mounted() {
     this.$refs["calibrationModalEl"].addEventListener("hidden", this.onHide);
     // Check which Things are available on mount.
     const allCalibrationTasks = {
@@ -73,9 +73,26 @@ export default {
       camera: markRaw(cameraCalibrationTask),
       camera_stage_mapping: markRaw(cameraStageMappingTask),
     };
-    this.availableCalibrationTasks = Object.fromEntries(
+
+    // Determine which calibration Things are available and can calibrate.
+    const availableTasks = Object.fromEntries(
       Object.entries(allCalibrationTasks).filter(([thing]) => this.thingAvailable(thing)),
     );
+
+    // Only retain Things that can actually be calibrated.
+    const calibratableTasks = {};
+
+    for (const [thing, taskComponent] of Object.entries(availableTasks)) {
+      const canCalibrate = this.thingPropertyAvailable(thing, "can_calibrate")
+        ? await this.readThingProperty(thing, "can_calibrate")
+        : true;
+
+      if (canCalibrate) {
+        calibratableTasks[thing] = taskComponent;
+      }
+    }
+
+    this.availableCalibrationTasks = calibratableTasks;
   },
 
   methods: {
@@ -101,28 +118,6 @@ export default {
       }
 
       return needsCalibration;
-    },
-
-    /**
-     * Given a list of Thing names, return only those that are calibratable —
-     * i.e. whose `can_calibrate` property is not explicitly False.
-     *
-     * Things that don't expose the `can_calibrate` property at all are
-     * assumed calibratable.
-     */
-    async filterCalibratable(thingNames) {
-      const calibratable = [];
-
-      for (const name of thingNames) {
-        const canCalibrate = this.thingPropertyAvailable(name, "can_calibrate")
-          ? await this.readThingProperty(name, "can_calibrate")
-          : true;
-        if (canCalibrate) {
-          calibratable.push(name);
-        }
-      }
-
-      return calibratable;
     },
 
     resetData: function () {
@@ -176,12 +171,11 @@ export default {
     },
 
     // Forces modal to show on button press
-    force_show: async function () {
+    force_show: function () {
       const allThings = Object.keys(this.availableCalibrationTasks);
-      const calibratableThings = await this.filterCalibratable(allThings);
 
       this.resetData();
-      this.create_task_list(calibratableThings, false);
+      this.create_task_list(allThings, false);
       this.show();
     },
 
