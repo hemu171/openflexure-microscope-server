@@ -254,6 +254,11 @@ class CameraStageMapper(lt.Thing):
             )
         return self.image_to_stage_displacement_matrix
 
+    @lt.property
+    def can_calibrate(self) -> bool:
+        """Whether the Thing permits calibration."""
+        return True
+
     @lt.action
     def move_in_image_coordinates(self, x: float, y: float) -> None:
         """Move by a given number of pixels on the camera.

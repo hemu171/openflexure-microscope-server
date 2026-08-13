@@ -175,6 +175,11 @@ class BaseStage(lt.Thing):
         """
         return False
 
+    @lt.property
+    def can_calibrate(self) -> bool:
+        """Whether the Thing permits calibration."""
+        return False
+
     def update_position(self) -> None:
         """Update the position property from the stage."""
         # Copy the position before the move.

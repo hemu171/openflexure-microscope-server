@@ -103,6 +103,28 @@ export default {
       return needsCalibration;
     },
 
+    /**
+     * Given a list of Thing names, return only those that are calibratable —
+     * i.e. whose `can_calibrate` property is not explicitly False.
+     *
+     * Things that don't expose the `can_calibrate` property at all are
+     * assumed calibratable.
+     */
+    async filterCalibratable(thingNames) {
+      const calibratable = [];
+
+      for (const name of thingNames) {
+        const canCalibrate = this.thingPropertyAvailable(name, "can_calibrate")
+          ? await this.readThingProperty(name, "can_calibrate")
+          : true;
+        if (canCalibrate) {
+          calibratable.push(name);
+        }
+      }
+
+      return calibratable;
+    },
+
     resetData: function () {
       this.movingBackward = false;
       this.taskIndex = 0;
@@ -154,11 +176,12 @@ export default {
     },
 
     // Forces modal to show on button press
-    force_show: function () {
+    force_show: async function () {
       const allThings = Object.keys(this.availableCalibrationTasks);
+      const calibratableThings = await this.filterCalibratable(allThings);
 
       this.resetData();
-      this.create_task_list(allThings, false);
+      this.create_task_list(calibratableThings, false);
       this.show();
     },
 
