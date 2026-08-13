@@ -21,7 +21,7 @@
         <p>Look at the microscope stream below. Is the light <b>centred</b> in the stream?</p>
         <p><b>If not:</b></p>
         <ul class="uk-list uk-list-bullet">
-          <li>Loosen the screws at the bottom of the illumination column.</li>
+          <li>Loosen the screws at the bottom of the illumination dovetail.</li>
           <li>Move the illumination horizontally to centre the light in the stream.</li>
           <li>Tighten the screws, taking care not move the illumination.</li>
         </ul>

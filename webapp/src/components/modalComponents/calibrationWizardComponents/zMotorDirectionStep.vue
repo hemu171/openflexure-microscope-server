@@ -1,6 +1,9 @@
 <template>
   <div>
-    <p>Look at the exposed z gear from above while holding the <b>Turn z motor</b> button.</p>
+    <ul class="uk-list uk-list-bullet">
+      <li>Look at the exposed z gear from above.</li>
+      <li>Press and hold the <b>Turn z motor</b> button to see the gear turn.</li>
+    </ul>
     <div class="uk-margin uk-flex uk-flex-center">
       <button
         class="uk-button uk-button-primary jog-z-btn"
