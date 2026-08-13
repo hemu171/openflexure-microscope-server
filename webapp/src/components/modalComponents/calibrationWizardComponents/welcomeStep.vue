@@ -3,7 +3,7 @@
     <h4 class="cal-missing">Some important microscope calibration data is currently missing.</h4>
     <p>
       Your microscope will still function, however some functionality will be limited, and image
-      quality will likely suffer.
+      quality will suffer.
     </p>
     <p>
       <b>Click Next to begin microscope calibration.</b>

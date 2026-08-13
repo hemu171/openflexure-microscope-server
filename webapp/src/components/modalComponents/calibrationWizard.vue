@@ -79,7 +79,7 @@ export default {
     const allCalibrationTasks = {
       stage: {
         component: markRaw(singleStepTask),
-        props: { stepComponent: zMotorDirectionStep },
+        props: { stepComponent: zMotorDirectionStep, title: "Stage Calibration" },
       },
       camera: {
         component: markRaw(cameraCalibrationTask),
