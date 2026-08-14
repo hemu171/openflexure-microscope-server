@@ -3,9 +3,6 @@
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import path from "path";
-import { playwright } from "@vitest/browser-playwright";
-
-const isVisual = process.env.VISUAL_MODE === "true";
 
 export default defineConfig({
   plugins: [
@@ -40,7 +37,7 @@ export default defineConfig({
     // Coverage analysis tools setup
     coverage: {
       enabled: true,
-      provider: "istanbul",
+      provider: "v8",
       clean: true,
       cleanOnStart: true,
       // text gives output on STOUT and html creates an artifact
@@ -60,6 +57,7 @@ export default defineConfig({
         branches: 1,
       },
     },
+
     // Add largest component dependencies here
     // This chunks together the largest libraries to avoid recurrent parsing and loading
     // and increasing memory overhead. Good for CI.
@@ -74,17 +72,7 @@ export default defineConfig({
 
     // This is the package responsible for simulating the DOM the other option is JSDOM
     // Happy-dom is the most efficient in memory and its future proof for later node versions.
-    // If in browser mode use browser configuration bellow
-    environment: isVisual ? "node" : "happy-dom",
-    
-    // Open Chromium and renders the test visibly
-    browser: {
-      enabled: isVisual,
-      provider: playwright(),
-      instances: [
-        { browser: "firefox" } // This replaces `name: "chromium"`
-      ],
-    },
+    environment: "happy-dom",
 
     globals: true, // Probably good for Mixins
 
@@ -102,8 +90,8 @@ export default defineConfig({
   // and not the global vue if existing.
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
-      vue: path.resolve(__dirname, "./node_modules/vue"),
+      "@": path.resolve(import.meta.dirname, "./src"),
+      vue: path.resolve(import.meta.dirname, "./node_modules/vue"),
     },
   },
 });

@@ -3,6 +3,7 @@
  */
 
 import { vi, beforeEach, afterEach } from "vitest";
+import { config } from "@vue/test-utils";
 
 /**
  * @file: Global setup for unit tests.
@@ -12,6 +13,8 @@ import { vi, beforeEach, afterEach } from "vitest";
  * - Cleaning up the DOM and memory after each test to prevent leaks and ensure a fresh state for subsequent tests.
  * - Enforcing strict failure on any Vue warnings or console errors to maintain high code quality and catch issues early.
  */
+
+config.global.config.devtools = false;
 
 let consoleWarnWatchdog;
 let consoleErrorWatchdog;

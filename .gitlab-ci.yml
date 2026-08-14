@@ -254,6 +254,18 @@ integration_tests:
   # Don't report this coverage to in the Merge Request or combine with other
   # coverage.
 
+# Playwright UI Integration Tests //NOT optimized approach.
+webapp_playwright_integration:
+  stage: integration
+  extends: .rules_common
+  # Go back to the standard Node image you use for everything else
+  image: node:20
+  script:
+    - cd webapp
+    - npm ci
+    # Playwright automatically reads package.json and installs the correct version
+    - npx playwright install chromium --with-deps 
+    - npm run test:integration
 
 pages:
   needs:

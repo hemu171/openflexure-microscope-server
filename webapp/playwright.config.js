@@ -1,0 +1,20 @@
+import { defineConfig, devices } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "./src/tests/integration",
+  testMatch: "**/*.browser.js",
+
+  // Fail the build on CI if accidentally left test.only in the source code.
+  forbidOnly: !!process.env.CI,
+
+  // Opt out of parallel tests on CI to avoid server overload/flakiness,
+  // but keep them parallel locally for speed.
+  workers: process.env.CI ? 1 : undefined,
+
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
+});

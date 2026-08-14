@@ -5,8 +5,6 @@ import { setActivePinia } from "pinia";
 import axios from "axios";
 import realLogs from "../fixtures/realLog.json";
 import LoggingContent from "../../components/tabContentComponents/loggingContent.vue";
-import mockLogData from "../fixtures/realLog.txt?raw";
-
 
 // Mock Axios
 vi.mock("axios", () => {
@@ -75,14 +73,14 @@ describe("Test LoggingContent.vue", () => {
     if (wrapper) {
       wrapper.unmount(); // Clean up virtual DOM and memory bindings
     }
-    //setActivePinia(undefined);
+    setActivePinia(undefined);
     document.body.innerHTML = "";
 
-    // Safely check if the gc function exists on the universal globalThis object
-    if (typeof globalThis.gc === "function") {
-      globalThis.gc();
+    if (global.gc) {
+      global.gc(); // Forces V8 engine to immediately run Garbage Collection
     }
     vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   // Test 1: Render check, if things do exist in the page as intended
