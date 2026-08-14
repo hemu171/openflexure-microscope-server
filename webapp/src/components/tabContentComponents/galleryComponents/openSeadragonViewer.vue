@@ -103,17 +103,21 @@ export default {
       this.osdViewer = OpenSeaDragon({
         element: this.$refs.osdContainer,
         crossOriginPolicy: "Anonymous",
-        drawer: "auto",
+        drawer: "webgl",
         preserveViewport: false,
         buildPyramid: false,
         tileSources: this.src,
         showNavigationControl: false,
-        maxZoomPixelRatio: 2,
+        maxZoomPixelRatio: 4, // how far you can zoom in, as a ratio of pixel size
+        minZoomImageRatio: 0.7, // how far you can zoom out relative to the image
+        visibilityRatio: 0.2, // how much of the image must stay in viewport while panning
+        zoomPerScroll: 1.5, // how much to zoom in per scroll wheel
+        animationTime: 0.75, // speed up the animation time to make moving less floaty
         gestureSettingsMouse: {
           clickToZoom: false,
         },
-        imageLoaderLimit: 1,
-        maxImageCacheCount: 300,
+        imageLoaderLimit: 4,
+        maxImageCacheCount: 100,
         timeout: 30000,
       });
       // This detects if the OSD API has Context Recovery and enables it
