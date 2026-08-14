@@ -117,7 +117,7 @@ export default {
           clickToZoom: false,
         },
         imageLoaderLimit: 4,
-        maxImageCacheCount: 300,
+        maxImageCacheCount: 100,
         timeout: 30000,
       });
       // This detects if the OSD API has Context Recovery and enables it
