@@ -12,13 +12,15 @@
     @action-started-externally="startScanning"
   >
     <!-- MainView -->
-    <img
-      v-if="displayImageOnRight"
-      id="last-stitched-image"
-      class="image-fit"
-      :src="lastStitchedImage"
-    />
-    <streamDisplay v-else :stream-id="setStreamId" />
+    <div class="image-fit-wrapper">
+      <img
+        v-if="displayImageOnRight"
+        id="last-stitched-image"
+        class="image-fit"
+        :src="lastStitchedImage"
+      />
+      <streamDisplay v-else :stream-id="setStreamId" />
+    </div>
     <template #controls>
       <slideScanControls />
       <label class="uk-form-label" for="form-stacked-text">Sample ID</label>

@@ -46,9 +46,13 @@ component to set the `taskId` and `taskUrl` props back to `null`, returning the 
 mode.
 -->
 <template>
-  <div ref="actionTab" uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
-    <div class="control-component uk-padding-small">
-      <div v-if="!taskStarted" class="uk-padding-small">
+  <div
+    ref="actionTab"
+    uk-grid
+    class="uk-grid-collapse uk-height-1-1 uk-margin-remove uk-padding-remove"
+  >
+    <div class="control-component">
+      <div v-if="!taskStarted">
         <slot name="controls"></slot>
       </div>
       <div v-if="taskStarted">
