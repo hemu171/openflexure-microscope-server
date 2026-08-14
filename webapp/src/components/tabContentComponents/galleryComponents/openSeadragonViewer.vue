@@ -103,16 +103,18 @@ export default {
       this.osdViewer = OpenSeaDragon({
         element: this.$refs.osdContainer,
         crossOriginPolicy: "Anonymous",
-        drawer: "auto",
+        drawer: "webgl",
         preserveViewport: false,
         buildPyramid: false,
         tileSources: this.src,
         showNavigationControl: false,
-        maxZoomPixelRatio: 2,
+        maxZoomPixelRatio: 8,
+        minZoomImageRatio: 0.9, // how far you can zoom OUT relative to the image
+        visibilityRatio: 0.1, // how much of the image must stay in viewport while panning
         gestureSettingsMouse: {
           clickToZoom: false,
         },
-        imageLoaderLimit: 1,
+        imageLoaderLimit: 4,
         maxImageCacheCount: 300,
         timeout: 30000,
       });
