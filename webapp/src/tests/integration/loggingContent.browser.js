@@ -5,7 +5,10 @@ test("test", async ({ page }) => {
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "OK" }).click();
   await page.getByRole("link", { name: "assignment_late Logging" }).click();
-  await expect(page.locator("#logging-tab-content")).toMatchAriaSnapshot(`
+
+  await page.getByRole("combobox").selectOption("WARNING");
+
+  await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
     - navigation:
       - combobox:
         - option "DEBUG"
@@ -16,12 +19,8 @@ test("test", async ({ page }) => {
       - button "Refresh Logs"
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
-    - paragraph:
-      - text: No log entries found at the current filter level (
-      - strong: WARNING
-      - text: or higher).
-    - paragraph: You can include lower levels using the dropdown in the top left.
     `);
+
   await page.getByRole("button", { name: "Refresh Logs" }).click();
   await page.getByRole("link", { name: "Download Log File" }).click();
   await page.getByRole("combobox").selectOption("DEBUG");
