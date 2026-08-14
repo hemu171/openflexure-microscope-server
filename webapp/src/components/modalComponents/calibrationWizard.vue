@@ -73,7 +73,7 @@ export default {
     },
   },
 
-  mounted() {
+  async mounted() {
     this.$refs["calibrationModalEl"].addEventListener("hidden", this.onHide);
     // Check which Things are available on mount.
     const allCalibrationTasks = {
@@ -90,9 +90,25 @@ export default {
         props: {},
       },
     };
-    this.availableCalibrationTasks = Object.fromEntries(
+
+    // Determine which calibration Things are available and can calibrate.
+    const availableTasks = Object.fromEntries(
       Object.entries(allCalibrationTasks).filter(([thing]) => this.thingAvailable(thing)),
     );
+
+    // Only retain Things that can actually be calibrated.
+    const calibratableTasks = {};
+
+    for (const [thing, taskComponent] of Object.entries(availableTasks)) {
+      const properties = this.thingDescription(thing)?.properties ?? {};
+      const canCalibrate =
+        "can_calibrate" in properties ? await this.readThingProperty(thing, "can_calibrate") : true;
+      if (canCalibrate) {
+        calibratableTasks[thing] = taskComponent;
+      }
+    }
+
+    this.availableCalibrationTasks = calibratableTasks;
   },
 
   methods: {
@@ -109,7 +125,8 @@ export default {
       const calibrateableThings = Object.keys(this.availableCalibrationTasks);
 
       for (const name of calibrateableThings) {
-        if (this.thingPropertyAvailable(name, "calibration_required")) {
+        const properties = this.thingDescription(name)?.properties ?? {};
+        if ("calibration_required" in properties) {
           const thingNeedsCal = await this.readThingProperty(name, "calibration_required");
           if (thingNeedsCal) {
             needsCalibration.push(name);
