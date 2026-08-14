@@ -258,14 +258,30 @@ integration_tests:
 webapp_playwright_integration:
   stage: integration
   extends: .rules_common
-  # Go back to the standard Node image you use for everything else
-  image: node:20
+  image: mcr.microsoft.com/playwright:v1.62.1-jammy
   script:
+    - apt-get update && apt-get install -y python3 python3-pip python3-venv
+    
+    - python3 -m venv venv
+    - source venv/bin/activate
+    
+    # (Assuming the root of your repo contains the pyproject.toml / setup.py)
+    - pip install . 
+    
+    # Note: Ensure the path to ./ofm_config_simulation.json is correct relative to the repo root!
+    - openflexure-microscope-server --fallback -c ./ofm_config_simulation.json &
+    
     - cd webapp
     - npm ci
-    # Playwright automatically reads package.json and installs the correct version
-    - npx playwright install chromium --with-deps 
+    
+    - npx wait-on http://localhost:5000
+    
     - npm run test:integration
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - webapp/playwright-report/
 
 pages:
   needs:
