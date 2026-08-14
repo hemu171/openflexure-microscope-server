@@ -110,7 +110,9 @@ export default {
 
 <style scoped lang="less">
 .stream-display img {
-  text-align: center;
+  position: absolute;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   border: 1px solid #555;
 }
@@ -118,6 +120,9 @@ export default {
 .stream-display {
   width: 100%;
   height: 100%;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
 }
 
 .position-relative {
