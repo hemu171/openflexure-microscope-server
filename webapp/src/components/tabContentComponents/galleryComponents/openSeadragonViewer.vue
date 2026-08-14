@@ -109,8 +109,8 @@ export default {
         tileSources: this.src,
         showNavigationControl: false,
         maxZoomPixelRatio: 8,
-        minZoomImageRatio: 0.9,  // how far you can zoom OUT relative to the image
-        visibilityRatio: 0.1,    // how much of the image must stay in viewport while panning
+        minZoomImageRatio: 0.9, // how far you can zoom OUT relative to the image
+        visibilityRatio: 0.1, // how much of the image must stay in viewport while panning
         gestureSettingsMouse: {
           clickToZoom: false,
         },
