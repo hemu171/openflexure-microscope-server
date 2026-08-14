@@ -83,10 +83,9 @@ export default {
     const calibratableTasks = {};
 
     for (const [thing, taskComponent] of Object.entries(availableTasks)) {
-      const canCalibrate = this.thingPropertyAvailable(thing, "can_calibrate")
-        ? await this.readThingProperty(thing, "can_calibrate")
-        : true;
-
+      const properties = this.thingDescription(thing)?.properties ?? {};
+      const canCalibrate =
+        "can_calibrate" in properties ? await this.readThingProperty(thing, "can_calibrate") : true;
       if (canCalibrate) {
         calibratableTasks[thing] = taskComponent;
       }
@@ -109,7 +108,8 @@ export default {
       const calibrateableThings = Object.keys(this.availableCalibrationTasks);
 
       for (const name of calibrateableThings) {
-        if (this.thingPropertyAvailable(name, "calibration_required")) {
+        const properties = this.thingDescription(name)?.properties ?? {};
+        if ("calibration_required" in properties) {
           const thingNeedsCal = await this.readThingProperty(name, "calibration_required");
           if (thingNeedsCal) {
             needsCalibration.push(name);
