@@ -1,5 +1,12 @@
 <template>
   <div id="app" class="uk-height-1-1 uk-margin-remove uk-padding-remove" :class="handleTheme">
+    <div class="portrait-warning">
+      <div class="portrait-warning-content">
+        <span class="material-symbols-outlined rotate-device-icon"> screen_rotation </span>
+        <h2>Please rotate your device</h2>
+        <p>This app is designed to be used in landscape orientation.</p>
+      </div>
+    </div>
     <!-- this stops the app loading until setConnected is committed in the store, this means
      other components will not load until we have Thing Descriptions. -->
     <loadingContent v-if="!ready" />
@@ -398,5 +405,47 @@ html {
   border-color: #a00 !important;
   color: #a00 !important;
   cursor: not-allowed;
+}
+
+.portrait-warning {
+  display: none;
+}
+
+// a series of checks for a mobile phone
+// deliberately strict so we don't lock anyone out
+@media screen and (width <= 480px) and (orientation: portrait) and (hover: none) and (pointer: coarse) {
+  .portrait-warning {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    align-items: center;
+    justify-content: center;
+    background: #111;
+    color: white;
+    text-align: center;
+    padding: 30px;
+  }
+
+  .material-symbols-outlined.rotate-device-icon {
+    font-size: 64px;
+  }
+
+  .portrait-warning-content {
+    max-width: 320px;
+  }
+
+  .portrait-warning-icon {
+    font-size: 64px;
+    margin-bottom: 20px;
+  }
+
+  .portrait-warning h2 {
+    margin-bottom: 10px;
+  }
+
+  .portrait-warning p {
+    margin: 0;
+  }
 }
 </style>
