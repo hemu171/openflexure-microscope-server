@@ -14,7 +14,7 @@
         class="uk-button uk-button-primary dpad-btn"
         @pointerdown="jog($event, 0, 1, 0)"
         @pointerup="jogStop()"
-        @mouseLeave="jogStop()"
+        @pointercancel="jogStop()"
       >
         <span class="material-symbols-outlined sync-icon"> arrow_upward </span>
       </button>
