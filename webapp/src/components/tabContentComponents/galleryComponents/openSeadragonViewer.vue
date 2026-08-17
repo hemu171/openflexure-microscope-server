@@ -109,8 +109,6 @@ export default {
         tileSources: this.src,
         showNavigationControl: false,
         maxZoomPixelRatio: 4, // how far you can zoom in, as a ratio of pixel size
-        minZoomImageRatio: 0.7, // how far you can zoom out relative to the image
-        visibilityRatio: 0.5, // how much of the image must stay in viewport while panning
         zoomPerScroll: 1.5, // how much to zoom in per scroll wheel
         animationTime: 0.75, // speed up the animation time to make moving less floaty
         gestureSettingsMouse: {
