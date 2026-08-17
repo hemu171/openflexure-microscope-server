@@ -7,10 +7,12 @@
         </h2>
 
         <!-- Scan information -->
-        <span v-if="selectedItem.card_type === 'Scan'" class="scan-info">
-          {{ selectedItem.gallery_info.number_of_images }} images | Duration:
-          {{ formatDuration(selectedItem.gallery_info.duration) }}
-        </span>
+        <div class="scan-info">
+          <span v-if="selectedItem.card_type === 'Scan'">
+            {{ selectedItem.gallery_info.number_of_images }} images | Duration:
+            {{ formatDuration(selectedItem.gallery_info.duration) }}
+          </span>
+        </div>
 
         <!-- Fullscreen and close buttons -->
         <div class="viewer-header-buttons">
