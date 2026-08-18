@@ -192,7 +192,7 @@ build:
 
 # Playwright UI Integration Tests
 test_webapp_playwright:
-  stage: build-test
+  stage: integration
   extends: .rules_common
   image: python:3.13-trixie
   # Explicitly require the 'build' job and its artifacts
