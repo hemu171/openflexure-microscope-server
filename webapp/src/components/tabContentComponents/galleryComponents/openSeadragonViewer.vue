@@ -103,7 +103,7 @@ export default {
       this.osdViewer = OpenSeaDragon({
         element: this.$refs.osdContainer,
         crossOriginPolicy: "Anonymous",
-        drawer: "webgl",
+        drawer: "auto",
         preserveViewport: false,
         buildPyramid: false,
         tileSources: this.src,
