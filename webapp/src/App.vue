@@ -356,7 +356,7 @@ html {
 
 .control-component {
   overflow: hidden auto;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   width: 300px;
   height: 100%;
   padding: 0;
@@ -376,8 +376,20 @@ html {
   padding: 15px;
 }
 
+.image-fit-wrapper {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
 .image-fit {
-  height: 80%;
+  height: 100%;
   width: 100%;
   object-fit: contain;
   overflow-y: clip;
