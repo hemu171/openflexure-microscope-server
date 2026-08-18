@@ -195,7 +195,6 @@ test_integration_playwright:
   stage: integration
   extends: .rules_common
   image: python:3.13-trixie
-  # Explicitly require the 'build' job and its artifacts
   needs:
     - job: build
       artifacts: true
@@ -211,20 +210,23 @@ test_integration_playwright:
     - cd webapp
     - npx wait-on http-get://localhost:5000
     - npm run test:integration
+  after_script:
+    # after_script executes from the repo root, even if the main script fails.
+    # The `|| true` guards ensure a missing folder doesn't fail the cleanup step.
+    - mv webapp/test-results ./test-results || true
+    - mv webapp/playwright-report ./playwright-report || true
+    - mv webapp/results.xml ./results.xml || true
   artifacts:
     name: "playwright-screenshots-$CI_COMMIT_REF_SLUG"
     when: always
     expire_in: 1 week
     expose_as: "Playwright Screenshots and Report"
     reports:
-      junit: webapp/results.xml # <-- GitLab will parse this to create the native UI widget   
+      junit: results.xml
     paths:
-      # HTML report with embedded screenshots:
-      - webapp/playwright-report/
-      # If tests fail, trace/results with screenshots are stored here:
-      - webapp/test-results/
-      # Junit report artifact
-      - webapp/results.xml
+      - playwright-report/
+      - test-results/
+      - results.xml
 
 # Only runs when a .py file is edited unless the commit branch is V3
 build-docs:
