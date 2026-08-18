@@ -14,14 +14,66 @@ The previous version was located at public/index.html.
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
     <link rel="icon" href="/favicon.ico">
     <title>OpenFlexure Microscope</title>
+    <style>
+        .placeholder {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont,
+                         "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #1f2933;
+            line-height: 1.5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            
+        }
+
+        .placeholder .header {
+            display: block;
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .placeholder .logo {
+            width: 15rem;
+            flex-shrink: 0;
+        }
+
+        .placeholder h1 {
+            margin: 0;
+            font-size: 1.75rem;
+            text-align: center;
+        }
+
+        .placeholder p {
+            max-width: 40rem;
+            margin: 0.5rem 0 1rem;
+        }
+    </style>
   </head>
   <body>
     <noscript>
       <strong>We're sorry but this app doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
     </noscript>
     
-    <div id="app">The web application to control the OpenFlexure Microscope failed to start. This may indicate your web browser or OpenFlexure Connect application is out of date.</div>
-    
+    <div id="app">
+      <div class="placeholder">
+        <div class="header">
+          <!-- Inline Openflexure Logo -->
+          <img src="public/titleiconpink.svg" class="logo" alt="OpenFlexure Logo" />
+          <h1>OpenFlexure Web Interface</h1>
+        </div>
+
+        <p>
+            The server is running but the web interface has yet loaded. This screen should disappear in a few seconds.
+        </p>
+        <p>
+            If this screen has not disappeared after a few seconds, it generally means the web interface has failed to load. This usually means that you are using an out of date version of OpenFlexure Connect or an old web browser. Please check the <a href="https://openflexure.org/software/openflexure-connect" target="_blank" rel="noopener noreferrer">OpenFlexure Connect download page</a> at https://openflexure.org/.
+        </p>
+        <p>
+            You can get help with your microscope on the forum at https://openflexure.discourse.group/.
+        </p>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
