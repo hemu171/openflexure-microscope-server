@@ -16,12 +16,12 @@
 
         <!-- Fullscreen and close buttons -->
         <div class="viewer-header-buttons">
-          <button class="uk-modal-close uk-float-right" type="button">
-            <span class="material-symbols-outlined">close</span>
-          </button>
-
           <button class="uk-float-right" type="button" @click="goFullscreen">
             <span class="material-symbols-outlined">fullscreen</span>
+          </button>
+
+          <button class="uk-modal-close uk-float-right" type="button">
+            <span class="material-symbols-outlined">close</span>
           </button>
         </div>
       </div>
