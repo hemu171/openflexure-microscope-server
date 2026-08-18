@@ -14,14 +14,68 @@ The previous version was located at public/index.html.
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
     <link rel="icon" href="/favicon.ico">
     <title>OpenFlexure Microscope</title>
+    <style>
+        .placeholder {
+            margin: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont,
+                         "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #1f2933;
+            line-height: 1.5;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .placeholder .header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .placeholder .logo {
+            width: 48px;
+            height: 48px;
+            flex-shrink: 0;
+        }
+
+        .placeholder h1 {
+            margin: 0;
+            font-size: 1.75rem;
+        }
+
+        .placeholder p {
+            margin: 0.5rem 0 1rem;
+        }
+    </style>
   </head>
   <body>
     <noscript>
       <strong>We're sorry but this app doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
     </noscript>
     
-    <div id="app">The web application to control the OpenFlexure Microscope failed to start. This may indicate your web browser or OpenFlexure Connect application is out of date.</div>
-    
+    <div id="app">
+      <div class="placeholder">
+        <div class="header">
+          <!-- Inline Openflexure Logo -->
+          <svg height="3rem" viewBox="0 0 263 163" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;"><g id="path3773" transform="matrix(0.376342,0,0,0.376342,-8.65757,-85.6939)"><path d="M212.85,344.652C234.052,276.913 297.347,227.702 372.047,227.702C446.747,227.702 510.042,276.913 531.245,344.652L531.246,344.656C531.789,346.391 532.304,348.138 532.791,349.896C556.452,421.618 655.593,393.868 655.593,393.868L721.09,563.056L472.356,659.347L430.306,550.728L430.129,550.794L406.853,490.142C408.621,489.464 410.361,488.736 412.072,487.962C419.736,484.232 426.404,480.109 432.198,475.703C447.995,463.209 459.586,446.041 465.257,426.69C473.38,395.32 463.384,366.691 463.101,365.891C449.309,328.959 413.54,302.366 372.047,302.366C330.554,302.366 294.785,328.959 280.994,365.891C280.711,366.689 270.714,395.319 278.838,426.69C284.509,446.041 296.099,463.209 311.897,475.703C317.69,480.109 324.359,484.232 332.023,487.962C333.734,488.736 335.474,489.464 337.242,490.142L337.166,490.34L313.965,550.794L313.788,550.728L271.739,659.347L23.004,563.056L88.501,393.868C88.501,393.868 187.642,421.618 211.303,349.896C211.79,348.138 212.306,346.391 212.849,344.656L212.85,344.652Z" style="fill:rgb(197,36,127);fill-rule:nonzero;"/></g></svg>
+
+          <h1>OpenFlexure Web Interface.</h1>
+        </div>
+
+        <p>
+            The server is running but the web interface has yet loaded. This screen should disappear in a few seconds.
+        </p>
+        <p>
+            If this screen has not disappeared after a few seconds, it generally means the web interface has failed to load. This usually means that you are using an out of date version of OpenFlexure Connect or an old web browser. Please check the <a href="https://openflexure.org/software/openflexure-connect" target="_blank" rel="noopener noreferrer">OpenFlexure Connect download page.</a>
+        </p>
+        <p>
+            You can get help with your microscope on the 
+            <a href="https://openflexure.discourse.group/" target="_blank" rel="noopener noreferrer">OpenFlexure Forum</a>
+            (https://openflexure.discourse.group/).
+        </p>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
