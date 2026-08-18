@@ -171,32 +171,6 @@ javascript-lint-and-test:
     # The test runs only if a test spec file has changed
     - npm run test:unit
 
-# Playwright UI Integration Tests //NOT optimized approach.
-webapp_playwright_integration:
-  stage: testing
-  extends: .rules_common
-  image: python:3.12-bookworm
-  script:
-    - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
-    - apt-get install -y nodejs
-    - python3 -m venv venv
-    - source venv/bin/activate
-    - pip install -e .
-    - cd webapp
-    - npm ci
-    - npx playwright install --with-deps
-    - npm run build
-    - cd ..
-    - openflexure-microscope-server -c ./ofm_config_simulation.json &
-    - cd webapp
-    - npx wait-on http-get://localhost:5000
-    - npm run test:integration
-  artifacts:
-    when: always
-    expire_in: 1 week
-    paths:
-      - webapp/playwright-report/
-
 # Build JS app
 build:
   stage: build
@@ -215,6 +189,33 @@ build:
       - "src/openflexure_microscope_server/static/"
       # Documentation output
       - "apidocs"
+
+# Playwright UI Integration Tests
+test_webapp_playwright:
+  stage: build-test
+  extends: .rules_common
+  image: python:3.13-trixie
+  # Explicitly require the 'build' job and its artifacts
+  needs:
+    - job: build
+      artifacts: true
+  script:
+    - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
+    - apt-get install -y nodejs
+    - pip install -e .
+    - cd webapp
+    - npm ci
+    - npx playwright install chromium --with-deps
+    - cd ..
+    - openflexure-microscope-server -c ./ofm_config_simulation.json &
+    - cd webapp
+    - npx wait-on http-get://localhost:5000
+    - npm run test:interaction
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - webapp/playwright-report/
 
 # Only runs when a .py file is edited unless the commit branch is V3
 build-docs:
