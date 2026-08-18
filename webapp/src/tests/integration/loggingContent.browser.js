@@ -2,8 +2,6 @@ import { test, expect } from "@playwright/test";
 
 test("test", async ({ page }) => {
   await page.goto("http://localhost:5000/index.html");
-  await page.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "OK" }).click();
   await page.getByRole("link", { name: "assignment_late Logging" }).click();
 
   await page.getByRole("combobox").selectOption("WARNING");
