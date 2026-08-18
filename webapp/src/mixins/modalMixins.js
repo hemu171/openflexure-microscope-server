@@ -52,10 +52,26 @@ export default {
 
     modalError(set_error) {
       const store = useSettingsStore();
-      var errormsg = this.getErrorMessage(set_error);
+      const errormsg = this.getErrorMessage(set_error);
       store.error = errormsg;
+
+      // read all current notification text
+      const notifications = document.querySelectorAll(".uk-notification-message");
+
+      console.warn(errormsg);
+
+      // test whether the current error text appears in the existing list
+      const alreadyShown = [...notifications].some(
+        (notification) => notification.textContent.trim() === errormsg.trim(),
+      );
+
+      // if it is already shown, don't show it again
+      if (alreadyShown) {
+        return;
+      }
+
       UIkit.notification({
-        message: `${errormsg}`,
+        message: errormsg,
         status: "danger",
       });
     },
