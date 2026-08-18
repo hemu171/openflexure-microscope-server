@@ -216,11 +216,15 @@ test_integration_playwright:
     when: always
     expire_in: 1 week
     expose_as: "Playwright Screenshots and Report"
+    reports:
+      junit: webapp/results.xml # <-- GitLab will parse this to create the native UI widget   
     paths:
       # HTML report with embedded screenshots:
       - webapp/playwright-report/
       # If tests fail, trace/results with screenshots are stored here:
       - webapp/test-results/
+      # Junit report artifact
+      - webapp/results.xml
 
 # Only runs when a .py file is edited unless the commit branch is V3
 build-docs:

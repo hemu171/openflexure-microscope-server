@@ -18,7 +18,10 @@ export default defineConfig({
     },
   ],
 
-  reporter: [["html", { outputFolder: "playwright-report" }]],
+  reporter: [
+    ["html", { outputFolder: "playwright-report" }],
+    ["junit", { outputFile: "results.xml" }],
+  ],
   use: {
     // Options: 'off' | 'on' | 'only-on-failure'
     screenshot: "on",
