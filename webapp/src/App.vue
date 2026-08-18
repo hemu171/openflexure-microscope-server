@@ -1,7 +1,9 @@
 <template>
   <div id="app" class="uk-height-1-1 uk-margin-remove uk-padding-remove" :class="handleTheme">
-    <!-- this stops the app loading until setConnected is committed in the store, this means
-     other components will not load until we have Thing Descriptions. -->
+    <portraitWarning />
+
+    <!-- this stops the app loading until setConnected is committed in the store,
+         this means other components will not load until we have Thing Descriptions. -->
     <loadingContent v-if="!ready" />
     <appContent v-else />
     <!-- Runtime modals -->
@@ -31,6 +33,7 @@ import { eventBus } from "./eventBus.js";
 import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
+import portraitWarning from "./components/genericComponents/portraitWarning.vue";
 
 const move_keys = ["up", "down", "left", "right", "pageup", "pagedown"];
 
@@ -61,6 +64,7 @@ export default {
   components: {
     appContent,
     loadingContent,
+    portraitWarning,
   },
 
   data: function () {
