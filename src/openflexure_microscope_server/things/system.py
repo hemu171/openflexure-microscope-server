@@ -12,7 +12,7 @@ import time
 from collections.abc import Mapping
 from signal import SIGTERM
 from typing import Any, Optional
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -48,18 +48,34 @@ class OpenFlexureSystem(lt.Thing):
 
     _class_settings = {"validate_properties_on_set": True}
 
-    _microscope_id: Optional[str] = None
+    _microscope_id: Optional[UUID] = None
 
-    @lt.setting
-    def microscope_id(self) -> UUID:
-        """A unique identifier for this microscope."""
-        if self._microscope_id is None:
-            self._microscope_id = str(uuid4())
-        return UUID(self._microscope_id)
+    @lt.property
+    def microscope_id(self) -> Optional[UUID]:
+        """A unique identifier for this microscope.
 
-    @microscope_id.setter
-    def _set_microscope_id(self, uuid: UUID) -> None:
-        self._microscope_id = str(uuid)
+        This is a number set on first boot of the OS. For simulation or manual
+        microscopes running on Windows this will be None.
+        """
+        if self._microscope_id is None and os.path.exists("/etc/machine-id"):
+            with open("/etc/machine-id", "r") as file_obj:
+                ident = file_obj.read().strip()
+            self._microscope_id = UUID(ident)
+        return self._microscope_id
+
+    _hardware_id: Optional[str] = None
+
+    @lt.property
+    def hardware_id(self) -> Optional[str]:
+        """A unique identifier for the Microscope CPU.
+
+        This may be unset on simulation or manual microscopes.
+        """
+        sn_path = "/sys/firmware/devicetree/base/serial-number"
+        if self._hardware_id is None and os.path.exists(sn_path):
+            with open(sn_path, "r") as file_obj:
+                self._hardware_id = file_obj.read().rstrip("\x00")
+        return self._hardware_id
 
     @lt.property
     def hostname(self) -> str:
@@ -158,9 +174,12 @@ class OpenFlexureSystem(lt.Thing):
     @property
     def thing_state(self) -> Mapping[str, Any]:
         """Summary metadata describing the current state of the Thing."""
-        return {
+        state = {
             "hostname": self.hostname,
             "microscope-uuid": str(self.microscope_id),
             "version": self.version_data.version,
             "version_source": self.version_data.version_source,
         }
+        if self.hardware_id is not None:
+            state["hardware_id"] = self.hardware_id
+        return state
