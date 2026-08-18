@@ -18,7 +18,7 @@ classifiers = [
   "Operating System :: OS Independent",
 ]
 dependencies = [
-  "labthings-fastapi==0.3.0-rc1",
+  "labthings-fastapi==0.3.0",
   "sangaboard~=0.4.1",
   "camera-stage-mapping ~= 0.1.10",
   "opencv-python-headless ~= 4.13.0",
