@@ -191,7 +191,7 @@ build:
       - "apidocs"
 
 # Playwright UI Integration Tests
-test_webapp_playwright:
+test_integration_playwright:
   stage: integration
   extends: .rules_common
   image: python:3.13-trixie
@@ -210,12 +210,17 @@ test_webapp_playwright:
     - openflexure-microscope-server -c ./ofm_config_simulation.json &
     - cd webapp
     - npx wait-on http-get://localhost:5000
-    - npm run test:interaction
+    - npm run test:integration
   artifacts:
+    name: "playwright-screenshots-$CI_COMMIT_REF_SLUG"
     when: always
     expire_in: 1 week
+    expose_as: "Playwright Screenshots and Report"
     paths:
+      # HTML report with embedded screenshots:
       - webapp/playwright-report/
+      # If tests fail, trace/results with screenshots are stored here:
+      - webapp/test-results/
 
 # Only runs when a .py file is edited unless the commit branch is V3
 build-docs:

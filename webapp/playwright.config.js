@@ -17,4 +17,10 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
+
+  reporter: [["html", { outputFolder: "playwright-report" }]],
+  use: {
+    // Options: 'off' | 'on' | 'only-on-failure'
+    screenshot: "on",
+  },
 });
