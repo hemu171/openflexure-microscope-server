@@ -1,15 +1,30 @@
 <template>
   <div id="viewer-modal" ref="viewerModal" uk-modal>
     <div v-if="selectedItem" id="viewer-modal-body" class="uk-modal-dialog uk-modal-body">
-      <h2 id="viewer-modal-title" class="uk-modal-title">
-        {{ selectedItem.name }}
-        <button class="uk-modal-close uk-float-right" type="button">
-          <span class="material-symbols-outlined">close</span>
-        </button>
-        <button class="uk-float-right" type="button" @click="goFullscreen">
-          <span class="material-symbols-outlined">fullscreen</span>
-        </button>
-      </h2>
+      <div id="viewer-modal-header">
+        <h2 id="viewer-modal-title" class="uk-modal-title">
+          {{ selectedItem.name }}
+        </h2>
+
+        <!-- Scan information -->
+        <div class="scan-info">
+          <span v-if="selectedItem.card_type === 'Scan'">
+            {{ selectedItem.gallery_info.number_of_images }} images | Duration:
+            {{ formatDuration(selectedItem.gallery_info.duration) }}
+          </span>
+        </div>
+
+        <!-- Fullscreen and close buttons -->
+        <div class="viewer-header-buttons">
+          <button class="uk-float-right" type="button" @click="goFullscreen">
+            <span class="material-symbols-outlined">fullscreen</span>
+          </button>
+
+          <button class="uk-modal-close uk-float-right" type="button">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
 
       <!-- Viewer -->
       <div v-if="imageSource" id="viewer_container" class="viewer_container">
@@ -56,6 +71,7 @@
 <script>
 import UIkit from "uikit";
 import OpenSeadragonViewer from "./openSeadragonViewer.vue";
+import { formatDuration } from "@/js_utils/formatter.mjs";
 
 export default {
   name: "GalleryModal",
@@ -107,6 +123,8 @@ export default {
     }
   },
   methods: {
+    formatDuration,
+
     show() {
       UIkit.modal(this.$refs.viewerModal).show();
     },
@@ -143,8 +161,28 @@ input[type="range"] {
   flex-direction: column;
 }
 
+#viewer-modal-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
 #viewer-modal-title {
-  flex: 0 0 auto;
+  margin: 0;
+  justify-self: start;
+}
+
+.scan-info {
+  justify-self: center;
+  font-size: 1.4rem;
+  font-weight: normal;
+}
+
+.viewer-header-buttons {
+  justify-self: end;
+  display: flex;
+  gap: 0.5rem;
 }
 
 .controlsContainer {
