@@ -212,22 +212,22 @@ test_integration_playwright:
     - npx wait-on http-get://localhost:5000
     - npm run test:integration
   after_script:
-    # after_script executes from the repo root, even if the main script fails.
     # The `|| true` guards ensure a missing folder doesn't fail the cleanup step.
     - mv webapp/test-results ./test-results || true
     - mv webapp/playwright-report ./playwright-report || true
-    - mv webapp/results.xml ./results.xml || true
+    - mv webapp/webapp_integration_results.xml ./webapp_integration_results.xml || true
   artifacts:
     name: "playwright-screenshots-$CI_COMMIT_REF_SLUG"
     when: always
     expire_in: 1 week
     expose_as: "Playwright Screenshots and Report"
     reports:
-      junit: results.xml
+      junit: webapp_integration_results.xml
     paths:
       - playwright-report/
       - test-results/
-      - results.xml
+      - webapp_integration_results.xml
+      - /root/.npm/_logs/
 
 # Only runs when a .py file is edited unless the commit branch is V3
 build-docs:

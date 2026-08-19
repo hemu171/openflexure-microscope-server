@@ -20,7 +20,7 @@ export default defineConfig({
 
   reporter: [
     ["html", { outputFolder: "playwright-report" }],
-    ["junit", { outputFile: "results.xml" }],
+    ["junit", { outputFile: "webapp_integration_results.xml" }],
   ],
   use: {
     // Options: 'off' | 'on' | 'only-on-failure'
