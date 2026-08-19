@@ -99,6 +99,17 @@ class SyncedPiCameraV2(StreamingPiCamera2):
         
         # Calculate z-position when frame was captured
         estimated_position = self.get_estimated_position(frame_time, self._start_time, self.z_steps)
+
+        # Updated metadata with current time and estimated position in z-stack
+        metadata={
+                **self._metadata,
+                "capture_time": current_time.timestamp(),
+                "timezone": current_time.astimezone().utcoffset(),
+                "things_states": {
+                    **self._metadata["things_states"],
+                    "stage": {"position": estimated_position},
+                    },
+                }
         
         # Grab the image from the "main" stream before JPEG processing
         image = request.make_image("main")
@@ -113,21 +124,7 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             # Must provide current position and frame_time in datetime format to metadata. Other metadata is missing but isn't affecting scans.
             buffer_id = self._memory_buffer.add_image(
                 image=image,
-                metadata={
-                    "things_states": {
-                        "stage": {
-                            "position": estimated_position, 
-                        },
-                    "camera_stage_mapping": {
-                        "image_to_stage_displacement_matrix": self._metadata_im_to_stage_matrix, 
-                        "image_resolution": self._metadata_im_resolution
-                        },
-                    },
-                    "capture_time": current_time.timestamp(),
-                    "timezone": current_time.astimezone().utcoffset(),
-                    "make": "OpenFlexure",
-                    "model": "OpenFlexure Microscope",
-                },
+                metadata=metadata,
                 mode="continuous_stack",  # Saved images are downsampled to 2x2 boxes, so add downsampled images to memory buffer to save memory
                 buffer_max=self._continuous_capture_buffer_length 
             )
@@ -200,8 +197,6 @@ class SyncedPiCameraV2(StreamingPiCamera2):
             self.stack_params = stack_params
             # Collect initial metadata to avoid calling collect_ofm_metadata 21 times a second - too slow; causes event.wait() to timeout.
             self._metadata = self._collect_ofm_metadata()
-            self._metadata_im_to_stage_matrix = self._metadata["things_states"]["camera_stage_mapping"]["image_to_stage_displacement_matrix"]
-            self._metadata_im_resolution = self._metadata["things_states"]["camera_stage_mapping"]["image_resolution"]
             # Enable extra processing in frame callback
             self._z_stack_active = True
 

@@ -88,7 +88,7 @@ class ContinuousAutofocus(AutofocusThing):
             if not captures:
                 self.logger.warning("Stack attempt produced no captures; retrying from current position.")
                 if attempt >= stack_parameters.max_attempts:
-                    self.logger.error("MAx attempts reached with no captures - skipping this tile")
+                    self.logger.error("Max attempts reached with no captures - skipping this tile")
                     return False, None
                 continue  # Skip reset_stack entirely, try again without a position to reset to
 
@@ -100,7 +100,6 @@ class ContinuousAutofocus(AutofocusThing):
             initial_z_pos = captures[0].position["z"]
             # If a stack is not successful, move to the start and autofocus
             try:
-                self.logger.info(f"Resetting stack at time: {time.time()}")
                 self.reset_stack(initial_z_pos, autofocus_parameters.dz)
             except NoFocusFoundError:
                 break
@@ -184,7 +183,6 @@ class ContinuousAutofocus(AutofocusThing):
 
             # If move stopped and extra frame processing stopped, exit the loop - smart_z_stack has completed.
             if not self._moving_flag and not self._cam.continuous_capture_new_frame.is_set():
-                self.logger.info(f"In not moving and no frame has been set. Breaking")
                 break
 
             # If new frame never set, something took too long. Reset flag for next time and continue loop. 
