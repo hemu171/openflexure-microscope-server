@@ -58,6 +58,15 @@ meta-build-image:
       changes:
         - .meta/Dockerfile
 
+line-ending-check:
+  stage: analysis
+  extends: .rules_common
+  #use a base python image as it is ubuntu based and has bash, alpine is just sh
+  image: python:3.11
+  script:
+    # Throw an error if there are any windows line endings.
+    - '! git grep -Iq --perl-regexp "\r" HEAD'
+
 # Check webapp and server have matching version string
 version-check:
   stage: analysis
