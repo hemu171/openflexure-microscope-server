@@ -22,6 +22,16 @@
         />
       </div>
 
+      <template v-if="isRaspberrypi">
+        <hr />
+        <div>
+          <b>Microscope ID:</b> <br />
+          {{ microscopeId }}<br />
+          <b>Hardware ID:</b> <br />
+          {{ hardwareId }}
+        </div>
+      </template>
+
       <hr />
 
       <div>
@@ -78,6 +88,9 @@ export default {
     return {
       version: undefined,
       version_source: undefined,
+      isRaspberrypi: undefined,
+      microscopeId: undefined,
+      hardwareId: undefined,
     };
   },
 
@@ -104,6 +117,9 @@ export default {
     let version_data = await this.readThingProperty("system", "version_data");
     this.version = version_data.version;
     this.version_source = this.truncate(version_data.version_source);
+    this.isRaspberrypi = await this.readThingProperty("system", "is_raspberrypi");
+    this.microscopeId = await this.readThingProperty("system", "microscope_id");
+    this.hardwareId = await this.readThingProperty("system", "hardware_id");
   },
 
   methods: {
