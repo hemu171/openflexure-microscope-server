@@ -21,9 +21,9 @@
     "build:docs": "vue-docgen -c docgen.config.js && jsdoc2md --configure .jsdoc2md.json > ../apidocs/webapp_docs/JS.md"
   },
   "dependencies": {
-    "@vueuse/core": "^14.1.0",
-    "axios": "^1.7.7",
-    "material-symbols": "^0.39.1",
+    "@vueuse/core": "^14.3.0",
+    "axios": "^1.16.1",
+    "material-symbols": "^0.44.9",
     "mitt": "^3.0.1",
     "mousetrap": "^1.6.5",
     "openseadragon": "^6.0.2",

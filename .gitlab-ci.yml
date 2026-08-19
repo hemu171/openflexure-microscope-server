@@ -198,14 +198,14 @@ test_integration_playwright:
   needs:
     - job: build
       artifacts: true
-  script:
+  before_script:
     - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
     - apt-get install -y nodejs
     - pip install -e .
     - cd webapp
     - npm ci
     - npx playwright install chromium --with-deps
-    - cd ..
+  script:
     - openflexure-microscope-server -c ./ofm_config_simulation.json &
     - cd webapp
     - npx wait-on http-get://localhost:5000
