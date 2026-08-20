@@ -227,7 +227,6 @@ test_integration_playwright:
       - playwright-report/
       - test-results/
       - webapp_integration_results.xml
-      - /root/.npm/_logs/
 
 # Only runs when a .py file is edited unless the commit branch is V3
 build-docs:
