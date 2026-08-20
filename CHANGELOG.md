@@ -1,3 +1,167 @@
+# [v3.0.0-beta1]([link tbc](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-beta1)) (2026-09-01)
+
+With this release, we move v3 from alpha to beta 1. This release has combined some essential back-end changes with improving the user experience, especially during calibration and scanning. It also sees the return of the Gallery!
+
+* A new Gallery tab replaces the Scan List tab With significant improvements including:
+  * Single captures can be saved to the gallery again.
+  * Gallery back-end is now a SQL database for speed and to minimise SD card operations
+  * Gallery can be filtered by data type
+  * Details view or thumbnails view
+  * A number of improvements to the viewer
+* Huge improvements to scanning including: 
+  * Lowered settling time during scanning, improving speed
+  * Support for stitching two images, allowing previews to start sooner
+  * Allow the user to see details of the scan settings while in progress
+  * Improved stitching algorithm to reduce the likelihood of a misplaced image
+* Improvements to the calibration wizard (especially on first use) including:
+  * New steps for z-motor calibration and alignment
+  * Improved design
+  * Animations to alert the user to move the slide.
+* A new camera API which:
+  * Makes it easier to add new cameras
+  * Better defines the capturing and streaming modes for cameras
+  * Allows the Raspberry Pi HQ camera to be used without needing a custom branch (requires a settings file change)
+* Continued improvement and modernisation of the webapp including:
+  * A number of improvements for tablet and mobile users
+  * Library modernisation including switching from VueX to Pina
+  * Improved the live action log (used for long running tasks) to only show the most recent message unless the log is manually expanded
+  * Improved the Logging tab to group logs together
+* Global locking of the server to stop actions happening at the same time.
+* Fixed autofocus frame timing so autofocus no longer overshoots.
+* Added a return to centre button
+* The API is now mounted at `/api/v3` for consistency with v2, plus other API changes for consistency across Connect versions
+* A lot of small UI changes, from feedback during the user survey, field trips, and workshops
+* A huge number of bug fixes and other irritations fixed
+
+The following merge requests have been merged into v3:
+
+* !523 Add labthings debug config when spinning up a server
+* !564 Stack trends
+* !558 Add test that stack checking agrees with at least 80% of manual labels
+* !568 Rename "pixels per step" to "steps per pixel"
+* !571 Make properties of JPEGSharpnessMonitor read-only
+* !572 Install management server from pypi.
+* !573 Add -p argument to pull_webapp for setting GitLab project ID
+* !574 Change shutdown command depending on OS
+* !553 ui_migration Migrate VUEX to Pinia
+* !541 Choose a correlation resize factor rounded to an int
+* !576 Start implementing GalleryThing
+* !575 ui_migration refactor(build) reduce chuncking size <!-- codespell:ignore chuncking -->
+* !577 ui_migration Clean STYLE, setup Lint, at NPM and CI
+* !562 Add an API prefix
+* !207 Calibrate settling times after moves
+* !584 More details in bug template
+* !585 Update endpoints for logs
+* !567 Scale blur in simulator based on objective
+* !561 Use a default_factory for dict default values
+* !580 Start the UI transition from ScanList to Gallery
+* !581 Bugfix/close mitt signals
+* !555 Update to validating properties on write.
+* !570 Enable global locking.
+* !578 Record fom as other sharpness metric
+* !583 Measure framerate
+* !589 Allow -x in hardware tests to fail fast
+* !591 Gallery fixes
+* !582 Remove dev tools from production app
+* !569 PNG Capture
+* !587 Update code to use public `api_prefix` property
+* !590 Save useful ROM data to data directory
+* !556 Verify properties and actions exist before making controls and buttons.
+* !592 Sharpness monitor accepting 0 as None
+* !593 Log during stitch all and handle errors
+* !588 ui_migration feature(unit-testing) Add isolated component testing, coverage and configurations.
+* !594 Bump LabThings FastAPI version to 0.2.1
+* !550 ui_migration upgrade NodeJS version 26 and configurations
+* !597 ui_migration refactor(store) Remove lingering getters for origin and available...
+* !598 ui_migration upgrade(openseadragon) Fixings component lifecycle for v6
+* !600 Streaming modes
+* !603 ui_migration Bugfix aboutContent not showing values
+* !605 ui_migration bugfix(MJPEG) fix logic and lifecycle leaks at StreamDisplay, MiniStreamDisplay keeping request open in the background.
+* !602 ui_migration test(store) add tests for wot, and settings
+* !613 Add extra links to about
+* !610 Help text for errors
+* !601 Update camera API to use defined capture modes
+* !615 Debug flag
+* !616 Collapse action logs by default
+* !617 pysangaboard version bump
+* !606 Allow dots within filepaths if not trailing.
+* !619 Provide an API endpoint for camera snapshots rather than relying on legacy.
+* !618 Logging more info
+* !604 ui_migration Smoke test VUE components
+* !599 Add a toggle switch for image capture to gallery
+* !623 Compile hook-inverse colours as CSS variables now components don't import the full less theme
+* !624 Define custom colour style and their inverse in variables.less
+* !620 Style action status message and don't show with last log.
+* !614 Intended use disclaimer
+* !621 Adds filtering to the gallery
+* !629 Fix temp dir path for data directories in unit tests
+* !627 Use padding rather than line height for button sizing
+* !625 Add gallery bulk actions and sidebar
+* !626 Change RangeofMotionThing to StageMeasureThing
+* !634 Provide both required arguments to `move_in_image_coordinates`
+* !630 Stitch 2 images
+* !635 Correct docs on running server manually on Pi to include PATH
+* !636 Make steps to reproduce more visible in bug template
+* !632 Stop showing cancel modals on action button by default
+* !638 Reduce spacing in action log error summary to prevet cut-off
+* !631 Add calibration log to CSM pane of cal wizard
+* !640 Reset to default option for properties
+* !639 Changed docstring for capture modes
+* !637 Adjust catching of InvocationCancelledError so stiching reports as cancelled
+* !643 Change the classes for gallery cards information to be XxxGalleryInfo
+* !641 Return more live scan details for the UI
+* !646 Gallery views
+* !647 Add invocation ID to log message if available
+* !633 Stage direction calibrate
+* !645 CSS dev docs
+* !649 Ensure CSM calibration pane updates from Skip to Next on successful calibration.
+* !650 Make unit tests cross OS
+* !234 Store logs as dict on server, and send as json, rather than regex from str
+* !651 Cal wiz illumination adjust
+* !655 Action log: only show log summary once first message arrives
+* !656 Capture timestamp with frame to improve autofocus
+* !657 Decrease default settling time to 0.05
+* !658 Add margin to checkbox to prevent overlap with text on right, remove spaces
+* !654 Use min-height with clamping to preserve space without truncating early
+* !660 Re-calculate time offset from CPU time to real time on each frame
+* !662 Remove form tags from around position controls as it can lead to unwanted refresh
+* !668 Don't warn about unstitched single captures
+* !611 Return to centre button
+* !670 Make control headers consistent
+* !669 Set capture location from dropdown for clarity
+* !678 Fix Property Mocks to not leak between tests
+* !673 Back gallery with a database for speed
+* !683 Scan completion reasons
+* !682 Add logging about dx dy to the start of every scan
+* !667 Scan live info
+* !608 ui_migration feature(docs) add documentation generator for project files, and configurations
+* !681 Edit Release checklist.md with testing settings
+* !688 Add .gitignore for apidocs/webapp_docs
+* !674 Modals no longer refresh gallery, action buttons can
+* !686 Bump the version of labthings.
+* !690 Pin numpy to latest before 2.5 change to behaviour
+* !679 Highlight changed accordion headers
+* !687 Remove second cal modal and start app-level modal via signal
+* !685 Move to Ruff 0.16.x
+* !689 Add buttons for viewing and downloading captures in gallery
+* !680 Bugfix, allow backlash correction to be set to zero for axes.
+* !648 Collapse logs by invocationID
+* !684 Read stream aspect ratio on first frame, and use to allocate container size
+* !677 Fix images in stack not being captured
+* !692 Fix canStitch property check
+* !691 Cal wiz animations
+* !696 Prevent highlighting text on buttons
+* !693 Add can_calibrate to Things, use in wizard
+* !694 Adjust galleryViewer parameters
+* !695 Components controlling alignment
+* !697 Pop up blocking portrait mobile phones
+* !698 Remove -rc1 from lanthings-fastapi dependency
+* !700 Bump stitching version to 0.3.0
+* !675 Scan info in gallery viewer
+* !701 Improved microscope identification
+* !644 Show a message if Vue can't start.
+* !703 Add CI job for checking windows line endings 
+
 # [v3.0.0-alpha5](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-alpha5) (2026-04-08)
 
 The fifth alpha release of the server. This release has been a huge amount of work and brings us significantly closer to a semi-stable beta release. Some highlights are:
