@@ -351,7 +351,7 @@ def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing
     # ensure scan data exists for all scans
     scan_data = mocker.Mock()
     scan_data.stitching_settings = StitchingSettings(
-        overlap=0.45,
+        overlap=0.35,
         correlation_resize=0.5,
     )
 
