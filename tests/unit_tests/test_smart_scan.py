@@ -419,7 +419,7 @@ def _expected_scan_data():
         "save_resolution": (1640, 1232),
         "stitch_automatically": True,
         "stitching_settings": {
-            "overlap": 0.45,
+            "overlap": 0.35,
             "correlation_resize": 0.5,
         },
         "workflow": "Mock",
@@ -437,7 +437,7 @@ def scan_thing_mocked_for_scan_data(smart_scan_thing, mocker):
 
         smart_scan_thing._workflow.all_settings.return_value = (
             MockWorkflowSettingModel(),
-            StitchingSettings(correlation_resize=0.5, overlap=0.45),
+            StitchingSettings(correlation_resize=0.5, overlap=0.35),
             (1640, 1232),
         )
 
