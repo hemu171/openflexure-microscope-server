@@ -1,23 +1,36 @@
 # [v3.0.0-beta1](link tbc) (date tbc)
 
-With this release, we move v3 from alpha to beta 1. This release has combined some essential backend changes with improving the user experience, especially during calibration and scanning.
+With this release, we move v3 from alpha to beta 1. This release has combined some essential back-end changes with improving the user experience, especially during calibration and scanning. It also sees the return of the Gallery!
 
-* Gallery backend is now a SQL database for speed and to minimise SD card wear
-* Gallery can be filtered by data type
-* Lowered settling time during scanning, improving speed
-* Support for stitching two images, allowing previews to start sooner
-* Allow the user to see details of the scan settings while in progress
-* A front end re-design of the logs, with logs collapsed by the owning action
-* Improvements to the calibration wizard, especially on first boot and for new users
-* Global locking
-* Updates to the API for consistency across Connect versions
-* A new camera API
-* Logging during actions in the action tab is now hidden by default, and only recent or key info shown
-* A fix to autofocus, syncing the frames better for more accurate timing
+* A new Gallery tab replaces the Scan List tab With significant improvements including:
+  * Single captures can be saved to the gallery again.
+  * Gallery back-end is now a SQL database for speed and to minimise SD card operations
+  * Gallery can be filtered by data type
+  * Details view or thumbnails view
+  * A number of improvements to the viewer
+* Huge improvements to scanning including: 
+  * Lowered settling time during scanning, improving speed
+  * Support for stitching two images, allowing previews to start sooner
+  * Allow the user to see details of the scan settings while in progress
+  * Improved stitching algorithm to reduce the likelihood of a misplaced image
+* Improvements to the calibration wizard (especially on first use) including:
+  * New steps for z-motor calibration and alignment
+  * Improved design
+  * Animations to alert the user to move the slide.
+* A new camera API which:
+  * Makes it easier to add new cameras
+  * Better defines the capturing and streaming modes for cameras
+  * Allows the Raspberry Pi HQ camera to be used without needing a custom branch (requires a settings file change)
+* Continued improvement and modernisation of the webapp including:
+  * A number of improvements for tablet and mobile users
+  * Library modernisation including switching from VueX to Pina
+  * Improved the live action log (used for long running tasks) to only show the most recent message unless the log is manually expanded
+  * Improved the Logging tab to group logs together
+* Global locking of the server to stop actions happening at the same time.
+* Fixed autofocus frame timing so autofocus no longer overshoots.
 * Added a return to centre button
-* Contiunued modernisation of the webapp
-* Advice for mobile users to use the webapp only in landscape mode
-* A lot of small UI changes, from feedback during field trips and workshops
+* The API is now mounted at `/api/v3` for consistency with v2, plus other API changes for consistency across Connect versions
+* A lot of small UI changes, from feedback during the user survey, field trips, and workshops
 * A huge number of bug fixes and other irritations fixed
 
 The following merge requests have been merged into v3:
@@ -147,6 +160,7 @@ The following merge requests have been merged into v3:
 * !675 Scan info in gallery viewer
 * !701 Improved microscope identification
 * !644 Show a message if Vue can't start.
+* !703 Add CI job for checking windows line endings 
 
 # [v3.0.0-alpha5](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-alpha5) (2026-04-08)
 
