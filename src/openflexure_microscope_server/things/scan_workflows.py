@@ -219,7 +219,7 @@ class RectGridWorkflow(
     # Redefine _csm Thing Slot, as CSM is required for any RectGridWorkflow
     _csm: CameraStageMapper = lt.thing_slot()
 
-    overlap: float = lt.setting(default=0.45, ge=0.1, le=0.7)
+    overlap: float = lt.setting(default=0.35, ge=0.1, le=0.7)
     """The fraction that adjacent images should overlap in x and y.
 
     This must be between 0.1 and 0.7.

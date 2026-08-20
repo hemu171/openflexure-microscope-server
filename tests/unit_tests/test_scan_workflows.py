@@ -162,9 +162,9 @@ def test_histo_workflow_settings_generation(histo_workflow, mocker):
 
     # Check stitching defaults
     assert stitching_settings.correlation_resize == 0.5
-    assert stitching_settings.overlap == 0.45
+    assert stitching_settings.overlap == 0.35
     # Check some workflow defaults
-    assert workflow_settings.overlap == 0.45
+    assert workflow_settings.overlap == 0.35
     assert workflow_settings.max_dist == 45000
     assert workflow_settings.skip_background
     assert workflow_settings.smart_stack_params.stack_dz == 50
