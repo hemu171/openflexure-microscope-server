@@ -1,4 +1,4 @@
-# [v3.0.0-beta1](link tbc) (date tbc)
+# [v3.0.0-beta1]([link tbc](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-beta1)) (2026-09-01)
 
 With this release, we move v3 from alpha to beta 1. This release has combined some essential back-end changes with improving the user experience, especially during calibration and scanning. It also sees the return of the Gallery!
 
