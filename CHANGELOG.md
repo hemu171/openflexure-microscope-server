@@ -160,7 +160,8 @@ The following merge requests have been merged into v3:
 * !675 Scan info in gallery viewer
 * !701 Improved microscope identification
 * !644 Show a message if Vue can't start.
-* !703 Add CI job for checking windows line endings 
+* !703 Add CI job for checking windows line endings
+* !704 Drop default overlap to 0.35
 
 # [v3.0.0-alpha5](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-alpha5) (2026-04-08)
 
