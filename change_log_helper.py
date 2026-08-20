@@ -44,7 +44,7 @@ if __name__ == "__main__":
         description=(
             "Get Merge requests since a specific tag to help with creating a "
             "changelog."
-            "The response in printed to the terminal."
+            "The response is printed to the terminal."
             "Check the start of the list, it may have a couple of extra MRs on the "
             "same day as the tag."
         )
