@@ -15,61 +15,128 @@ The previous version was located at public/index.html.
     <link rel="icon" href="/favicon.ico">
     <title>OpenFlexure Microscope</title>
     <style>
+      /*
+       * This page is the "the app failed/is too slow to mount at all" fallback.
+       * It is NOT the normal loading screen - once Vue mounts (successfully or
+       * not) it overwrites this element's content, so under normal conditions
+       * this is never seen.
+       *
+       * Keep this page completely invisible for the first four seconds so it
+       * only appears if mounting is genuinely slow or has failed.
+       *
+       * There is no opacity animation here: after four seconds the page
+       * simply becomes visible at full opacity. This avoids a white/faded
+       * version of the page appearing before the fallback message.
+       */
+      .vue-app-placeholder {
+        visibility: hidden;
+        animation: show-loading 0s linear 4s forwards;
+
+        min-height: 100vh;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        font-family: "Open Sans", sans-serif;
+        color: #4b5563;
+        text-align: center;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+      }
+
+      /*
+       * Reveal the fallback page after the four-second delay.
+       */
+      @keyframes show-loading {
+        to {
+          visibility: visible;
+        }
+      }
+
+      .vue-app-placeholder .main {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .vue-app-placeholder .logo {
+        width: min(28rem, 70vw);
+        height: auto;
+        margin-bottom: 2rem;
+      }
+
+      .vue-app-placeholder .loading {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 1rem;
+        color: #6b7280;
+      }
+
+      .vue-app-placeholder .info {
+        max-width: 38rem;
+        margin-top: 4rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid #e5e7eb;
+        font-size: 1rem;
+        line-height: 1.5;
+        color: #9ca3af;
+      }
+
+      .vue-app-placeholder .info p {
+        margin: 0.35rem 0;
+      }
+
+      /*
+       * Respect users who prefer reduced motion.
+       * The loading page appears immediately rather than being delayed.
+       */
+      @media (prefers-reduced-motion: reduce) {
         .vue-app-placeholder {
-            font-family: system-ui, -apple-system, BlinkMacSystemFont,
-                         "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            color: #1f2933;
-            line-height: 1.5;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            
+          animation: none;
+          visibility: visible;
         }
-
-        .vue-app-placeholder .header {
-            display: block;
-            text-align: center;
-            margin-bottom: 1.5rem;
-        }
-
-        .vue-app-placeholder .logo {
-            margin-top: 2rem;
-            width: 35rem;
-            flex-shrink: 0;
-        }
-
-        .vue-app-placeholder p {
-            max-width: 40rem;
-            margin: 0.5rem 0 1rem;
-        }
+      }
     </style>
   </head>
+
   <body>
     <noscript>
-      <strong>We're sorry but this app doesn't work properly without JavaScript enabled. Please enable it to continue.</strong>
+      <strong>
+        This app requires JavaScript to run. Please enable JavaScript to continue.
+      </strong>
     </noscript>
-    
+
     <div id="app">
       <div class="vue-app-placeholder">
-        <div class="header">
-          <!-- Inline Openflexure Logo -->
-          <img src="public/logo_colour_curves.svg" class="logo" alt="OpenFlexure Logo" />
-          <h1>OpenFlexure Webapp</h1>
+        <div class="main">
+          <img
+            src="logo_colour_curves.svg"
+            class="logo"
+            alt="OpenFlexure"
+          />
+          <div class="loading">
+            <span>OpenFlexure Webapp has not loaded yet</span>
+          </div>
         </div>
 
-        <div class="vue-app-placeholder-content">
+        <div class="info">
           <p>
-            The server is running, but the web interface has not yet loaded.
+            If the web interface doesn't load, you may be using an outdated
+            version of OpenFlexure Connect or an old web browser.
+          </p>
+
+          <p>
+            Update OpenFlexure Connect from the main window using
+            <strong>Help &rarr; Check for Updates</strong>,
+            or check for the latest version at
+            https://openflexure.org.
           </p>
           <p>
-            If this screen remains, you may be using an outdated version of OpenFlexure Connect or an old web browser.
-          </p>    
-          <p>
-            You can update OpenFlexure Connect from the main window using <strong>Help &rarr; Check for Updates</strong>,
-            or check for the latest version at https://openflexure.org.
-          </p>
-          <p>
-            For help with your microscope, visit the forum at https://openflexure.discourse.group/.
+            For help with your microscope, visit the OpenFlexure Forum at
+            https://openflexure.discourse.group/.
           </p>
         </div>
       </div>
