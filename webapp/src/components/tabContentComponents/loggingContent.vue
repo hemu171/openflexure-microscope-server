@@ -175,11 +175,15 @@ export default {
         ? new Set()
         : new Set(this.groups.filter((group) => group.expanded).map((group) => group.key));
 
+      // Parse oldest -> newest so the first log in a group gives us
+      // a stable identity for that group.
+      const chronologicalLogs = [...logs].reverse();
+
       const groups = [];
       let currentGroup = null;
       let currentInvocationId = undefined;
 
-      for (const log of logs) {
+      for (const log of chronologicalLogs) {
         const invocationId = log.invocation_id || null;
         // Start a new group whenever the invocation id changes (including no invocation id)
         if (!currentGroup || invocationId !== currentInvocationId) {
