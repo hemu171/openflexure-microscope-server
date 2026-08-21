@@ -41,8 +41,8 @@
 
     <!-- Only rendered when expanded, so collapsed groups don't take time rendering -->
     <div v-if="group.expanded" class="logging-body">
-      <!-- Reversed so newest log line in the group shows first -->
-      <div v-for="item in reversedLogs" :key="item.sequence" class="logging-message-row">
+      <!-- Sorted so newest log line in the group shows first -->
+      <div v-for="item in sortedLogs" :key="item.sequence" class="logging-message-row">
         <span class="log-date">{{ formatGroupTime(item.timestamp) }}</span>
         <span class="log-level" :class="levelClass(item.level)">{{ item.level }}</span>
         <span class="logging-message-text">{{ item.message }}</span>
@@ -84,8 +84,9 @@ export default {
       const parts = this.group.context.split(".");
       return formatKey(parts[parts.length - 1]);
     },
-    reversedLogs() {
-      return [...this.group.logs].reverse();
+    // Sort logs within a group with the earliest first
+    sortedLogs() {
+      return [...this.group.logs].sort((b, a) => b.timestamp.localeCompare(a.timestamp));
     },
   },
 
