@@ -16,15 +16,21 @@ The previous version was located at public/index.html.
     <title>OpenFlexure Microscope</title>
     <style>
       /*
-       * Keep the loading page completely invisible for the first second.
+       * This page is the "the app failed/is too slow to mount at all" fallback.
+       * It is NOT the normal loading screen - once Vue mounts (successfully or
+       * not) it overwrites this element's content, so under normal conditions
+       * this is never seen.
        *
-       * There is no opacity animation here: after one second the page
+       * Keep this page completely invisible for the first four seconds so it
+       * only appears if mounting is genuinely slow or has failed.
+       *
+       * There is no opacity animation here: after four seconds the page
        * simply becomes visible at full opacity. This avoids a white/faded
-       * version of the page appearing before the loading screen.
+       * version of the page appearing before the fallback message.
        */
       .vue-app-placeholder {
         visibility: hidden;
-        animation: show-loading 0s linear 1s forwards;
+        animation: show-loading 0s linear 4s forwards;
 
         min-height: 100vh;
         box-sizing: border-box;
@@ -41,7 +47,7 @@ The previous version was located at public/index.html.
       }
 
       /*
-       * Reveal the loading page after the one-second delay.
+       * Reveal the fallback page after the four-second delay.
        */
       @keyframes show-loading {
         to {
@@ -103,7 +109,7 @@ The previous version was located at public/index.html.
       </strong>
     </noscript>
 
-    <div id="app-placeholder">
+    <div id="app">
       <div class="vue-app-placeholder">
         <div class="main">
           <img
