@@ -16,29 +16,16 @@ The previous version was located at public/index.html.
     <title>OpenFlexure Microscope</title>
     <style>
       /*
-       * Keep the entire placeholder invisible initially.
-       * If Vue mounts within one second, the user never sees it.
+       * Keep the loading page completely invisible for the first second.
+       *
+       * There is no opacity animation here: after one second the page
+       * simply becomes visible at full opacity. This avoids a white/faded
+       * version of the page appearing before the loading screen.
        */
-      #app {
-        opacity: 0;
-        /* animation args are animation name, duration, smoothness, delay and behaviour at end */
-        animation: show-app 0.4s ease 1s forwards;
-      }
-
-      /*
-       * Fade the loading screen in after the one-second delay.
-       */
-      @keyframes show-app {
-        from {
-          opacity: 0;
-        }
-
-        to {
-          opacity: 1;
-        }
-      }
-
       .vue-app-placeholder {
+        visibility: hidden;
+        animation: show-loading 0s linear 1s forwards;
+
         min-height: 100vh;
         box-sizing: border-box;
         display: flex;
@@ -51,6 +38,15 @@ The previous version was located at public/index.html.
         text-align: center;
         overflow-y: auto;
         scrollbar-gutter: stable;
+      }
+
+      /*
+       * Reveal the loading page after the one-second delay.
+       */
+      @keyframes show-loading {
+        to {
+          visibility: visible;
+        }
       }
 
       .vue-app-placeholder .main {
@@ -89,12 +85,12 @@ The previous version was located at public/index.html.
 
       /*
        * Respect users who prefer reduced motion.
-       * The loading screen still appears immediately in this case.
+       * The loading page appears immediately rather than being delayed.
        */
       @media (prefers-reduced-motion: reduce) {
-        #app {
+        .vue-app-placeholder {
           animation: none;
-          opacity: 1;
+          visibility: visible;
         }
       }
     </style>
@@ -107,7 +103,7 @@ The previous version was located at public/index.html.
       </strong>
     </noscript>
 
-    <div id="app">
+    <div id="app-placeholder">
       <div class="vue-app-placeholder">
         <div class="main">
           <img
@@ -127,11 +123,14 @@ The previous version was located at public/index.html.
           </p>
 
           <p>
-            Update OpenFlexure Connect from the main window using <strong>Help &rarr; Check for Updates</strong>,
-            or check for the latest version at https://openflexure.org.
+            Update OpenFlexure Connect from the main window using
+            <strong>Help &rarr; Check for Updates</strong>,
+            or check for the latest version at
+            https://openflexure.org.
           </p>
           <p>
-            For help with your microscope, visit the OpenFlexure Forum at https://openflexure.discourse.group/.
+            For help with your microscope, visit the OpenFlexure Forum at
+            https://openflexure.discourse.group/.
           </p>
         </div>
       </div>
