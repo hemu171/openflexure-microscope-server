@@ -202,7 +202,7 @@ export default {
           currentGroup = {
             key,
             invocationId,
-            context: null,
+            context: log.calling_action,
             loggerCounts: {},
             firstTimestamp: log.timestamp,
             logs: [],
@@ -219,17 +219,6 @@ export default {
         currentGroup.logs.push(log);
         currentGroup.counts[log.level]++;
         currentGroup.total++;
-
-        // Track the most common logger in the group.
-        currentGroup.loggerCounts[log.logger] = (currentGroup.loggerCounts[log.logger] || 0) + 1;
-
-        // Set the context to the most common logger in the group
-        if (
-          !currentGroup.context ||
-          currentGroup.loggerCounts[log.logger] > currentGroup.loggerCounts[currentGroup.context]
-        ) {
-          currentGroup.context = log.logger;
-        }
 
         // Track the most severe level in this group
         const idx = this.allLevels.indexOf(log.level);
