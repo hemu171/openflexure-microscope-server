@@ -106,7 +106,7 @@ describe("Test LoggingContent.vue", () => {
 
     // Check the most recent log
     expect(wrapper.vm.logs[0].level).toBe("ERROR");
-    expect(wrapper.vm.logs[0].logger).toContain("camera_stage_mapping");
+    expect(wrapper.vm.logs[0].logger).toContain("calibrate_xy");
   });
 
   // Test 3: Filter logging file information
@@ -159,9 +159,7 @@ describe("Test LoggingContent.vue", () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.vm.filteredGroups[0].highestLevel).toBe("ERROR");
-    expect(wrapper.vm.filteredGroups[0].context).toBe(
-      "labthings_fastapi.things.camera_stage_mapping",
-    );
+    expect(wrapper.vm.filteredGroups[0].context).toBe("calibrate_xy");
   });
 
   it("filters out INFO-only smart scan groups at WARNING level", async () => {
