@@ -78,6 +78,7 @@ export default {
     // Start discovering the available calibration tasks.
     // Methods that depend on this must await this.calibrationTasksReady
     // before accessing this.availableCalibrationTasks.
+    // This is a Promise, which will be resolved once the initial read is complete
     this.calibrationTasksReady = this.initialiseCalibrationTasks();
   },
 
@@ -195,6 +196,8 @@ export default {
      *Check if the calibration modal is needed, and only show it if it is.
      */
     show_if_needed: async function () {
+      // Await calibrationTasksReady, this promise resolves when the tasks that can be
+      // calibrated has been read from the server.
       await this.calibrationTasksReady;
       const thingsToCal = await this.check_things_needing_calibration();
 
