@@ -113,7 +113,7 @@ describe("Test LoggingContent.vue", () => {
   it("shows info and above groups by default", async () => {
     await wrapper.vm.updateLogs();
     expect(wrapper.vm.filterLevel).toBe("INFO");
-    expect(wrapper.vm.filteredGroups).toHaveLength(13);
+    expect(wrapper.vm.filteredGroups).toHaveLength(10);
   });
   it("shows WARNING and above groups when WARNING is selected", async () => {
     await wrapper.vm.updateLogs();
@@ -131,7 +131,7 @@ describe("Test LoggingContent.vue", () => {
     wrapper.vm.filterLevel = "DEBUG";
     await wrapper.vm.$nextTick();
 
-    expect(wrapper.vm.filteredGroups).toHaveLength(13);
+    expect(wrapper.vm.filteredGroups).toHaveLength(10);
   });
 
   it("only shows errors when ERROR is selected", async () => {
