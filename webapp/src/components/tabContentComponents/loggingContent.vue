@@ -184,6 +184,12 @@ export default {
       let currentInvocationId = undefined;
 
       for (const log of chronologicalLogs) {
+        // Skip any picamera2 logs without an invocationID, as they split up actions
+        // due to being in a different thread, and are more likely to confuse a user
+        // than be helpful
+        if (log.logger === "picamera2.picamera2" && !log.invocation_id) {
+          continue;
+        }
         const invocationId = log.invocation_id || null;
         // Start a new group whenever the invocation id changes (including no invocation id)
         if (!currentGroup || invocationId !== currentInvocationId) {

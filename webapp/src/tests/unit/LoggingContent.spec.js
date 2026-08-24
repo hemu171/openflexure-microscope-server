@@ -106,14 +106,14 @@ describe("Test LoggingContent.vue", () => {
 
     // Check the most recent log
     expect(wrapper.vm.logs[0].level).toBe("ERROR");
-    expect(wrapper.vm.logs[0].logger).toContain("calibrate_xy");
+    expect(wrapper.vm.logs[0].logger).toContain("camera_stage_mapping");
   });
 
   // Test 3: Filter logging file information
   it("shows info and above groups by default", async () => {
     await wrapper.vm.updateLogs();
     expect(wrapper.vm.filterLevel).toBe("INFO");
-    expect(wrapper.vm.filteredGroups).toHaveLength(6);
+    expect(wrapper.vm.filteredGroups).toHaveLength(4);
   });
   it("shows WARNING and above groups when WARNING is selected", async () => {
     await wrapper.vm.updateLogs();
@@ -131,7 +131,7 @@ describe("Test LoggingContent.vue", () => {
     wrapper.vm.filterLevel = "DEBUG";
     await wrapper.vm.$nextTick();
 
-    expect(wrapper.vm.filteredGroups).toHaveLength(6);
+    expect(wrapper.vm.filteredGroups).toHaveLength(4);
   });
 
   it("only shows errors when ERROR is selected", async () => {
