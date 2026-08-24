@@ -167,6 +167,7 @@ The following merge requests have been merged into v3:
 * !707 Skip picamera logs in logging tab
 * !708 Await things which can be calibrated
 * !705 Stable identifier in grouping logs, use calling action for group title
+* !709 Bump Stitching to v0.3.1 
 
 # [v3.0.0-alpha5](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-alpha5) (2026-04-08)
 
