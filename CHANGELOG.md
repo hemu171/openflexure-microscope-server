@@ -1,4 +1,4 @@
-# [v3.0.0-beta1]([link tbc](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-beta1)) (2026-09-01)
+# [v3.0.0-beta1](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha5...v3.0.0-beta1) (2026-09-01)
 
 With this release, we move v3 from alpha to beta 1. This release has combined some essential back-end changes with improving the user experience, especially during calibration and scanning. It also sees the return of the Gallery!
 
@@ -162,6 +162,8 @@ The following merge requests have been merged into v3:
 * !644 Show a message if Vue can't start.
 * !703 Add CI job for checking windows line endings
 * !704 Drop default overlap to 0.35
+* !702 beta1 version bump and changelog
+* !706 Fallback page
 
 # [v3.0.0-alpha5](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-alpha5) (2026-04-08)
 
