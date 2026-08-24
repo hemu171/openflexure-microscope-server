@@ -30,7 +30,7 @@ The previous version was located at public/index.html.
        */
       .vue-app-placeholder {
         visibility: hidden;
-        animation: show-loading 0s linear 4s forwards;
+        animation: vue-app-placeholder-show-loading 0s linear 4s forwards;
 
         min-height: 100vh;
         box-sizing: border-box;
@@ -49,7 +49,7 @@ The previous version was located at public/index.html.
       /*
        * Reveal the fallback page after the four-second delay.
        */
-      @keyframes show-loading {
+      @keyframes vue-app-placeholder-show-loading {
         to {
           visibility: visible;
         }
