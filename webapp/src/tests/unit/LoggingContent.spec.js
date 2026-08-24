@@ -106,7 +106,7 @@ describe("Test LoggingContent.vue", () => {
 
     // Check the most recent log
     expect(wrapper.vm.logs[0].level).toBe("ERROR");
-    expect(wrapper.vm.logs[0].logger).toContain("calibrate_xy");
+    expect(wrapper.vm.logs[0].logger).toContain("camera_stage_mapping");
   });
 
   // Test 3: Filter logging file information
