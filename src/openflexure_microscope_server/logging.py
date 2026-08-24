@@ -20,6 +20,7 @@ from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from labthings_fastapi.actions import ActionManager
 from labthings_fastapi.logs import inject_invocation_id
 
 LOGGER = logging.getLogger(__name__)
@@ -178,16 +179,33 @@ class OFMHandler(logging.Handler):
         # start at -1 so first record is 0
         self._running_counter = -1
 
+    _action_manager: Optional[ActionManager] = None
+
+    def set_action_manager(self, manager: ActionManager) -> None:
+        """Set the action manager for finding the calling action of invocations."""
+        self._action_manager = manager
+
     def _as_record_dict(self, record: logging.LogRecord) -> dict:
         """Format the record into the dictionary structure expected by the server."""
         msg = record.message
         self._running_counter += 1
+        invocation_id = getattr(record, "invocation_id", None)
+        calling_action = None
+        if self._action_manager is not None and invocation_id is not None:
+            try:
+                calling_action = self._action_manager.get_invocation(
+                    invocation_id
+                ).action.name
+            except KeyError:
+                # If the action isn't found then continue with None.
+                pass
         return {
             "timestamp": record.asctime,
             "level": record.levelname,
             "summary": msg.split("\n")[0],
             "message": msg,
-            "invocation_id": getattr(record, "invocation_id", None),
+            "invocation_id": invocation_id,
+            "calling_action": calling_action,
             "logger": record.name,
             "sequence": self._running_counter,
         }
