@@ -175,11 +175,15 @@ export default {
         ? new Set()
         : new Set(this.groups.filter((group) => group.expanded).map((group) => group.key));
 
+      // Parse oldest -> newest so the first log in a group gives us
+      // a stable identity for that group.
+      const chronologicalLogs = [...logs].reverse();
+
       const groups = [];
       let currentGroup = null;
       let currentInvocationId = undefined;
 
-      for (const log of logs) {
+      for (const log of chronologicalLogs) {
         // Skip any picamera2 logs without an invocationID, as they split up actions
         // due to being in a different thread, and are more likely to confuse a user
         // than be helpful
@@ -198,7 +202,8 @@ export default {
           currentGroup = {
             key,
             invocationId,
-            context: log.logger,
+            context: log.calling_action,
+            loggerCounts: {},
             firstTimestamp: log.timestamp,
             logs: [],
             counts: { DEBUG: 0, INFO: 0, WARNING: 0, ERROR: 0, CRITICAL: 0 },
