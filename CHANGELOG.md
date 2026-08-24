@@ -164,6 +164,7 @@ The following merge requests have been merged into v3:
 * !704 Drop default overlap to 0.35
 * !702 beta1 version bump and changelog
 * !706 Fallback page
+* !707 Skip picamera logs in logging tab
 * !708 Await things which can be calibrated
 
 # [v3.0.0-alpha5](https://gitlab.com/openflexure/openflexure-microscope-server/compare/v3.0.0-alpha4...v3.0.0-alpha5) (2026-04-08)
