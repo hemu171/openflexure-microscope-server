@@ -193,9 +193,10 @@ class OFMHandler(logging.Handler):
         calling_action = None
         if self._action_manager is not None and invocation_id is not None:
             try:
-                calling_action = self._action_manager.get_invocation(
-                    invocation_id
-                ).action.name
+                invocation = self._action_manager.get_invocation(invocation_id)
+                action = invocation.action_ref()
+                if action is not None:
+                    calling_action = action.name
             except KeyError:
                 # If the action isn't found then continue with None.
                 pass
