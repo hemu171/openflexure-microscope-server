@@ -157,7 +157,7 @@ export default {
       this.taskIndex = 0;
     },
 
-    /*
+    /**
      * Create the calibration wizard task list dynamically.
      */
     create_task_list(thingsToCal, includeWelcome = true) {
@@ -191,9 +191,9 @@ export default {
       this.tasks = tasks;
     },
 
-    /*
-    Check if the calibration modal is needed, and only show it if it is.
-    */
+    /**
+     *Check if the calibration modal is needed, and only show it if it is.
+     */
     show_if_needed: async function () {
       await this.calibrationTasksReady;
       const thingsToCal = await this.check_things_needing_calibration();
