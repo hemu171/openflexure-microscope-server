@@ -180,7 +180,7 @@ export default {
       let currentInvocationId = undefined;
 
       for (const log of logs) {
-        // Skip any picamera2 logs, as they never receive an invocationID and split up actions
+        // Skip any picamera2 logs, as they often don't receive an invocationID and split up actions
         // without providing value to a user relying on the logging tab
         if (log.logger === "picamera2.picamera2") {
           continue;
