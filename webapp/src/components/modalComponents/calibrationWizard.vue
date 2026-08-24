@@ -73,42 +73,12 @@ export default {
     },
   },
 
-  async mounted() {
+  mounted() {
     this.$refs["calibrationModalEl"].addEventListener("hidden", this.onHide);
-    // Check which Things are available on mount.
-    const allCalibrationTasks = {
-      stage: {
-        component: markRaw(singleStepTask),
-        props: { stepComponent: zMotorDirectionStep, title: "Stage Calibration" },
-      },
-      camera: {
-        component: markRaw(cameraCalibrationTask),
-        props: {},
-      },
-      camera_stage_mapping: {
-        component: markRaw(cameraStageMappingTask),
-        props: {},
-      },
-    };
-
-    // Determine which calibration Things are available and can calibrate.
-    const availableTasks = Object.fromEntries(
-      Object.entries(allCalibrationTasks).filter(([thing]) => this.thingAvailable(thing)),
-    );
-
-    // Only retain Things that can actually be calibrated.
-    const calibratableTasks = {};
-
-    for (const [thing, taskComponent] of Object.entries(availableTasks)) {
-      const properties = this.thingDescription(thing)?.properties ?? {};
-      const canCalibrate =
-        "can_calibrate" in properties ? await this.readThingProperty(thing, "can_calibrate") : true;
-      if (canCalibrate) {
-        calibratableTasks[thing] = taskComponent;
-      }
-    }
-
-    this.availableCalibrationTasks = calibratableTasks;
+    // Start discovering the available calibration tasks.
+    // Methods that depend on this must await this.calibrationTasksReady
+    // before accessing this.availableCalibrationTasks.
+    this.calibrationTasksReady = this.initialiseCalibrationTasks();
   },
 
   methods: {
@@ -136,15 +106,61 @@ export default {
       return needsCalibration;
     },
 
+    /*
+    Get a list of Things which have tasks which can be calibrated
+    */
+    async initialiseCalibrationTasks() {
+      const allCalibrationTasks = {
+        stage: {
+          component: markRaw(singleStepTask),
+          props: {
+            stepComponent: zMotorDirectionStep,
+            title: "Stage Calibration",
+          },
+        },
+        camera: {
+          component: markRaw(cameraCalibrationTask),
+          props: {},
+        },
+        camera_stage_mapping: {
+          component: markRaw(cameraStageMappingTask),
+          props: {},
+        },
+      };
+
+      const availableTasks = Object.fromEntries(
+        Object.entries(allCalibrationTasks).filter(([thing]) => this.thingAvailable(thing)),
+      );
+
+      const calibratableTasks = {};
+
+      for (const [thing, taskComponent] of Object.entries(availableTasks)) {
+        const properties = this.thingDescription(thing)?.properties ?? {};
+
+        // If the Thing exposes can_calibrate, check its current value.
+        // Otherwise, assume it can be calibrated.
+        const canCalibrate =
+          "can_calibrate" in properties
+            ? await this.readThingProperty(thing, "can_calibrate")
+            : true;
+
+        if (canCalibrate) {
+          calibratableTasks[thing] = taskComponent;
+        }
+      }
+
+      this.availableCalibrationTasks = calibratableTasks;
+    },
+
     resetData: function () {
       this.movingBackward = false;
       this.taskIndex = 0;
     },
 
-    /**
+    /*
      * Create the calibration wizard task list dynamically.
      */
-    create_task_list: function (thingsToCal, includeWelcome = true) {
+    create_task_list(thingsToCal, includeWelcome = true) {
       //Set includeWelcome so it is possible to check if on the welcome page.
       this.includeWelcome = includeWelcome;
       const tasks = [];
@@ -153,7 +169,9 @@ export default {
       if (includeWelcome) {
         tasks.push({
           component: markRaw(singleStepTask),
-          props: { stepComponent: welcomeStep },
+          props: {
+            stepComponent: markRaw(welcomeStep),
+          },
         });
       }
 
@@ -165,19 +183,23 @@ export default {
       // Always include the final step
       tasks.push({
         component: markRaw(singleStepTask),
-        props: { stepComponent: finalStep },
+        props: {
+          stepComponent: markRaw(finalStep),
+        },
       });
 
       this.tasks = tasks;
     },
 
+    /*
+    Check if the calibration modal is needed, and only show it if it is.
+    */
     show_if_needed: async function () {
-      // Check if the calibration modal is needed, and only show it if it is.
-      let thingsToCal = await this.check_things_needing_calibration();
-      const needed = thingsToCal.length > 0;
+      await this.calibrationTasksReady;
+      const thingsToCal = await this.check_things_needing_calibration();
 
       // Check if this calibration wizard can actually do anything useful
-      if (needed) {
+      if (thingsToCal.length > 0) {
         this.resetData();
         this.create_task_list(thingsToCal);
         this.show();
