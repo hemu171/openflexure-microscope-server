@@ -118,6 +118,7 @@ def serve_from_cli(argv: Optional[list[str]] = None) -> None:
 
         server = lt.ThingServer.from_config(lt_config, debug)
         customise_server(server, application_config)
+        OFM_HANDLER.set_action_manager(server.action_manager)
 
         def shutdown_call() -> None:
             try:
