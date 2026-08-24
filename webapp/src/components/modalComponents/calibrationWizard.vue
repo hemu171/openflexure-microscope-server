@@ -106,9 +106,9 @@ export default {
       return needsCalibration;
     },
 
-    /*
-    Get a list of Things which have tasks which can be calibrated
-    */
+    /**
+     * Get a list of Things which have tasks which can be calibrated
+     */
     async initialiseCalibrationTasks() {
       const allCalibrationTasks = {
         stage: {
