@@ -4,6 +4,7 @@ This includes:
 
 * Finding the centre of motion
 * Measuring the range of motion
+* Testing for skipped motor steps
 """
 
 import json
@@ -15,6 +16,7 @@ from threading import Lock
 from typing import Any, Literal, Mapping, Optional, overload
 
 import numpy as np
+import cv2
 
 import labthings_fastapi as lt
 from camera_stage_mapping import fft_image_tracking
@@ -24,7 +26,7 @@ from openflexure_microscope_server.things import OFMThing
 
 from .autofocus import AutofocusThing
 from .camera import BaseCamera
-from .camera_stage_mapping import CameraStageMapper
+from .camera_stage_mapping import CameraStageMapper, csm_stage_to_img
 from .stage import BaseStage
 
 ## Size of movement in percentage of field of view
@@ -34,6 +36,9 @@ BIG_STEP = 200
 
 PARASITIC_MOTION_TOL = 0.1
 DETECT_MOTION_TOL = 0.65
+# Fractional shortfall (measured vs. expected on-axis displacement) above which a
+# single move in the step-skip test is flagged as having skipped steps.
+STEP_SKIP_TOLERANCE = 0.1
 
 
 class CamStageTracker:
@@ -244,6 +249,165 @@ class StageMeasurementThing(OFMThing):
 
         finally:
             self._lock.release()
+
+    @lt.action
+    def perform_step_skip_test(
+        self,
+        n_repeats: int = 20,
+        step_size: int = 300,
+        axis: Literal["x", "y", "both"] = "both",
+        test_label: str = "",
+    ) -> Mapping[str, Any]:
+        """Repeatedly move the stage by a fixed step count and check for skipped steps.
+
+        This is intended to check whether a change to the motor drive settings (e.g.
+        increased current/torque) causes the stage to skip steps. It commands a
+        deterministic sequence of small forward-and-back moves (see
+        ``_step_test_sequence``), and after each move compares the *measured*
+        displacement (from cross-correlation of camera images) against the
+        displacement that would be *expected* if every commanded step had been
+        achieved, using the CSM calibration. A move is flagged as having skipped
+        steps if the measured on-axis displacement falls short of the expected one
+        by more than ``STEP_SKIP_TOLERANCE``.
+
+        As a second, independent check, an image is taken before the first move and
+        after the last one. Because the sequence commands an equal number of forward
+        and backward steps on each axis under test, the expected net displacement
+        between these two images is zero; any measured drift here can't be explained
+        away by per-move noise averaging out, and is a strong sign of accumulated
+        skipped steps.
+
+        Because the move sequence is deterministic, this test can be re-run after
+        changing motor settings (e.g. current/torque) and the results compared
+        directly, both per-move and via the net drift. Use ``test_label`` to tag
+        each run (e.g. with the current/torque setting used) for later comparison.
+
+        :param n_repeats: Number of forward+back cycles to run per axis under test.
+        :param step_size: Size of each commanded move, in motor steps. Choose a
+            value comparable to the step sizes used during normal scanning.
+        :param axis: Which axis/axes to test. Must be 'x', 'y', or 'both'.
+        :param test_label: Optional label (e.g. the torque/current setting under
+            test) recorded in the output data, to help identify results later.
+        :return: Summary dictionary with the number of moves flagged as having
+            skipped steps, the net drift measured over the full sequence, and the
+            path to the full results file.
+        """
+        got_lock = self._lock.acquire(blocking=False)
+        if not got_lock:
+            raise RuntimeError(
+                "Trying to run step-skip test when a test is already running."
+            )
+
+        try:
+            self.logger.info(
+                f"Starting step-skip test: {n_repeats} repeats, step size "
+                f"{step_size} steps, axis={axis}."
+            )
+            start_time = time.time()
+
+            self._csm.assert_calibration()
+            self._set_stream_resolution()
+            self._autofocus.looping_autofocus(dz=1000)
+            starting_position = self._stage.position
+
+            sequence = _step_test_sequence(
+                n_repeats=n_repeats, step_size=step_size, axis=axis
+            )
+
+            first_move = sequence[0]
+            first_axis = _axis_from_movement_dict(first_move)
+            first_direction = 1 if first_move[first_axis] > 0 else -1
+
+            self._clear_backlash(
+                axis=first_axis,
+                direction=first_direction,
+                step_size=step_size,
+            )
+
+            # An independent, cumulative check: an image taken before any moves is
+            # compared to one taken after all of them, once the loop below is done.
+            start_img = self._cam.grab_as_array()
+
+            records: list[dict[str, Any]] = []
+            n_skipped = 0
+
+            try:
+                for i, commanded in enumerate(sequence):
+                    self.run_commanded_move(commanded)
+                    record = self._move_and_check_for_skip(commanded)
+                    records.append(record)
+                    if record["skipped"]:
+                        n_skipped += 1
+                    if (i + 1) % 10 == 0:
+                        self.logger.info(
+                            f"Completed {i + 1}/{len(sequence)} moves, "
+                            f"{n_skipped} skipped so far."
+                        )
+            finally:
+                end_img = self._cam.grab_as_array()
+                self.logger.info("Returning stage to starting position.")
+                self._stage.move_absolute(
+                    **starting_position,
+                    block_cancellation=True,
+                    backlash_compensation=None,
+                )
+
+            net_offset = fft_image_tracking.displacement_between_images(
+                image_0=start_img,
+                image_1=end_img,
+                sigma=10,
+                fractional_threshold=0.1,
+                pad=True,
+            )
+            net_drift_px = {"x": net_offset[1], "y": net_offset[0]}
+
+            total_time = time.time() - start_time
+            self.logger.info(
+                f"Step-skip test complete: {n_skipped}/{len(sequence)} moves "
+                f"flagged, net drift after full sequence was "
+                f"({net_drift_px['x']:.1f}, {net_drift_px['y']:.1f}) px."
+            )
+
+            data = {
+                "test_label": test_label,
+                "n_repeats": n_repeats,
+                "step_size": step_size,
+                "axis": axis,
+                "step_skip_tolerance": STEP_SKIP_TOLERANCE,
+                "n_moves": len(sequence),
+                "n_skipped": n_skipped,
+                "net_drift_px": net_drift_px,
+                "records": records,
+                "time": total_time,
+            }
+
+            timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
+            datafile_path = os.path.join(
+                self.data_dir, f"step_skip_data_{timestamp}.json"
+            )
+            with open(datafile_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=4, default=self.make_json_serializable,)
+
+        finally:
+            self._lock.release()
+
+        return {
+            "Moves": len(sequence),
+            "Skipped": n_skipped,
+            "Net Drift (px)": net_drift_px,
+            "Data File": datafile_path,
+        }
+
+    def make_json_serializable(self, obj):
+        if isinstance(obj, np.bool_):
+            return bool(obj)
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.floating):
+            return float(obj)
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
 
     def _set_stream_resolution(self) -> None:
         """Set the self._stream_resolution attribute by reading camera."""
@@ -657,6 +821,132 @@ class StageMeasurementThing(OFMThing):
         )
         return {"x": offset[1], "y": offset[0]}
 
+    def _clear_backlash(
+        self,
+        axis: Literal["x", "y"],
+        direction: Literal[1, -1],
+        step_size: int,
+    ) -> None:
+        """Move through backlash before starting an acceleration step-skip test.
+
+        The stage is first moved in the test direction, then reversed far enough
+        to take up backlash, and finally moved back to the starting position.
+        The final move establishes the desired direction of approach so that the
+        acceleration test starts with backlash already taken up.
+        """
+        move = {axis: step_size * direction, "y" if axis == "x" else "x": 0}
+        reverse_move = {
+            axis: -step_size * direction,
+            "y" if axis == "x" else "x": 0,
+        }
+
+        self.logger.info(
+            f"Clearing backlash on {axis}-axis before acceleration test."
+        )
+
+        # Move away from the starting position.
+        self._stage.move_relative(
+            x=move["x"],
+            y=move["y"],
+            block_cancellation=False,
+            backlash_compensation=None,
+        )
+
+        # Reverse direction far enough to move through the backlash.
+        self._stage.move_relative(
+            x=reverse_move["x"],
+            y=reverse_move["y"],
+            block_cancellation=False,
+            backlash_compensation=None,
+        )
+
+        # Return to the starting position, approaching it from the test direction.
+        self._stage.move_relative(
+            x=move["x"],
+            y=move["y"],
+            block_cancellation=False,
+            backlash_compensation=None,
+        )
+
+
+    def _move_and_check_for_skip(
+        self, commanded_move: Mapping[str, int]
+    ) -> dict[str, Any]:
+        """Move the stage by a commanded step count and check it moved as far as expected.
+
+        Unlike ``_move_and_measure``, this commands a move directly in motor steps
+        (rather than a fraction of the field of view), since it's the fidelity of the
+        raw step response we want to test here.
+
+        :param commanded_move: The relative move to command, in motor steps, with
+            both "x" and "y" keys present (one of which should be zero).
+        :return: A dictionary record of the move: the axis moved, the commanded step
+            count, the resulting stage position, the expected and measured pixel
+            offsets, the on-axis error fraction, and whether the move was flagged as
+            having skipped steps.
+        """
+        axis = _axis_from_movement_dict(commanded_move)
+        csm_matrix = self._csm.assert_calibration()
+
+        before_img = self._cam.grab_as_array()
+        self._stage.move_relative(
+            x=commanded_move.get("x", 0),
+            y=commanded_move.get("y", 0),
+            block_cancellation=False,
+            backlash_compensation=None,
+        )
+        measured_offset = self._offset_from(before_img)
+
+        # FFT image displacement uses the opposite sign convention
+        # to the stage->image calibration.
+        measured_offset = {
+            "x": -measured_offset["x"],
+            "y": -measured_offset["y"],
+        }
+
+        expected_offset = csm_stage_to_img(
+            csm_matrix, x=commanded_move.get("x", 0), y=commanded_move.get("y", 0)
+        )
+
+        expected_on_axis = expected_offset[axis]
+        measured_on_axis = measured_offset[axis]
+        expected_magnitude = abs(expected_on_axis)
+        measured_magnitude = abs(measured_on_axis)
+
+        relative_error = (
+            1.0 - measured_magnitude / expected_magnitude
+            if expected_magnitude != 0
+            else 0.0
+        )
+
+        out_of_tolerance = abs(relative_error) > STEP_SKIP_TOLERANCE
+        skipped = out_of_tolerance
+
+        if skipped:
+            self.logger.warning(
+                f"Move outside tolerance on {axis}-axis: commanded "
+                f"{commanded_move[axis]} steps, expected ~{expected_on_axis:.0f}px "
+                f"of motion, measured {measured_on_axis:.0f}px "
+                f"({relative_error * 100:+.0f}% error)."
+            )
+        else:
+            self.logger.info(
+                f"Move within tolerance on {axis}-axis: commanded "
+                f"{commanded_move[axis]} steps, expected ~{expected_on_axis:.0f}px "
+                f"of motion, measured {measured_on_axis:.0f}px "
+                f"({relative_error * 100:+.0f}% error)."
+            )
+
+        return {
+            "axis": axis,
+            "commanded_steps": dict(commanded_move),
+            "stage_position": self._stage.position,
+            "expected_offset_px": expected_offset,
+            "measured_offset_px": measured_offset,
+            "error_fraction": relative_error,
+            "skipped": skipped,
+        }
+
 
 # The number of return arguments depends on if return_other is True or False
 # let MyPy know with overloads typed to Literal[False] and Literal[True].
@@ -697,6 +987,37 @@ def _axis_from_movement_dict(
     if return_other:
         return ("y", "x") if movement["x"] == 0 else ("x", "y")
     return "y" if movement["x"] == 0 else "x"
+
+
+def _acceleration_step_skip_test_sequence(
+    n_repeats: int,
+    long_step_size: int,
+    short_step_size: int,
+    n_reverse_moves: int,
+    axis: Literal["x", "y"],
+    direction: Literal[1, -1],
+) -> list[Mapping[str, int]]:
+    """Build the long-move/reversal sequence used by the acceleration test.
+
+    Each repeat moves long_step_size steps in the test direction, then makes
+    n_reverse_moves short moves in the opposite direction, followed by one
+    short move in the original direction. The final move intentionally does
+    not make the complete sequence net-zero; it is kept as a distinct move so
+    its response can be analysed separately.
+    """
+    sequence: list[Mapping[str, int]] = []
+    for _cycle in range(n_repeats):
+        sequence.append(
+            {axis: long_step_size * direction, "y" if axis == "x" else "x": 0}
+        )
+        for _move in range(n_reverse_moves):
+            sequence.append(
+                {axis: -short_step_size * direction, "y" if axis == "x" else "x": 0}
+            )
+        sequence.append(
+            {axis: short_step_size * direction, "y" if axis == "x" else "x": 0}
+        )
+    return sequence
 
 
 def _parasitic_motion_detected(
