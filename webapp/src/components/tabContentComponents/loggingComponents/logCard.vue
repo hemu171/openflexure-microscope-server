@@ -84,7 +84,9 @@ export default {
       const parts = this.group.context.split(".");
       return formatKey(parts[parts.length - 1]);
     },
-    // Sort logs within a group with the earliest first
+    /*
+     * Sort logs within a group with the earliest first.
+     */
     sortedLogs() {
       return [...this.group.logs].sort((b, a) => b.timestamp.localeCompare(a.timestamp));
     },
