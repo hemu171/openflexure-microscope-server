@@ -78,6 +78,13 @@ This is the a integration test that requires running the open-flexure-microscope
 
 Requirements:
 
+* Run lint fix/checks:
+
+```bash
+npm run lint:fix ; npm run lint:style:fix
+```
+
+
 * Build the current webapp by:
 
 ```bash
@@ -104,12 +111,12 @@ Run inside webapp sub-directory `cd webapp` from `Terminal B`:
 npm run test:integration
 ```
 
-Single command run from repository root:
+Single command for local testing, (run at repository root level)
 
 ```bash
-cd webapp || { echo "\nError: Go to repository root directory level and retry\n" && return } && npm run build  && cd .. && pip install -e . && openflexure-microscope-server --fallback -c ./ofm_config_simulation.json & SERVER_PID=$! ; sleep 10 ; cd webapp && npm run test:integration ; kill $SERVER_PID ; echo 'Test-end'
-```
+cd webapp || { echo -e "\nError: Go to repository root directory level and retry\n"; return 1; } && npm run lint && npm run lint:style && npm run build && cd .. && pip install -e . && openflexure-microscope-server --fallback -c ./ofm_config_simulation.json & SERVER_PID=$! ; sleep 10 ; cd webapp && { npm run test:unit && npm run test:integration; } ; EXIT_CODE=$? ; kill $SERVER_PID ; [ $EXIT_CODE -eq 0 ] && echo 'Test-end' || echo -e '\nError: Test sequence failed\n'
 
+```
 
 Sequential end-to-end integration tests are executed using Playwright, targeting the Chromium browser environment as defined in `playwright.config.js`. Test routines, such as those in `loggingContent.browser.js`, validate complex user flows by navigating application URLs, interacting with DOM elements via ARIA roles (`getByRole`), modifying combobox selections, and comparing the resulting UI state against predefined snapshots (`toMatchAriaSnapshot`). The configuration instructs Playwright to capture screenshots automatically upon test failure. The underlying test files are constructed using `Playwright Codegen` targeting ARIA roles.
 
