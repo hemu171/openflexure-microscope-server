@@ -3,8 +3,7 @@
 ## Specific testing methodology
 The testing architecture for the OpenFlexure Microscope Server UI implements a multi-tier validation strategy. The methodology uses Vitest to execute fast, isolated, unit and component tests. Playwright is deployed to manage browser-based integration testing and validate sequential user interactions. The execution environment enforces memory safety, isolates processes to prevent cross-DOM pollution, and forces immediate pipeline failures upon detecting Vue warnings or console errors.
 
-The [`smoke-test`](https://en.wikipedia.org/wiki/Smoke_testing_(software)) is the first layer serving for early detection of memory leaks, incorrect usage of lifecycle, namespace and mounting errors. Its setup as,
-a quick individual mount `shallowmount` for components and then flush the memory, so that there's no interference on each component test.
+The [`smoke-test`](https://en.wikipedia.org/wiki/Smoke_testing_(software)) is the first layer serving for early detection of memory leaks, incorrect usage of lifecycle, namespace and mounting errors. Its setup as, a quick individual mount `shallowmount` for components and then flush the memory, so that there's no interference on each component test.
 
 It's a very optimised test that automatically test components without the need to write individual `.spec.js test` files.
 
