@@ -1,12 +1,3 @@
-/**
- * @file Integration test for the logging interface.
- * @module loggingContent.browser
- * @requires @playwright/test
- * @description Validates sequential user flows by navigating URLs, interacting with elements via ARIA roles, selecting combobox options, and verifying UI state against expected snapshots.
- * Note: This test is designed to run in a browser context using Playwright, and it assumes the application is served locally at http://localhost:5000.
- * Interactions were generated using the Playwright codegen tool https://playwright.dev/docs/codegen, with some manual adjustments to improve test flow and assertions.
- * comments are added to clarify the purpose of each step and the expected outcomes using jsdoc style annotations.
- */
 import { test, expect } from "@playwright/test";
 
 /**
@@ -14,7 +5,7 @@ import { test, expect } from "@playwright/test";
  *
  * @function
  * @param {Object} context - Playwright test context object.
- * @param {import('@playwright/test').Page} context.page - Playwright Page object for DOM manipulation and evaluation.
+ * @param {Object} context.page - Playwright Page object for DOM manipulation and evaluation.
  * @returns {Promise<void>}
  */
 test("test", async ({ page }) => {
