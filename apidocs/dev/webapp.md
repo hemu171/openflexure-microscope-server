@@ -97,7 +97,7 @@ At the following links you will find detailed information on how-to write JSDoc 
 
 ## Testing
 
-Execute testing utilizing Vitest for unit logic and Playwright for integration workflows.
+Execute testing using Vitest for unit logic and Playwright for integration workflows.
 
 Levels:
 

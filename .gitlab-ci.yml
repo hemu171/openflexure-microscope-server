@@ -209,7 +209,7 @@ test_integration_playwright:
   script:
     - openflexure-microscope-server -c ./ofm_config_simulation.json &
     - cd webapp
-    - npx wait-on http-get://localhost:5000
+    - npx wait-on -t 60000 http-get://localhost:5000
     - npm run test:integration
   after_script:
     # The `|| true` guards ensure a missing folder doesn't fail the cleanup step.
