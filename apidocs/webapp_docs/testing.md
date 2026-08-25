@@ -3,6 +3,11 @@
 ## Specific testing methodology
 The testing architecture for the OpenFlexure Microscope Server UI implements a multi-tier validation strategy. The methodology uses Vitest to execute fast, isolated, unit and component tests. Playwright is deployed to manage browser-based integration testing and validate sequential user interactions. The execution environment enforces memory safety, isolates processes to prevent cross-DOM pollution, and forces immediate pipeline failures upon detecting Vue warnings or console errors.
 
+The [`smoke-test`](https://en.wikipedia.org/wiki/Smoke_testing_(software)) is the first layer serving for early detection of memory leaks, incorrect usage of lifecycle, namespace and mounting errors. Its setup as,
+a quick individual mount `shallowmount` for components and then flush the memory, so that there's no interference on each component test.
+
+It's a very optimised test that automatically test components without the need to write individual `.spec.js test` files.
+
 ## Vitest configurations
 The `vitest.config.mjs` file dictates the unit testing environment parameters. The configuration mandates [`happy-dom`](https://vitest.dev/guide/environment) for memory-efficient simulation of the Document Object Model (DOM). To maintain stability in Continuous Integration (CI) pipelines, test execution is restricted to a single thread within a `forks` pool. Code coverage analysis relies on the `v8` provider and enforces strict baseline thresholds: 4% for lines, 3% for statements, 2% for functions, and 1% for branches. The Vue compiler is instructed to set `hoistStatic` to `false`, rendering all HTML dynamically to suppress missing reference warnings. Large dependencies, including `uikit`, `openseadragon`, and `material-symbols`, are pre-bundled in the Vite optimiser to minimise recurrent parsing and memory overhead. Local module aliases ensure the testing suite prioritises local package installations over global ones.
 
@@ -16,9 +21,8 @@ Test-specific properties and initial state injections are managed via a `compone
 
 ## Testing level 1: stores test
 
-This spec files test the PINIA stores wot.js and settings.js
-The test is not a stress to fail test, it only serves to probe the defined stores,
-This is a test as-is to avoid namespace changes to stores.
+This spec files test the PINIA stores. The test is not a stress-to-fail test, with exhaustive formatting checks, it only serves to probe the defined stores.
+This is a test as-is to avoid namespace changes to stores or unmeet value types.
 
 #### Testing files described on this section:
 
@@ -96,4 +100,6 @@ This test suite establishes the foundation for Vue web application testing. The 
 
 API hardening and destructive testing protocols are currently pending implementation. Strict type validation remains incomplete. While the foundational infrastructure supports `.ts` extensions and `typescript-eslint`, comprehensive TypeScript adoption is not considered for the current ground development.
 
-A persistent [issue is the loading of all components at once](https://gitlab.com/openflexure/openflexure-microscope-server/-/work_items/550), this is a trait from the VUE2 architecture that was used for the single-page-application. 
+A persistent [issue is the loading of all components at once](https://gitlab.com/openflexure/openflexure-microscope-server/-/work_items/550), this is a trait from the VUE2 architecture that was used for the single-page-application. This is planned to be solve by implementing vue-router that loads components at specific URLs, and this will require to modify the e2e-integration tests by modifying the baseURL and navigation clicking.
+
+Check the [work-items on gitlab for further information on bugs, requests and goals.](https://gitlab.com/openflexure/openflexure-microscope-server/-/work_items/).
