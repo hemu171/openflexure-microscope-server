@@ -51,10 +51,10 @@ export default defineConfig({
       // As the coverage is low we set the limit low, as testing spec files increase,
       // these thresholds need to increase accordingly.
       thresholds: {
-        lines: 4,
-        statements: 3,
-        functions: 2,
-        branches: 1,
+        lines: 32,
+        statements: 32,
+        functions: 39,
+        branches: 32,
       },
     },
 
