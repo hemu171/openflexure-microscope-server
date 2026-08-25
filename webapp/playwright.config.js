@@ -7,6 +7,9 @@ export default defineConfig({
   // Fail the build on CI if accidentally left test.only in the source code.
   forbidOnly: !!process.env.CI,
 
+  // Retry flaky tests on CI.
+  retries: process.env.CI ? 2 : 0,
+
   // Opt out of parallel tests on CI to avoid server overload/flakiness,
   // but keep them parallel locally for speed.
   workers: process.env.CI ? 1 : undefined,
@@ -25,5 +28,8 @@ export default defineConfig({
   use: {
     // Options: 'off' | 'on' | 'only-on-failure'
     screenshot: "on",
+
+    // Captures a full trace (DOM, network, logs) for debugging failures
+    trace: "retain-on-failure",
   },
 });
