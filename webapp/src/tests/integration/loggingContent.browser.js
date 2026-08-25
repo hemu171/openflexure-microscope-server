@@ -25,7 +25,7 @@ test("test", async ({ page }) => {
   /** Modify combobox state and validate ARIA snapshot for WARNING selection
    * https://playwright.dev/docs/aria-snapshots
    */
-  
+
   await page.getByRole("combobox").selectOption("WARNING");
   await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
     - navigation:
@@ -43,7 +43,7 @@ test("test", async ({ page }) => {
   /** Execute button interactions */
   await page.getByRole("button", { name: "Refresh Logs" }).click();
   await page.getByRole("link", { name: "Download Log File" }).click();
-  
+
   /** Cycle and validate remaining combobox states */
   await page.getByRole("combobox").selectOption("DEBUG");
   await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
@@ -58,7 +58,7 @@ test("test", async ({ page }) => {
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
     `);
-    
+
   await page.getByRole("combobox").selectOption("INFO");
   await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
     - navigation:
@@ -72,7 +72,7 @@ test("test", async ({ page }) => {
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
     `);
-    
+
   await page.getByRole("combobox").selectOption("WARNING");
   await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
     - navigation:
@@ -86,7 +86,7 @@ test("test", async ({ page }) => {
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
     `);
-    
+
   await page.getByRole("combobox").selectOption("ERROR");
   await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
     - navigation:
@@ -100,7 +100,7 @@ test("test", async ({ page }) => {
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
     `);
-    
+
   await page.getByRole("combobox").selectOption("CRITICAL");
   await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
     - navigation:
@@ -114,13 +114,13 @@ test("test", async ({ page }) => {
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
     `);
-    
+
   /** Re-evaluate state reset and DOM click events outside combobox */
   await page.getByRole("combobox").selectOption("WARNING");
   await page.locator("#logging-tab-content").click();
   await page.getByRole("button", { name: "Refresh Logs" }).click();
   await page.getByRole("link", { name: "Download Log File" }).click();
-  
+
   /** Test external navigation state retention */
   await page.getByRole("link", { name: "visibility View" }).click();
   await page.getByRole("link", { name: "assignment_late Logging" }).click();
