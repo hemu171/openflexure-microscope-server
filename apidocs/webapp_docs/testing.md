@@ -25,10 +25,10 @@ This is a test as-is to avoid namespace changes to stores or unmeet value types.
 
 #### Testing files described on this section:
 
-* `webapp/src/test/unit/stores/settings.spec.js`
+* `webapp/src/tests/unit/stores/settings.spec.js`
 This is the main Pinia store test, test the signals and values used across the webapp.
 
-* `webapp/src/test/unit/stores/wot.spec.js`
+* `webapp/src/tests/unit/stores/wot.spec.js`
 This is a sub-store, tests the configurations related to the Web-Of-Things API.
 
 
@@ -63,7 +63,7 @@ The automated `smoke-test` suite, detailed in `allComponents.spec.js`, acts as t
 
 #### Testing file described on this section:
 
-* `webapp/src/test/unit/allComponents.spec.js`
+* `webapp/src/tests/unit/allComponents.spec.js`
 
 *   Reference: [Vite Glob Import](https://vitejs.dev/guide/features.html#glob-import)
 *   Reference: [Vue Test Utils shallowMount](https://test-utils.vuejs.org/api/#shallowmount)
@@ -73,11 +73,45 @@ The automated `smoke-test` suite, detailed in `allComponents.spec.js`, acts as t
 
 #### Testing files described on this section:
 
-* `webapp/src/test/integration/stores/loggingContent.browser.js`
-This is the main Pinia store test, test the signals and values used across the webapp.
+* `webapp/src/tests/integration/loggingContent.browser.js`
+This is the a integration test that requires running the open-flexure-microscope-server in simulation mode:
+
+Requirements:
+
+* Build the current webapp by:
+
+```bash
+npm run build
+```
+
+* Install the package server on a local virtual environment by running at repository root:
+
+```bash
+pip install -e .
+```
+
+It's recommended to use two parallel terminal tabs or sessions (Terminal A, Terminal B) to keep server monitoring while running the testing.
+
+Run at repository root level in `Terminal A`, ensure the package is installed, ie. `pip install -e .`:
+
+``` bash
+openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
+```
+
+Run inside webapp sub-directory `cd webapp` from `Terminal B`:
+
+```bash
+npm run test:integration
+```
+
+Single command run from repository root:
+
+```bash
+cd webapp || { echo "\nError: Go to repository root directory level and retry\n" && return } && npm run build  && cd .. && pip install -e . && openflexure-microscope-server --fallback -c ./ofm_config_simulation.json & SERVER_PID=$! ; sleep 10 ; cd webapp && npm run test:integration ; kill $SERVER_PID ; echo 'Test-end'
+```
 
 
-Sequential end-to-end integration tests are executed using Playwright, targeting the Chromium browser environment as defined in `playwright.config.js`. Test routines, such as those in `loggingContent.browser.js`, validate complex user flows by navigating application URLs, interacting with DOM elements via ARIA roles (`getByRole`), modifying combobox selections, and comparing the resulting UI state against predefined snapshots (`toMatchAriaSnapshot`). The configuration instructs Playwright to capture screenshots automatically upon test failure. The underlying test files are constructed using `Playwright Codegen` to guarantee accurate targeting of ARIA roles.
+Sequential end-to-end integration tests are executed using Playwright, targeting the Chromium browser environment as defined in `playwright.config.js`. Test routines, such as those in `loggingContent.browser.js`, validate complex user flows by navigating application URLs, interacting with DOM elements via ARIA roles (`getByRole`), modifying combobox selections, and comparing the resulting UI state against predefined snapshots (`toMatchAriaSnapshot`). The configuration instructs Playwright to capture screenshots automatically upon test failure. The underlying test files are constructed using `Playwright Codegen` targeting ARIA roles.
 
 Chromium is chosen based on the stability and relationship to [OpenFlexure Connect development](https://openflexure.org/software/openflexure-connect).
 
@@ -89,7 +123,16 @@ Chromium is chosen based on the stability and relationship to [OpenFlexure Conne
 Code quality standards are enforced by a watchdog mechanism defined in `setup.js` that intercepts system outputs. During the `beforeEach` setup phase, `vi.spyOn` attaches to `console.warn` and `console.error`. Intercepted outputs are filtered for `[Vue warn]` tags and uncaught exceptions. Upon detection, the test runner is forced to fail by throwing raw string messages instead of standard `Error` objects. Using the watchdog mechanism bypasses Vitest stack trace generation, explicitly surfacing the offending code snippet in the console output. To prevent cross-test state pollution, local storage is overridden with a stubbed `localStorageMock` and cleared between executions.
 
 ## CI optimisations
-The `package.json` command scripts optimise test execution for CI environments. The `test:unit` command implements `NODE_OPTIONS=--expose-gc` and `--logHeapUsage` to unlock V8's garbage collector for RAM clearance. The arguments `--pool=forks` and `--isolate=true` isolate executions by booting dedicated Node.js child processes for each file. The `--detectAsyncLeaks` flag identifies hanging intervals or unresolved API promises. Vite caching is explicitly bypassed using `--no-cache` to ensure a clean execution state. Playwright integration tests restrict parallel execution (`workers: 1`) when `process.env.CI` evaluates to true, preventing server overload and reducing test flakiness. The Playwright configuration also enables `forbidOnly: true` in CI environments to fail builds containing `.only` test modifiers.
+The `package.json` command scripts optimise test execution for CI environments. 
+
+
+### Vitest
+
+The `test:unit` command implements `NODE_OPTIONS=--expose-gc` and `--logHeapUsage` to unlock V8's garbage collector for RAM clearance. The arguments `--pool=forks` and `--isolate=true` isolate executions by booting dedicated Node.js child processes for each file. The `--detectAsyncLeaks` flag identifies hanging intervals or unresolved API promises. Vite caching is explicitly bypassed using `--no-cache` to ensure a clean execution state. 
+
+### Playwright:
+
+Playwright integration tests restrict parallel execution (`workers: 1`) when `process.env.CI` evaluates to true, preventing server overload and reducing test flakiness. The Playwright configuration also enables `forbidOnly: true` in CI environments to fail builds containing `.only` test modifiers, and `retries: process.env.CI ? 2 : 0` to allow the CI to retry flaky tests twice.
 
 *   Reference: [Vitest CLI Options](https://vitest.dev/guide/cli.html)
 
