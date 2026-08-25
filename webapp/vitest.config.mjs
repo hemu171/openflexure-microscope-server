@@ -21,7 +21,7 @@ export default defineConfig({
     // Set localStorage mock
     setupFiles: ["./src/tests/unit/setup.js"],
     // CSS is disabled for now, the test loads the DOM without styles.
-    css: true,
+    css: false,
     pool: "forks",
     // Runs in a single thread to avoid CI pipeline crashing.
     singleThread: true,
