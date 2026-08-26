@@ -36,6 +36,7 @@
             type="number"
             :min="minimum"
             :max="maximum"
+            :step="html_allowed_step"
             @input="grabFocus"
             @focusout="focusOut"
             @keydown="keyDown"
@@ -311,6 +312,19 @@ export default {
     isChangedFomDefault() {
       if (this.dataSchema.default === undefined) return false;
       return this.dataSchema.default !== this.modelValue;
+    },
+    /**
+     * This sets the allowed step for the HTML input field.
+     *
+     * This is only used to change the "please enter a valid value"
+     * tooltip. This doesn't use `this.step` as that prop is only for
+     * the spinner values, not to constrian typed values.
+     */
+    html_allowed_step() {
+      if (this.dataType !== "number") return undefined;
+      if (this.dataSchema.multipleOf) return this.dataSchema.multipleOf;
+      if (this.dataSchema.type === "integer") return 1;
+      return "any";
     },
     /**
      * The step size for numerical spinners.
