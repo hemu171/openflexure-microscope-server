@@ -8,9 +8,15 @@ import { test, expect } from "@playwright/test";
  * @param {Object} context.page - Playwright Page object for DOM manipulation and evaluation.
  * @returns {Promise<void>}
  */
+
 test("test", async ({ page }) => {
-  /** Navigate to local target and access logging interface */
   await page.goto("http://localhost:5000/index.html");
+
+  /** This is needed for the modal to be closed and the logging tab to be accessible.
+   */
+
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "OK" }).click();
   await page.getByRole("link", { name: "assignment_late Logging" }).click();
 
   /** Modify combobox state and validate ARIA snapshot for WARNING selection
