@@ -68,11 +68,21 @@ export default {
       jogIntervalId: null,
       jogDistance: 100,
       jogTime: 300,
+      // Flag to track if the component is unmounted
+      isUnmounted: false,
     };
   },
 
   async mounted() {
     this.checkCalibrationState();
+  },
+
+  beforeUnmount() {
+    this.isUnmounted = true;
+    if (this.jogIntervalId) {
+      clearInterval(this.jogIntervalId);
+      this.jogIntervalId = null;
+    }
   },
 
   methods: {
@@ -100,10 +110,18 @@ export default {
      */
     async reportDirection(direction) {
       await this.invokeAction("stage", "calibrate_z_direction", { positive_motion: direction });
+
+      // Abort if the user navigated away
+      if (this.isUnmounted) return;
+
       this.$emit("advance");
     },
     async checkCalibrationState() {
       let needsCal = await this.readThingProperty("stage", "calibration_required");
+
+      // Abort if the user navigated away
+      if (this.isUnmounted) return;
+
       if (needsCal) {
         // If it needs calibration check the relevant calibration action exists.
         const actions = this.thingDescription("stage").actions;
