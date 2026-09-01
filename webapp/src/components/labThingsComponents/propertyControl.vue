@@ -133,10 +133,10 @@ export default {
       try {
         this.modelValue = requestedValue;
         await this.writeThingProperty(this.thingName, this.propertyName, requestedValue);
-        
+
         // Abort if the user navigated away during the network request
         if (this.isUnmounted) return;
-        
+
         if (this.readBack) {
           await new Promise((resolve) => {
             this.readBackTimer = setTimeout(resolve, this.readBackDelay);

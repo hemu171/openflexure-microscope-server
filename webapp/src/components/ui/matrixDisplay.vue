@@ -41,6 +41,7 @@ export default {
   data() {
     return {
       copied: false,
+      timer: null,
     };
   },
   computed: {
@@ -57,6 +58,13 @@ export default {
     bracketSize() {
       return { fontSize: `${this.bracketHeight}rem`, lineHeight: "1" };
     },
+  },
+
+  beforeUnmount() {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
   },
   methods: {
     copyMatrix() {
@@ -82,7 +90,15 @@ export default {
       try {
         document.execCommand("copy");
         this.copied = true;
-        setTimeout(() => (this.copied = false), 1000);
+        // Clear overlapping timers from rapid clicks
+        if (this.timer) {
+          clearTimeout(this.timer);
+        }
+        // Capture the timer
+        this.timer = setTimeout(() => {
+          this.copied = false;
+          this.timer = null;
+        }, 1000);
       } catch (err) {
         console.error("Copy failed:", err);
       } finally {
