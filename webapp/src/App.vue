@@ -360,10 +360,10 @@ html {
 
 .control-component {
   overflow: hidden auto;
-  scrollbar-gutter: stable both-edges;
+  scrollbar-gutter: stable;
   width: 300px;
   height: 100%;
-  padding: 0;
+  padding-left: 6px;
   background-color: rgba(180, 180, 180, 0.03);
   border-width: 0 1px 0 0;
   border-style: solid;
