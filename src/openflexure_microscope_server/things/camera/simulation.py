@@ -385,8 +385,10 @@ class SimulatedCamera(BaseCamera):
         # Use npx to make each 1d index list 3D
         focused_np_img = canvas[np.ix_(x_indices, y_indices, z_indices)]
 
+        # Add in a small depth of focus
+        out_of_focus = max(np.abs(im_pos[2]) - (40 / self.objective) ** 2, 0)
         # Scale blurring based on objective
-        sigma = np.abs(im_pos[2]) * (self.objective / 20) ** 2 / 5
+        sigma = out_of_focus * (self.objective / 20) ** 2 / 5
 
         np_img = fast_resize_and_blur(focused_np_img, sigma=sigma, shape=self.shape)
         # Generate random noise by repeating 500 noise points, as the speed rather
