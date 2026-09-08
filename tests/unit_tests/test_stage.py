@@ -154,6 +154,18 @@ def test_default_values(dummy_stage):
     assert dummy_stage.thing_state == {"position": {"x": 0, "y": 0, "z": 0}}
 
 
+def test_zero_position_does_not_move_simulated_sample(dummy_stage):
+    """Changing the reported origin must not move the simulated sample."""
+    dummy_stage.instantaneous_position = {"x": 120, "y": -30, "z": 45}
+    dummy_stage.update_position()
+    sample_position = dummy_stage.sample_position
+
+    dummy_stage.set_zero_position()
+
+    assert dummy_stage.position == {"x": 0, "y": 0, "z": 0}
+    assert dummy_stage.sample_position == sample_position
+
+
 def test_direction_inversion(dummy_stage):
     """Check axes invert as expected when called."""
     # Check initial value
