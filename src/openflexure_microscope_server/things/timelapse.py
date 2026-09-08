@@ -71,7 +71,9 @@ class Timelapse(lt.Thing):
         """
         # Start in 0.5 second, this gives everything time to set up.
         start_time = time.time() + 0.5
-        end_time = start_time + self.duration
+        # Add 0.05 as the smallest dt is 0.1, but floating point rounding errors can
+        # stop the last capture
+        end_time = start_time + self.duration + 0.05
         next_capture = start_time
         image_index = 0
 
