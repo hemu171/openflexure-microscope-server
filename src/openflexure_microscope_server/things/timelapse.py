@@ -65,8 +65,8 @@ class Timelapse(lt.Thing):
     def capture_timelapse(self) -> None:
         """Capture a timelapse.
 
-        Timelaps currently doesn't create a directory or add its own gallery cards,
-        this will come in a later update. For now it is captureing a number of images
+        Timelapse currently doesn't create a directory or add its own gallery cards,
+        this will come in a later update. For now it is capturing a number of images
         to the disk.
         """
         # Start in 0.5 second, this gives everything time to set up.
