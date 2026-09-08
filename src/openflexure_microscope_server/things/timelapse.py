@@ -28,7 +28,7 @@ class Timelapse(lt.Thing):
         return ui.UIElementList(
             [
                 ui.property_control_for(
-                    self, "duration", label="Total duration (seconds)"
+                    self, "duration", label="Total duration", input_style="DurationHMS"
                 ),
                 ui.property_control_for(
                     self, "dt", label="Time Between Captures (seconds)"

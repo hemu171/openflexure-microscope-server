@@ -31,10 +31,10 @@
           v-model="internalValue"
           :input-class="{ 'property-edited': isEdited, 'property-flash': animateUpdate }"
           :disabled="isDisabled"
-          type="number"
           :min="minimum"
           :max="maximum"
           :step="html_allowed_step"
+          :input-style="inputStyle"
           @increment="increment"
           @input="grabFocus"
           @focusout="focusOut"
@@ -198,6 +198,10 @@ export default {
       type: Number,
       default: null,
       required: false,
+    },
+    inputStyle: {
+      type: String,
+      default: "Default",
     },
   },
 
