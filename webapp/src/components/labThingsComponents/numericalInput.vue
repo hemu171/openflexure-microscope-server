@@ -1,5 +1,5 @@
 <template>
-  <div class="uk-inline number-wrapper">
+  <div v-if="validatedInputStyle === 'Default'" class="uk-inline number-wrapper">
     <input
       ref="numericalInput"
       :value="modelValue"
@@ -11,6 +11,9 @@
       :max="max"
       :step="step"
       @input="onNumericalInput"
+      @focusout="$emit('focusout', $event)"
+      @keydown="$emit('keydown', $event)"
+      @animationend="$emit('animationend', $event)"
     />
     <div class="spinner-buttons">
       <button type="button" tabindex="-1" @click="$emit('increment', 1)" @mousedown="spinnerClick">
@@ -19,6 +22,51 @@
       <button type="button" tabindex="-1" @click="$emit('increment', -1)" @mousedown="spinnerClick">
         ▼
       </button>
+    </div>
+  </div>
+  <div v-if="validatedInputStyle === 'DurationHMS'" class="uk-inline number-wrapper">
+    <div ref="durationContainer" class="duration-hms" @focusout="onDurationFocusOut">
+      <input
+        ref="hoursInput"
+        v-model.number="hours"
+        type="number"
+        :class="inputClass"
+        min="0"
+        class="property-input numeric-property hour-input"
+        @beforeinput="validateDurationInput"
+        @input="onDurationInput"
+        @keydown="$emit('keydown', $event)"
+        @animationend="$emit('animationend', $event)"
+      />
+      <span>h</span>
+
+      <input
+        ref="minutesInput"
+        v-model.number="minutes"
+        type="number"
+        :class="inputClass"
+        min="0"
+        max="59"
+        class="property-input numeric-property min-sec-input"
+        @beforeinput="validateDurationInput"
+        @input="onDurationInput"
+        @keydown="$emit('keydown', $event)"
+      />
+      <span>m</span>
+
+      <input
+        ref="secondsInput"
+        v-model.number="seconds"
+        type="number"
+        :class="inputClass"
+        min="0"
+        max="59"
+        class="property-input numeric-property min-sec-input"
+        @beforeinput="validateDurationInput"
+        @input="onDurationInput"
+        @keydown="$emit('keydown', $event)"
+      />
+      <span>s</span>
     </div>
   </div>
 </template>
@@ -52,8 +100,41 @@ export default {
       type: [Number, String],
       default: "Any",
     },
+    inputStyle: {
+      type: String,
+      default: "Default",
+    },
   },
-  emits: ["update:modelValue", "input", "increment"],
+  emits: ["update:modelValue", "input", "increment", "focusout", "keydown", "animationend"],
+
+  data() {
+    return {
+      hours: undefined,
+      minutes: undefined,
+      seconds: undefined,
+    };
+  },
+
+  computed: {
+    validatedInputStyle() {
+      const validStyles = ["Default", "DurationHMS"];
+      if (validStyles.includes(this.inputStyle)) return this.inputStyle;
+      return "Default";
+    },
+  },
+
+  watch: {
+    modelValue: {
+      deep: true,
+      handler() {
+        if (this.validatedInputStyle !== "DurationHMS") return;
+        this.hours = Math.floor(this.modelValue / 3600);
+        this.minutes = Math.floor((this.modelValue % 3600) / 60);
+        this.seconds = this.modelValue % 60;
+      },
+    },
+  },
+
   methods: {
     onNumericalInput(event) {
       const value = event.target.valueAsNumber;
@@ -70,6 +151,26 @@ export default {
     spinnerClick(event) {
       event.preventDefault();
       this.$refs.numericalInput.focus();
+    },
+    validateDurationInput(event) {
+      if (event.data !== null && !/^\d+$/.test(event.data)) {
+        event.preventDefault();
+      }
+    },
+    onDurationInput(event) {
+      this.$emit("update:modelValue", this.hours * 3600 + this.minutes * 60 + this.seconds);
+
+      // Also notify parent that input happened
+      this.$emit("input", event);
+    },
+    onDurationFocusOut(event) {
+      const newFocus = event.relatedTarget;
+      if (newFocus && this.$refs.durationContainer.contains(newFocus)) {
+        return;
+      }
+
+      this.durationHasFocus = false;
+      this.$emit("focusout", event);
     },
   },
 };
@@ -113,5 +214,15 @@ export default {
   background: transparent;
   cursor: pointer;
   color: #888;
+}
+
+.hour-input {
+  max-width: 3em;
+  text-align: right;
+}
+
+.min-sec-input {
+  max-width: 2em;
+  text-align: right;
 }
 </style>
