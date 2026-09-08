@@ -6,6 +6,7 @@ import labthings_fastapi as lt
 
 from openflexure_microscope_server import ui
 
+from .autofocus import AutofocusThing
 from .camera import BaseCamera
 
 
@@ -15,6 +16,7 @@ class Timelapse(lt.Thing):
     _class_settings = {"validate_properties_on_set": True}
 
     _cam: BaseCamera = lt.thing_slot()
+    _autofocus: AutofocusThing = lt.thing_slot()
 
     tab_description: ui.TabDescription = lt.property(
         default=ui.TabDescription(title="Timelapse", icon="timelapse"), readonly=True
@@ -25,6 +27,18 @@ class Timelapse(lt.Thing):
         """Return the UI specification for the tab in the webapp."""
         return ui.UIElementList(
             [
+                ui.property_control_for(
+                    self, "duration", label="Total duration (seconds)"
+                ),
+                ui.property_control_for(
+                    self, "dt", label="Time Between Captures (seconds)"
+                ),
+                ui.property_control_for(
+                    self, "autofocus_enabled", label="Autofocus before each capture"
+                ),
+                ui.property_control_for(
+                    self, "autofocus_dz", label="Autofocus Range (steps)"
+                ),
                 ui.action_button_for(
                     self,
                     "capture_timelapse",
@@ -35,13 +49,47 @@ class Timelapse(lt.Thing):
             ],
         )
 
+    dt: float = lt.setting(default=2.0, ge=0.1)
+    """Time interval between captures in seconds."""
+
+    duration: int = lt.setting(default=10, ge=1)
+    """Total duration of the timelapse."""
+
+    autofocus_enabled: bool = lt.setting(default=False)
+    """Set to True to autofocus prior to each image."""
+
+    autofocus_dz: int = lt.setting(default=1000, ge=400, le=3000)
+    """Z range in steps over which autofocus is performed."""
+
     @lt.action
     def capture_timelapse(self) -> None:
-        """Capture a timelapse."""
-        self._cam.capture()
-        time.sleep(2)
-        self._cam.capture()
-        time.sleep(2)
-        self._cam.capture()
-        time.sleep(2)
+        """Capture a timelapse.
+
+        Timelaps currently doesn't create a directory or add its own gallery cards,
+        this will come in a later update. For now it is captureing a number of images
+        to the disk.
+        """
+        # Start in 0.5 second, this gives everything time to set up.
+        start_time = time.time() + 0.5
+        end_time = start_time + self.duration
+        next_capture = start_time
+        image_index = 0
+
+        while next_capture <= end_time:
+            wait = next_capture - time.time()
+            # Warn and skip the image if the capture is getting behind. Allow 1/4 of dt
+            # as jitter
+            if wait < -self.dt / 4:
+                self.logger.warning("Skipping capture as the time already passed.")
+            else:
+                if wait > 0:
+                    lt.cancellable_sleep(wait)
+                self._capture()
+                image_index += 0
+            next_capture += self.dt
+
+    def _capture(self) -> None:
+        """Capture a single image in the timelapse."""
+        if self.autofocus_enabled:
+            self._autofocus.fast_autofocus(dz=self.autofocus_dz, start="centre")
         self._cam.capture()
