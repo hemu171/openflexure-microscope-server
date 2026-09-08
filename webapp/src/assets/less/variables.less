@@ -469,3 +469,35 @@
         }
     }
 }
+
+/*
+ * Property styling
+ */
+
+.property-input {
+  flex-grow: 1;
+  margin-left: 5px;
+  margin-right: 5px;
+  width: 6em;
+}
+
+.property-edited {
+  background-color: #fff3cd;
+}
+
+@keyframes green-flash {
+  0% {
+    background-color: #3fda63;
+  }
+
+  100% {
+    background-color: white;
+  }
+}
+
+.property-flash {
+  animation: green-flash 0.7s ease;
+
+  /* Without this background-colour chrome will ignore the animation colour. */
+  background-color: white;
+}
