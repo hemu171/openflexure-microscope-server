@@ -69,7 +69,12 @@
         :require-connection="true"
         :current-tab="currentTab"
       >
-        <component :is="item.component" v-on="item.events" @scroll-top="scrollToTop"></component>
+        <component
+          :is="item.component"
+          v-bind="item.props"
+          v-on="item.events"
+          @scroll-top="scrollToTop"
+        ></component>
       </tabContent>
     </div>
   </div>
@@ -79,6 +84,7 @@
 // Import generic components
 import tabIcon from "./genericComponents/tabIcon.vue";
 import tabContent from "./genericComponents/tabContent.vue";
+import ServerSpecifiedTab from "./labThingsComponents/serverSpecifiedTab.vue";
 
 // Import new content components
 import aboutContent from "./tabContentComponents/aboutContent.vue";
@@ -175,6 +181,7 @@ export default {
           events: {},
         },
       ],
+      serverTabs: {},
     };
   },
 
@@ -193,10 +200,21 @@ export default {
     topTabs: function () {
       // Filter core top tabs based on available Things. Once Things can specify a
       // custom tab those will need to be added here
-      return this.coreTopTabs.filter((tab) => {
+      const availableCoreTopTabs = this.coreTopTabs.filter((tab) => {
         if (!tab.requiredThings || tab.requiredThings.length === 0) return true;
         return tab.requiredThings.every((thing) => this.thingAvailable(thing));
       });
+      for (const [thing, tab] of Object.entries(this.serverTabs)) {
+        availableCoreTopTabs.push({
+          id: tab.title.toLowerCase().replace(/[^a-z0-9]/g, "_"),
+          title: tab.title,
+          icon: tab.icon,
+          component: markRaw(ServerSpecifiedTab),
+          props: { thing: thing },
+          events: {},
+        });
+      }
+      return availableCoreTopTabs;
     },
     allTabs() {
       return [...this.topTabs, ...this.bottomTabs];
@@ -208,6 +226,8 @@ export default {
 
   mounted() {
     const store = useSettingsStore();
+    // set_server_tabs is async, it will trigger the tab list to refresh when updated
+    this.set_server_tabs();
     // A global signal listener to switch tab
     eventBus.on("globalSwitchTab", this.handleGlobalSwitchTab);
     // A global signal listener to increment tab
@@ -227,6 +247,21 @@ export default {
   },
 
   methods: {
+    async set_server_tabs() {
+      const thingsWithTabs = this.thingList().filter((thing) => {
+        return this.thingPropertyAvailable(thing, "tab_description");
+      });
+
+      const entries = await Promise.all(
+        thingsWithTabs.map((thing) =>
+          this.readThingProperty(thing, "tab_description")
+            // pair description with the thing name
+            .then((description) => [thing, description]),
+        ),
+      );
+      // Create amn object of {thing: tabDescription}
+      this.serverTabs = Object.fromEntries(entries);
+    },
     // These methods are used for opening and closing signals.
     // They are used instead of anonymous arrow functions so we can
     // call close on the same function called with open.

@@ -17,7 +17,8 @@
         "snake_workflow": "openflexure_microscope_server.things.scan_workflows:SnakeWorkflow",
         "raster_workflow": "openflexure_microscope_server.things.scan_workflows:RasterWorkflow",
         "bg_color_channels_luv": "openflexure_microscope_server.things.background_detect:ColourChannelDetectLUV",
-        "bg_channel_deviations_luv": "openflexure_microscope_server.things.background_detect:ChannelDeviationLUV"
+        "bg_channel_deviations_luv": "openflexure_microscope_server.things.background_detect:ChannelDeviationLUV",
+        "timelapse": "openflexure_microscope_server.things.timelapse:Timelapse"
     },
     "settings_folder": "./openflexure/settings/",
     "api_prefix": "/api/v3",
