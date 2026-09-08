@@ -27,7 +27,7 @@ export default {
       return this.wotStore.thingDescriptions[thing];
     },
     thingList() {
-      return this.wotStore.thingList();
+      return this.wotStore.thingList;
     },
     thingAvailable(thing) {
       return this.wotStore.thingAvailable(thing);
