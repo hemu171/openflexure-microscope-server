@@ -7,6 +7,7 @@
     :animate="animate"
     :options="options"
     :step="step"
+    :input-style="inputStyle"
     @request-update="readProperty"
     @send-value="writeProperty"
     @animation-shown="resetAnimate"
@@ -69,6 +70,10 @@ export default {
       type: Boolean,
       required: false,
       default: false,
+    },
+    inputStyle: {
+      type: String,
+      default: "Default",
     },
   },
 
