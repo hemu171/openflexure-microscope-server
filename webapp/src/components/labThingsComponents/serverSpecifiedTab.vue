@@ -30,6 +30,7 @@ export default {
 
   data() {
     return {
+      setStreamId: this.$options.name,
       elements: [],
       loading: true,
     };
