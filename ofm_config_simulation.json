@@ -14,10 +14,12 @@
             }
         },
         "histo_scan_workflow": "openflexure_microscope_server.things.scan_workflows:HistoScanWorkflow",
+        "rainbow_histo_scan_workflow": "openflexure_microscope_server.things.scan_workflows:RainbowArtifactHistoScanWorkflow",
         "snake_workflow": "openflexure_microscope_server.things.scan_workflows:SnakeWorkflow",
         "raster_workflow": "openflexure_microscope_server.things.scan_workflows:RasterWorkflow",
         "bg_color_channels_luv": "openflexure_microscope_server.things.background_detect:ColourChannelDetectLUV",
-        "bg_channel_deviations_luv": "openflexure_microscope_server.things.background_detect:ChannelDeviationLUV"
+        "bg_channel_deviations_luv": "openflexure_microscope_server.things.background_detect:ChannelDeviationLUV",
+        "bg_luminance_deviation": "openflexure_microscope_server.things.background_detect:LuminanceDeviation"
     },
     "settings_folder": "./openflexure/settings/",
     "api_prefix": "/api/v3",
