@@ -21,6 +21,11 @@ export const componentOverrides = {
       thingName: "",
     },
   },
+  "serverSpecifiedTab.vue": {
+    props: {
+      thing: "foobar",
+    },
+  },
   "miniStreamDisplay.vue": {
     props: { streamId: "testProp" },
   },

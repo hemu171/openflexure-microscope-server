@@ -157,6 +157,7 @@ describe("Unit Test", () => {
                 },
               },
             }),
+            thingList: () => [],
             getOngoingAction: () => Promise.resolve(),
             getThingEndpoint: () => Promise.resolve([]),
             modalError: "",
