@@ -113,6 +113,8 @@ class CameraStageMapper(OFMThing):
         starting_position: Mapping[str, int],
     ) -> dict[str, Any]:
         """Measure a single axis, and return the measurement data in a dictionary."""
+        # Note: `cal_data` keys must contain the axis name, as this dictionary
+        # is merged with the same dictionary from the other axis.
         cal_data: dict[str, Any] = {}
         try:
             self.logger.info(f"Measuring {axis} axis")
