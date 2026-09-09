@@ -246,10 +246,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
         :param path: The normalised relative posixpath for the item to hash, in this
             case, the capture file. This is the primary key of the GalleryEntry table.
 
-        :return: A unique identifier to check if the item has changed. For large items
-            that are a folder of data it is not recommended to hash the entire file as
-            this is slow. Instead, hash just enough information about the item to
-            confirm that it's unchanged.
+        :return: A unique identifier to check if the item has changed.
         """
         stats = os.stat(self.normpath_to_fullpath(path))
 
