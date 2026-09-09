@@ -106,7 +106,7 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
             created=st.st_ctime,
             modified=st.st_mtime,
             gallery_info=gallery_info,
-            thumbnail_source=None,  # TODO: make first image
+            thumbnail_source=path + "/image_00000.jpeg",
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
 
