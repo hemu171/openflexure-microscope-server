@@ -320,6 +320,14 @@ class Container(BaseModel):
     children: "UIElementList"
 
 
+class TabDescription(BaseModel):
+    """The data required for adding a tab to the WebApp."""
+
+    title: str
+    icon: str
+    location: Literal["top", "bottom"] = "top"
+
+
 UIElementModels = (
     HeaderBlock
     | TextBlock
@@ -349,8 +357,17 @@ Accordion.model_rebuild()
 Container.model_rebuild()
 UIElementList.model_rebuild()
 
-# This constant can be used as the value for the `responses` argument of lt.endpoint.
+# These constant can be used as the value for the `responses` argument of lt.endpoint.
+# UIs cannot be sent as LabThings properties as they are recursive.
 UI_ELEMENT_RESPONSE = {
+    200: {
+        "description": "A list of UI element specifications.",
+        "model": UIElementList,
+    }
+}
+
+# This will change to have more options than just the UI elements
+WEBAPP_TAB_RESPONSE = {
     200: {
         "description": "A list of UI element specifications.",
         "model": UIElementList,
