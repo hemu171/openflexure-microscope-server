@@ -1,4 +1,4 @@
-"""File contains unit tests for stage_measure."""
+"""File contains unit tests for timelapse."""
 
 import time
 
@@ -49,7 +49,7 @@ def test_capture_timelapse(timelapse_thing, mocker):
     times = []
 
     def append_time():
-        """Append time as a mock sideffect when capture is called."""
+        """Append time as a mock side effect when capture is called."""
         times.append(time.time())
 
     timelapse_thing._capture = mocker.Mock(side_effect=append_time)

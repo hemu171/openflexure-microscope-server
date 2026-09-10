@@ -69,7 +69,8 @@ class Timelapse(lt.Thing):
         this will come in a later update. For now it is capturing a number of images
         to the disk.
         """
-        # Start in 0.5 second, this gives everything time to set up.
+        # Start in 0.5 second. This gives everything time to set up, preventing
+        # the first frame from being late.
         start_time = time.time() + 0.5
         # Add 0.05 as the smallest dt is 0.1, but floating point rounding errors can
         # stop the last capture

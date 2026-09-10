@@ -259,7 +259,7 @@ export default {
             .then((description) => [thing, description]),
         ),
       );
-      // Create amn object of {thing: tabDescription}
+      // Create an object of {thing: tabDescription}
       this.serverTabs = Object.fromEntries(entries);
     },
     // These methods are used for opening and closing signals.
