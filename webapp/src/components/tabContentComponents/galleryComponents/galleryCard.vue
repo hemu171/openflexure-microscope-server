@@ -196,8 +196,8 @@ export default {
       );
     },
     canView() {
-      if (this.itemData.card_type !== "Scan") return true;
-      return Boolean(this.itemData.gallery_info.dzi);
+      if (this.itemData.viewer_data === null) return false;
+      return true;
     },
     async downloadZipFile(response) {
       const scan_name = response.input.scan_name;

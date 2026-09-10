@@ -15,7 +15,12 @@ from pydantic import BaseModel
 import labthings_fastapi as lt
 
 from openflexure_microscope_server import ui
-from openflexure_microscope_server.gallery_db import GalleryEntry, OFMGalleryDBEngine
+from openflexure_microscope_server.gallery_db import (
+    DirectoryViewerData,
+    GalleryEntry,
+    ImageViewerData,
+    OFMGalleryDBEngine,
+)
 from openflexure_microscope_server.things import OFMThing, RelativeDataPath
 
 from .autofocus import AutofocusThing
@@ -82,6 +87,15 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
 
         return h.hexdigest()
 
+    def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DirectoryViewerData]:
+        """Create the viewer data for the GalleryEntryModel."""
+        n_imgs = entry.gallery_info["number_of_images"]
+        items = [
+            ImageViewerData(path=self._mounted_path(f"{entry.path}/image_{i:05d}.jpeg"))
+            for i in range(n_imgs)
+        ]
+        return DirectoryViewerData(items=items)
+
     def _generate_entry(
         self, path: str, gallery_added_data: Optional[dict] = None
     ) -> GalleryEntry:
@@ -109,16 +123,6 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
             thumbnail_source=path + "/image_00000.jpeg",
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
-
-    def _mounted_path(self, path: str) -> str:
-        """Return the mount point for the normalised path.
-
-        This may be the mount point for an entry or another file in the data directory.
-
-        :param path: The normalised relative posixpath for the item. This is the
-            primary key of the GalleryEntry table.
-        """
-        return self._thing.name + "/" + path
 
     def _delete_endpoint(self, path: str) -> str:
         """Return the endpoint for deleting an entry (relative to the base URL).

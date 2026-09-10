@@ -281,16 +281,6 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
 
-    def _mounted_path(self, path: str) -> str:
-        """Return the mount point for the normalised path.
-
-        This may be the mount point for an entry or another file in the data directory.
-
-        :param path: The normalised relative posixpath for the item. This is the
-            primary key of the GalleryEntry table.
-        """
-        return self._thing.name + "/" + path
-
     def _delete_endpoint(self, path: str) -> str:
         """Return the endpoint for deleting an entry (relative to the base URL).
 
