@@ -96,12 +96,20 @@ export default {
   },
   computed: {
     imageSource() {
-      if (this.selectedItem?.card_type === "Scan" && this.selectedItem?.gallery_info.dzi) {
-        return `${this.baseUri}/data/${this.selectedItem.path}/${this.selectedItem.gallery_info.dzi}`;
-      } else if (this.selectedItem?.card_type === "Capture") {
+      let item = this.selectedItem;
+      if (item.viewer_data.data_type == "Image") {
         return {
           type: "image",
-          url: `${this.baseUri}/data/${this.selectedItem.path}`,
+          url: `${this.baseUri}/data/${item.viewer_data.path}`,
+        };
+      }
+      if (item.viewer_data.data_type == "DZI") {
+        return `${this.baseUri}/data/${item.viewer_data.path}`;
+      }
+      if (item.viewer_data.data_type == "Directory") {
+        return {
+          type: "image",
+          url: `${this.baseUri}/data/${item.viewer_data.items[0].path}`,
         };
       }
       return null;
