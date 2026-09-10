@@ -186,7 +186,8 @@ export default {
     },
     canDownload() {
       // Returns true if not a scan, as scans have their own buttons.
-      return this.itemData.card_type !== "Scan";
+      // Also don't allow downloading timelapses as there is no functional support yet.
+      return this.itemData.card_type !== "Scan" && this.itemData.card_type !== "Timelapse";
     },
     canStitch() {
       return (
