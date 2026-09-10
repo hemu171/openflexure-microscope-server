@@ -30,7 +30,7 @@ class ImageViewerData(BaseModel):
 
 
 class DZIViewerData(BaseModel):
-    """The data that defines displaying an dzi."""
+    """The data that defines displaying a deep zoom image."""
 
     path: str
     data_type: Literal["DZI"] = "DZI"
