@@ -323,15 +323,21 @@ class Timelapse(OFMThing):
         self._cam.capture_and_save_to_path(save_path)
 
         data_path = self.gallery_db_engine.data_path_for(dir_name)
-        info = TimelapseGalleryInfo(
+        info = self._generate_gallery_info(image_index + 1, start_time)
+        with open(data_path, "w", encoding="utf-8") as file_obj:
+            file_obj.write(info.model_dump_json(indent=4))
+
+    def _generate_gallery_info(
+        self, n_images: int, start_time: float
+    ) -> TimelapseGalleryInfo:
+        """Generate a TimelapseGalleryInfo object with the current data."""
+        return TimelapseGalleryInfo(
             duration_set=self.duration,
             dt=self.dt,
             duration=time.time() - start_time,
-            number_of_images=image_index + 1,
+            number_of_images=n_images,
             settings={
                 "autofocus_dz": self.autofocus_dz,
                 "autofocus_enabled": self.autofocus_enabled,
             },
         )
-        with open(data_path, "w", encoding="utf-8") as file_obj:
-            file_obj.write(info.model_dump_json(indent=4))

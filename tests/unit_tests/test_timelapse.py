@@ -3,13 +3,16 @@
 import json
 import os
 import time
+from typing import Optional
 
 import pytest
 
 from labthings_fastapi.testing import create_thing_without_server
 
+from openflexure_microscope_server.gallery_db import GalleryEntry, ImageViewerData
 from openflexure_microscope_server.things import RelativeDataPath
 from openflexure_microscope_server.things.timelapse import (
+    TIMELAPSE_DATA_FILENAME,
     Timelapse,
     TimelapseGalleryInfo,
 )
@@ -118,3 +121,115 @@ def test_capture(timelapse_thing, autofocus_enabled):
 
     # Check the correct image count is reported.
     assert info.number_of_images == 1
+
+
+def make_fake_timelapse(
+    timelapse_thing, name: str, data: Optional[str]
+) -> tuple[str, str]:
+    """Make a fake timelapse.
+
+    Saving the input data to a datafile unless it is None.
+    """
+    tl_dir = os.path.join(timelapse_thing._data_dir, name)
+    tl_data_path = os.path.join(tl_dir, TIMELAPSE_DATA_FILENAME)
+
+    # Create a fake timelapse directory
+    os.makedirs(tl_dir)
+
+    if data is not None:
+        with open(tl_data_path, "w", encoding="utf-8") as file_obj:
+            file_obj.write(data)
+
+    return tl_dir, tl_data_path
+
+
+@pytest.mark.parametrize(
+    ("data", "exception"),
+    [
+        # No data file raises a file not found error on add
+        (None, FileNotFoundError),
+        # Even with a file it won't add as it isn't the correct model in valid JSON.
+        ("foobar", json.decoder.JSONDecodeError),
+    ],
+)
+def test_gallery_add_bad_data(timelapse_thing, data, exception):
+    """Check cannot add to gallery without correct datafile."""
+    tl_dir, tl_data_path = make_fake_timelapse(timelapse_thing, "fake_timelapse", data)
+
+    # Can't add it as there is no data file
+    with pytest.raises(exception):
+        timelapse_thing.gallery_db_engine.add("fake_timelapse")
+
+
+def test_gallery_add(timelapse_thing):
+    """Write valid gallery info to the data and it will add to the db."""
+    info = timelapse_thing._generate_gallery_info(3, time.time() - 2)
+    tl_dir, tl_data_path = make_fake_timelapse(
+        timelapse_thing, "fake_timelapse", info.model_dump_json()
+    )
+
+    timelapse_thing.gallery_db_engine.add("fake_timelapse")
+
+    entry = timelapse_thing.gallery_db_engine.get("fake_timelapse")
+    assert isinstance(entry, GalleryEntry)
+    assert entry.path == "fake_timelapse"
+    assert entry.thumbnail_source == "fake_timelapse/image_00000.jpeg"
+    assert info == TimelapseGalleryInfo(**entry.gallery_info)
+
+    # Convert to the basemodel for the server to check viewer data
+    gallery_entry_model = timelapse_thing.gallery_db_engine.entry_to_base_model(entry)
+    assert gallery_entry_model.viewer_data.data_type == "Directory"
+    assert gallery_entry_model.viewer_data.starting_index == 0
+
+    # Each item should be a ImageViewerData
+    for item in gallery_entry_model.viewer_data.items:
+        assert isinstance(item, ImageViewerData)
+
+    item_paths = [i.path for i in gallery_entry_model.viewer_data.items]
+    expected_item_paths = [
+        "timelapse/fake_timelapse/image_00000.jpeg",
+        "timelapse/fake_timelapse/image_00001.jpeg",
+        "timelapse/fake_timelapse/image_00002.jpeg",
+    ]
+    assert item_paths == expected_item_paths
+
+
+def get_all_timelapses(timelapse_thing):
+    """Get all the timelapses.
+
+    Check both database and the directory and error if they are not consistent.
+    """
+    all_paths = timelapse_thing.gallery_db_engine.get_all_paths()
+    dirs = [
+        item.name for item in os.scandir(timelapse_thing._data_dir) if item.is_dir()
+    ]
+    assert set(all_paths) == set(dirs)
+    return all_paths
+
+
+def test_delete_timelapses(timelapse_thing):
+    """Test deleting timelapses."""
+    # Create 10 fake timelapses
+    for i in range(10):
+        info = timelapse_thing._generate_gallery_info(3, time.time() - 2)
+        tl_dir, tl_data_path = make_fake_timelapse(
+            timelapse_thing, f"fake_timelapse_{i}", info.model_dump_json()
+        )
+        timelapse_thing.gallery_db_engine.add(f"fake_timelapse_{i}")
+
+    all_paths = get_all_timelapses(timelapse_thing)
+
+    assert len(all_paths) == 10
+    assert "fake_timelapse_9" in all_paths
+
+    # Delete a timelapse that exists and check it is gone
+    timelapse_thing.delete_timelapse("fake_timelapse_9")
+
+    all_paths = get_all_timelapses(timelapse_thing)
+    assert len(all_paths) == 9
+    assert "fake_timelapse_9" not in all_paths
+
+    # Delete all timelapses and check they are gone
+    timelapse_thing.delete_all_gallery_items()
+    all_paths = get_all_timelapses(timelapse_thing)
+    assert len(all_paths) == 0
