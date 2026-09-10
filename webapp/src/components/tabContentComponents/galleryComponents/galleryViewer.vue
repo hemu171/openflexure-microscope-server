@@ -32,6 +32,7 @@
           id="openseadragon"
           ref="openseadragon"
           :src="imageSource"
+          :source-index="sourceIndex"
           :brightness="brightness"
           :contrast="contrast"
           :saturation="saturation"
@@ -105,9 +106,16 @@ export default {
       modalEl: null,
       beforeHideHandler: null,
       sourceIndex: null,
-      sourceIndexMax: null,
       imageSource: null,
     };
+  },
+  computed: {
+    sourceIndexMax() {
+      if (this.selectedItem?.viewer_data.data_type !== "Directory") {
+        return null;
+      }
+      return this.selectedItem.viewer_data.items.length - 1;
+    },
   },
   watch: {
     selectedItem: {
@@ -116,25 +124,21 @@ export default {
         let item = this.selectedItem;
         if (item.viewer_data.data_type == "Image") {
           this.sourceIndex = null;
-          this.sourceIndexRange = null;
           this.imageSource = {
             type: "image",
             url: `${this.baseUri}/data/${item.viewer_data.path}`,
           };
         } else if (item.viewer_data.data_type == "DZI") {
           this.sourceIndex = null;
-          this.sourceIndexRange = null;
           this.imageSource = `${this.baseUri}/data/${item.viewer_data.path}`;
         } else if (item.viewer_data.data_type == "Directory") {
           this.sourceIndex = item.viewer_data.starting_index;
-          this.sourceIndexMax = item.viewer_data.items.length - 1;
-          this.imageSource = {
+          this.imageSource = item.viewer_data.items.map((image) => ({
             type: "image",
-            url: `${this.baseUri}/data/${item.viewer_data.items[this.sourceIndex].path}`,
-          };
+            url: `${this.baseUri}/data/${image.path}`,
+          }));
         } else {
           this.sourceIndex = null;
-          this.sourceIndexRange = null;
           this.imageSource = null;
         }
       },
@@ -171,12 +175,6 @@ export default {
       this.brightness = 1;
       this.contrast = 1;
       this.saturation = 1;
-    },
-    updateSourceIndex(event) {
-      this.imageSource = {
-        type: "image",
-        url: `${this.baseUri}/data/${this.selectedItem.viewer_data.items[event.target.value].path}`,
-      };
     },
   },
 };
