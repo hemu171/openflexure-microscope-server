@@ -142,22 +142,29 @@ def test_gallery_thing_finds_all_providers(simulation_test_env):
     snake_workflow = simulation_test_env.get_thing_by_name("snake_workflow")
     smart_scan = simulation_test_env.get_thing_by_name("smart_scan")
     camera = simulation_test_env.get_thing_by_name("camera")
+    timelapse = simulation_test_env.get_thing_by_name("timelapse")
 
     # Check that all_ofm_things are correct. Camera and smart scan are ofm things
     # snake workflow is not.
     assert snake_workflow not in gallery.all_ofm_things.values()
     assert camera in gallery.all_ofm_things.values()
+    assert timelapse in gallery.all_ofm_things.values()
     assert smart_scan in gallery.all_ofm_things.values()
 
     # Also check that both the camera and smart scan are recognised as gallery
     # providers based on the protocol.
     assert snake_workflow not in gallery.gallery_providing_things.values()
     assert camera in gallery.gallery_providing_things.values()
+    assert timelapse in gallery.gallery_providing_things.values()
     assert smart_scan in gallery.gallery_providing_things.values()
 
     # Also check the card types:
-    assert gallery.card_types == ["Capture", "Scan"]
-    assert gallery._card_type_map == {"camera": "Capture", "smart_scan": "Scan"}
+    assert set(gallery.card_types) == {"Capture", "Scan", "Timelapse"}
+    assert gallery._card_type_map == {
+        "camera": "Capture",
+        "smart_scan": "Scan",
+        "timelapse": "Timelapse",
+    }
 
     # Also check all bulk actions
     bulk_actions = gallery.bulk_actions

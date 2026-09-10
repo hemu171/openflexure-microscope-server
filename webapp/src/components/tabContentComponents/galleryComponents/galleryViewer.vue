@@ -38,7 +38,19 @@
           @entering-fullscreen="enteringFullscreen = true"
         />
       </div>
-
+      <div v-if="sourceIndexMax" class="viewer-controls">
+        <label>
+          Image
+          <input
+            v-model.number="sourceIndex"
+            type="range"
+            min="0"
+            :max="sourceIndexMax"
+            step="1"
+            @input="updateSourceIndex"
+          />
+        </label>
+      </div>
       <!-- Controls -->
       <div v-if="imageSource" class="viewer-controls">
         <div class="controlsContainer">
@@ -92,19 +104,40 @@ export default {
       enteringFullscreen: false,
       modalEl: null,
       beforeHideHandler: null,
+      sourceIndex: null,
+      sourceIndexMax: null,
+      imageSource: null,
     };
   },
-  computed: {
-    imageSource() {
-      if (this.selectedItem?.card_type === "Scan" && this.selectedItem?.gallery_info.dzi) {
-        return `${this.baseUri}/data/${this.selectedItem.path}/${this.selectedItem.gallery_info.dzi}`;
-      } else if (this.selectedItem?.card_type === "Capture") {
-        return {
-          type: "image",
-          url: `${this.baseUri}/data/${this.selectedItem.path}`,
-        };
-      }
-      return null;
+  watch: {
+    selectedItem: {
+      deep: true,
+      handler() {
+        let item = this.selectedItem;
+        if (item.viewer_data.data_type == "Image") {
+          this.sourceIndex = null;
+          this.sourceIndexRange = null;
+          this.imageSource = {
+            type: "image",
+            url: `${this.baseUri}/data/${item.viewer_data.path}`,
+          };
+        } else if (item.viewer_data.data_type == "DZI") {
+          this.sourceIndex = null;
+          this.sourceIndexRange = null;
+          this.imageSource = `${this.baseUri}/data/${item.viewer_data.path}`;
+        } else if (item.viewer_data.data_type == "Directory") {
+          this.sourceIndex = item.viewer_data.starting_index;
+          this.sourceIndexMax = item.viewer_data.items.length - 1;
+          this.imageSource = {
+            type: "image",
+            url: `${this.baseUri}/data/${item.viewer_data.items[this.sourceIndex].path}`,
+          };
+        } else {
+          this.sourceIndex = null;
+          this.sourceIndexRange = null;
+          this.imageSource = null;
+        }
+      },
     },
   },
   mounted() {
@@ -138,6 +171,12 @@ export default {
       this.brightness = 1;
       this.contrast = 1;
       this.saturation = 1;
+    },
+    updateSourceIndex(event) {
+      this.imageSource = {
+        type: "image",
+        url: `${this.baseUri}/data/${this.selectedItem.viewer_data.items[event.target.value].path}`,
+      };
     },
   },
 };
