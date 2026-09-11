@@ -50,8 +50,8 @@ export const componentOverrides = {
   "actionLogDisplay.vue": {
     props: { taskStatus: "", log: [] },
   },
-  "endActionButton.vue": {
-    props: { url: "http://microscope.local/api/v3" },
+  "downloadButton.vue": {
+    props: { apiCall: { url: "http://microscope.local/api/v3" } },
   },
   "endpointButton.vue": {
     props: { url: "http://microscope.local/api/v3" },
