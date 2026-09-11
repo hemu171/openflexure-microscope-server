@@ -19,28 +19,27 @@
       <template v-if="!thumbnailOnly">
         <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
         <div class="button-container">
-          <!-- Scans require their own download buttons, as their logic works differently.
-          Scans can either download their entire ZIP, or just a JPEG from downloadURL -->
-          <div v-if="itemData.card_type === 'Scan'" class="uk-button-group gallery-card-buttons">
+          <button-menu v-if="itemData.card_type === 'Scan'" v-slot="{ close }">
             <action-button
-              class="uk-width-1-2"
               thing="smart_scan"
               action="download_zip"
               submit-label="Download All"
               :can-terminate="false"
               :submit-data="{ scan_name: itemData.name }"
               :button-primary="true"
+              @click="close()"
               @response="downloadZipFile"
               @error="modalError"
             />
             <EndpointButton
-              class="uk-width-1-2"
+              class="uk-width-1"
               :button-primary="true"
               :is-disabled="!itemData.gallery_info.stitch_available"
               :url="downloadUrl"
               button-label="Download JPEG"
+              @click="close()"
             />
-          </div>
+          </button-menu>
           <EndpointButton
             v-if="canDownload()"
             class="uk-width-1"
@@ -113,6 +112,7 @@
 
 <script>
 import axios from "axios";
+import ButtonMenu from "@/components/genericComponents/buttonMenu.vue";
 import actionButton from "../../labThingsComponents/actionButton.vue";
 import EndpointButton from "../../labThingsComponents/endpointButton.vue";
 import { mapState } from "pinia";
@@ -125,6 +125,7 @@ export default {
   components: {
     actionButton,
     EndpointButton,
+    ButtonMenu,
   },
 
   props: {
