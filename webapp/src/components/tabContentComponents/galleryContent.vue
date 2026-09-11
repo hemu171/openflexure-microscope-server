@@ -254,17 +254,8 @@ export default {
       }
     },
     showItem(itemData) {
-      if (itemData.card_type === "Scan") {
-        if (itemData.gallery_info.dzi) {
-          this.selectedItem = itemData;
-          this.$refs.viewerModal.show();
-        } else {
-          this.modalError("Scan not stitched for viewing in webapp, please download or stitch");
-        }
-      } else {
-        this.selectedItem = itemData;
-        this.$refs.viewerModal.show();
-      }
+      this.selectedItem = itemData;
+      this.$refs.viewerModal.show();
     },
     changePage(page) {
       if (page >= 1 && page <= this.totalPages && this.currentPage != page) {
