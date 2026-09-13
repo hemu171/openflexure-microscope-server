@@ -19,6 +19,7 @@
       <template v-if="!thumbnailOnly">
         <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
         <div class="button-container">
+          <!-- Download button or buttons -->
           <server-specified-download-button
             v-if="itemData.download_buttons?.length === 1"
             class="uk-width-1"
@@ -33,26 +34,30 @@
               @click="close()"
             />
           </button-menu>
+          <!-- End of download buttons -->
           <button class="uk-button uk-button-default uk-width-1-1" @click="deleteItem">
             Delete
           </button>
-          <!-- Note that action button can't just use @finished, as that would refresh when the action
-          is finished, not when the modal closes. The refresh would orphan the modal, making it
-          impossible to close -->
-          <template v-if="itemData.card_type === 'Scan'">
-            <action-button
-              v-if="canStitch()"
-              submit-label="Stitch Images"
-              thing="smart_scan"
-              action="stitch_scan"
-              :can-terminate="true"
-              :submit-data="{ scan_name: itemData.name }"
-              :button-primary="false"
-              :modal-progress="true"
-              @error="modalError"
-              @action-modal-closed="stitchFinished"
+          <!-- Action button or buttons -->
+          <server-specified-action-button
+            v-if="itemData.card_actions?.length === 1"
+            class="uk-width-1"
+            :action-data="itemData.card_actions[0]"
+            @finished="onActionFinished(itemData.card_actions[0])"
+            @action-modal-closed="onActionModalClosed(itemData.card_actions[0])"
+          />
+          <button-menu v-else-if="itemData.card_actions?.length > 1" v-slot="{ close }">
+            <server-specified-action-button
+              v-for="(actionData, index) in itemData.card_actions"
+              :key="index"
+              class="uk-width-1"
+              :action-data="actionData"
+              @finished="onActionFinished(actionData)"
+              @action-modal-closed="onActionModalClosed(actionData)"
+              @click="close()"
             />
-          </template>
+          </button-menu>
+          <!-- End of action buttons -->
           <button
             v-if="itemData.viewer_data != null"
             class="uk-button uk-button-default uk-width-1-1"
@@ -99,8 +104,8 @@
 <script>
 import axios from "axios";
 import ButtonMenu from "@/components/genericComponents/buttonMenu.vue";
-import actionButton from "../../labThingsComponents/actionButton.vue";
 import ServerSpecifiedDownloadButton from "../../labThingsComponents/serverSpecifiedDownloadButton.vue";
+import ServerSpecifiedActionButton from "../../labThingsComponents/serverSpecifiedActionButton.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
@@ -109,8 +114,8 @@ import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
 export default {
   name: "GalleryCard",
   components: {
-    actionButton,
     ServerSpecifiedDownloadButton,
+    ServerSpecifiedActionButton,
     ButtonMenu,
   },
 
@@ -153,8 +158,19 @@ export default {
   methods: {
     formatDate,
     formatDuration,
-    stitchFinished() {
-      this.$emit("update-requested");
+    onActionFinished(action) {
+      // No modal will appear, so refresh immediately.
+      // It is important not to refresh if there is a modal open, as the modal may
+      // lose the context of the component that created it, making it hard to close.
+      if (!action.modal_progress) {
+        this.$emit("update-requested");
+      }
+    },
+    onActionModalClosed(action) {
+      // Only refresh after the modal closes if there was one.
+      if (action.modal_progress) {
+        this.$emit("update-requested");
+      }
     },
     requestViewer() {
       // Notify parent that thumbnail was clicked
@@ -170,13 +186,6 @@ export default {
         // if the confirmation was cancelled, it's rejected with null error
         if (e) this.modalError(e);
       }
-    },
-    canStitch() {
-      return (
-        (!this.itemData.gallery_info.stitch_available &&
-          this.itemData.gallery_info.number_of_images > 1) ||
-        (this.itemData.gallery_info.stitch_available && !this.itemData.gallery_info.dzi)
-      );
     },
   },
 };
