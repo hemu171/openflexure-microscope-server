@@ -22,9 +22,14 @@ export default defineConfig({
     setupFiles: ["./src/tests/unit/setup.js"],
     // CSS is disabled for now, the test loads the DOM without styles.
     css: false,
-    pool: "forks",
     // Runs in a single thread to avoid CI pipeline crashing.
     singleThread: true,
+
+    cache: false,
+    isolate: true,
+    pool: "forks",
+    logHeapUsage: true,
+    reporters: ["verbose"],
 
     // Switch loading vue features
     define: {
@@ -44,7 +49,7 @@ export default defineConfig({
       reporter: ["text"],
       all: true,
       // Files to include or exclude in coverage
-      include: ["src/**/*.vue", "src/**/*.js"],
+      include: ["src/**/*.vue", "src/**/*.js", "src/**/*.mjs"],
       // Exclude from coverage all files with keyword in path and name "Experimental"
       exclude: ["*/experimental/*", "experimental"],
       // These thresholds raise ERROR if the coverage it's under the provided percentages.
