@@ -19,14 +19,6 @@ vi.mock("axios", () => {
   };
 });
 
-// Mock VueUse to prevent IntersectionObserver crashes in JSDOM
-// This will be removed once vue-route is implemented
-vi.mock("@vueuse/core", () => ({
-  useIntersectionObserver: vi.fn(() => ({
-    stop: vi.fn(),
-  })),
-}));
-
 // Test Description
 describe("Test LoggingContent.vue", () => {
   let wrapper;
@@ -183,11 +175,5 @@ describe("Test LoggingContent.vue", () => {
     const updateButton = wrapper.find('[data-test-id="update-btn"]');
     expect(updateButton.exists()).toBe(true);
     await updateButton.trigger("click");
-  });
-
-  // Prevents Vitest "Async Leak" errors by giving Vue's internal
-  // DevTools timer a few milliseconds to finish before teardown.
-  afterAll(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 15));
   });
 });
