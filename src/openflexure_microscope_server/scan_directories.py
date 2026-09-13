@@ -26,6 +26,11 @@ from openflexure_microscope_server.gallery_db import (
     OFMGalleryDBEngine,
 )
 from openflexure_microscope_server.stitching import StitchingSettings
+from openflexure_microscope_server.ui import (
+    ActionDownloadCall,
+    DownloadButton,
+    EndpointDownloadCall,
+)
 from openflexure_microscope_server.utilities import (
     make_name_safe,
     save_invocation_logs,
@@ -319,6 +324,34 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
             primary key of the GalleryEntry table.
         """
         return self._thing.name + "/scans/" + path
+
+    def _download_buttons(self, entry: GalleryEntry) -> list[DownloadButton]:
+        """Create the download buttons for the scan."""
+        jpeg_path = entry.gallery_info["stitched_jpeg"]
+        jpeg_url = (
+            "#"
+            if jpeg_path is None
+            else self._mounted_path(f"{entry.path}/{jpeg_path}")
+        )
+
+        return [
+            DownloadButton(
+                api_call=ActionDownloadCall(
+                    thing=self._thing.name,
+                    action="download_zip",
+                    submit_data={"scan_name": entry.path},
+                ),
+                button_primary=True,
+                button_label="Download All",
+                filename=f"{entry.path}_image.zip",
+            ),
+            DownloadButton(
+                api_call=EndpointDownloadCall(url=jpeg_url),
+                disabled=jpeg_path is None,
+                button_primary=True,
+                button_label="Download JPEG",
+            ),
+        ]
 
     def unique_scan_name(self, scan_name: str) -> str:
         """Get the next unique scan name starting with the given name.
