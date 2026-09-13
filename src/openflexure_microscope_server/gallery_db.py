@@ -15,6 +15,7 @@ from sqlalchemy import orm
 import labthings_fastapi as lt
 
 from openflexure_microscope_server.things import RelativeDataPath
+from openflexure_microscope_server.ui import DownloadButton, EndpointDownloadCall
 
 LOGGER = logging.getLogger(__name__)
 
@@ -146,6 +147,10 @@ class GalleryEntryModel(BaseModel):
     """The mounted path for the thumbnail."""
 
     viewer_data: Optional[ViewerData]
+    """The data for how to display the item in the gallery's viewer."""
+
+    download_buttons: list[DownloadButton]
+    """The buttons for downloading from the gallery card."""
 
     gallery_added_data: dict[str, Any]
     """Extra data added by the gallery UI."""
@@ -353,6 +358,20 @@ class OFMGalleryDBEngine(ABC):
         """
         return ImageViewerData(path=self._mounted_path(entry.path))
 
+    def _download_buttons(self, entry: GalleryEntry) -> list[DownloadButton]:
+        """Create the download buttons for this entry.
+
+        This always sends one download buttons that points to the mounted path of the
+        entry. This method can be overloaded to add other buttons or modify the button.
+        """
+        return [
+            DownloadButton(
+                api_call=EndpointDownloadCall(url=self._mounted_path(entry.path)),
+                button_primary=True,
+                button_label="Download",
+            )
+        ]
+
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
         thumbnail = (
@@ -371,6 +390,7 @@ class OFMGalleryDBEngine(ABC):
             gallery_info=entry.gallery_info,
             thumbnail_source=thumbnail,
             viewer_data=self._create_viewer_data(entry),
+            download_buttons=self._download_buttons(entry),
             gallery_added_data=entry.gallery_added_data,
         )
 
