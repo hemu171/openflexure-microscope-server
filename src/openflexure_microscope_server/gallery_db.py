@@ -15,6 +15,11 @@ from sqlalchemy import orm
 import labthings_fastapi as lt
 
 from openflexure_microscope_server.things import RelativeDataPath
+from openflexure_microscope_server.ui import (
+    ActionButton,
+    DownloadButton,
+    EndpointDownloadCall,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +31,7 @@ class ImageViewerData(BaseModel):
     """The data that defines displaying an image."""
 
     path: str
+    title: Optional[str] = None
     data_type: Literal["Image"] = "Image"
 
 
@@ -33,6 +39,7 @@ class DZIViewerData(BaseModel):
     """The data that defines displaying a deep zoom image."""
 
     path: str
+    title: Optional[str] = None
     data_type: Literal["DZI"] = "DZI"
 
 
@@ -107,11 +114,19 @@ class GalleryEntry(OFMGalleryBase):
     """
 
 
+class GalleryCardMessages(BaseModel):
+    """Messages that the gallery card shows the user."""
+
+    message: str
+    message_type: Literal["Warning", "Alert"]
+
+
 # Developer note: This model largely duplicates the structure of the GalleryEntry.
 # It is used to provide a document API. It also explicitly includes the name of the
 # Thing which is needed by the UI but should not be stored in the database as it would
 # cause issues if the thing name is updated and the data is migrated.
-# It contains extra information such as the url for deleting the file.
+# It contains extra information such as the url for deleting the file, action/download
+# buttons, and warnings for the users.
 class GalleryEntryModel(BaseModel):
     """The data required for each entry in the gallery."""
 
@@ -146,6 +161,16 @@ class GalleryEntryModel(BaseModel):
     """The mounted path for the thumbnail."""
 
     viewer_data: Optional[ViewerData]
+    """The data for how to display the item in the gallery's viewer."""
+
+    download_buttons: list[DownloadButton]
+    """The buttons for downloading from the gallery card."""
+
+    card_actions: list[ActionButton]
+    """The buttons for any actions from the gallery card."""
+
+    card_messages: list[GalleryCardMessages]
+    """The messages for this gallery card."""
 
     gallery_added_data: dict[str, Any]
     """Extra data added by the gallery UI."""
@@ -353,6 +378,36 @@ class OFMGalleryDBEngine(ABC):
         """
         return ImageViewerData(path=self._mounted_path(entry.path))
 
+    def _download_buttons(self, entry: GalleryEntry) -> list[DownloadButton]:
+        """Create the download buttons for this entry.
+
+        This always sends one download buttons that points to the mounted path of the
+        entry. This method can be overloaded to add other buttons or modify the button.
+        """
+        return [
+            DownloadButton(
+                api_call=EndpointDownloadCall(url=self._mounted_path(entry.path)),
+                button_primary=True,
+                button_label="Download",
+            )
+        ]
+
+    # Ignore ARG002 as this is needed for subclasses that overload it.
+    def _card_actions(self, entry: GalleryEntry) -> list[ActionButton]:  # noqa: ARG002
+        """Create the action buttons for this entry's card.
+
+        This is empty but this method can be overloaded to add other actions.
+        """
+        return []
+
+    # Ignore ARG002 as this is needed for subclasses that overload it.
+    def _card_messages(self, entry: GalleryEntry) -> list[GalleryCardMessages]:  # noqa: ARG002
+        """Create the messages for this entry's card.
+
+        This is empty but this method can be overloaded to add other actions.
+        """
+        return []
+
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
         thumbnail = (
@@ -371,6 +426,9 @@ class OFMGalleryDBEngine(ABC):
             gallery_info=entry.gallery_info,
             thumbnail_source=thumbnail,
             viewer_data=self._create_viewer_data(entry),
+            download_buttons=self._download_buttons(entry),
+            card_actions=self._card_actions(entry),
+            card_messages=self._card_messages(entry),
             gallery_added_data=entry.gallery_added_data,
         )
 
