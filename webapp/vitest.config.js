@@ -29,7 +29,7 @@ export default defineConfig({
     isolate: true,
     pool: "forks",
     logHeapUsage: true,
-    reporters: ["verbose"],
+    reporters: ["verbose", "./src/tests/asyncLeakReporter.mjs"],
 
     // Switch loading vue features
     define: {
