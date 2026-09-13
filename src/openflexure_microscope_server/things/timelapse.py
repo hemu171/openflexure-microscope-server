@@ -29,6 +29,21 @@ from .camera import BaseCamera
 TIMELAPSE_DATA_FILENAME = "timelapse_data.json"
 
 
+class TimelapseCaptureData(BaseModel):
+    """Data about each captured image.
+
+    This is stored in the JSON about the timelapse and used for reporting to the
+    gallery.
+
+    This may need to be expanded if capture starts to support more than single images.
+    """
+
+    name: str
+    """Name of the image"""
+    time: float
+    """Time the image was taken after the start of the timelapse."""
+
+
 class TimelapseGalleryInfo(BaseModel):
     """Summary information for the UI about a timelapse.
 
@@ -43,6 +58,8 @@ class TimelapseGalleryInfo(BaseModel):
     """The duration of the timelapse from first to last image (in seconds)."""
     number_of_images: int
     """The number of images captured."""
+    captures: list[TimelapseCaptureData]
+    """The data about each capture."""
     settings: dict[str, Any]
     """Any other settings in a dictionary."""
 
@@ -89,10 +106,9 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
 
     def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DirectoryViewerData]:
         """Create the viewer data for the GalleryEntryModel."""
-        n_imgs = entry.gallery_info["number_of_images"]
         items = [
-            ImageViewerData(path=self._mounted_path(f"{entry.path}/image_{i:05d}.jpeg"))
-            for i in range(n_imgs)
+            ImageViewerData(path=self._mounted_path(f"{entry.path}/{capture['name']}"))
+            for capture in entry.gallery_info["captures"]
         ]
         return DirectoryViewerData(items=items)
 
@@ -114,13 +130,14 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
         with open(data_path, "r", encoding="utf-8") as data_file:
             gallery_info = TimelapseGalleryInfo(**json.load(data_file)).model_dump()
 
+        first_image = gallery_info["captures"][0]["name"]
         return GalleryEntry(
             path=path,
             hash=self._hash(path),
             created=st.st_ctime,
             modified=st.st_mtime,
             gallery_info=gallery_info,
-            thumbnail_source=path + "/image_00000.jpeg",
+            thumbnail_source=f"{path}/{first_image}",
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
 
@@ -297,7 +314,7 @@ class Timelapse(OFMThing):
         # stop the last capture
         end_time = start_time + self.duration + 0.05
         next_capture = start_time
-        image_index = 0
+        all_captures: list[TimelapseCaptureData] = []
 
         while next_capture <= end_time:
             wait = next_capture - time.time()
@@ -308,34 +325,50 @@ class Timelapse(OFMThing):
             else:
                 if wait > 0:
                     lt.cancellable_sleep(wait)
-                self._capture(name, image_index, start_time)
-                image_index += 1
+                # Note the captures list will be appended to
+                self._capture(name, all_captures, start_time)
+
             next_capture += self.dt
 
-    def _capture(self, dir_name: str, image_index: int, start_time: float) -> None:
-        """Capture a single image in the timelapse and update json data."""
+    def _capture(
+        self, dir_name: str, all_captures: list[TimelapseCaptureData], start_time: float
+    ) -> None:
+        """Capture a single image in the timelapse and update json data.
+
+        :param dir_name: Directory to write to
+        :param all_captures: The captures already captured this sill be added to when
+            the capture is taken.
+        :param start_time:
+        """
+        image_index = len(all_captures)
         # Use a posix path, RelativeDataPath handles OS specific data.
-        save_path = RelativeDataPath(f"{dir_name}/image_{image_index:05d}.jpeg")
+        save_name = f"image_{image_index:05d}.jpeg"
+        save_path = RelativeDataPath(f"{dir_name}/{save_name}")
         save_path.set_saving_thing(self)
 
         if self.autofocus_enabled:
             self._autofocus.fast_autofocus(dz=self.autofocus_dz, start="centre")
+        capture_time = time.time() - start_time
         self._cam.capture_and_save_to_path(save_path)
+        all_captures.append(TimelapseCaptureData(name=save_name, time=capture_time))
 
         data_path = self.gallery_db_engine.data_path_for(dir_name)
-        info = self._generate_gallery_info(image_index + 1, start_time)
+        info = self._generate_gallery_info(all_captures, start_time)
         with open(data_path, "w", encoding="utf-8") as file_obj:
             file_obj.write(info.model_dump_json(indent=4))
 
     def _generate_gallery_info(
-        self, n_images: int, start_time: float
+        self,
+        all_captures: list[TimelapseCaptureData],
+        start_time: float,
     ) -> TimelapseGalleryInfo:
         """Generate a TimelapseGalleryInfo object with the current data."""
         return TimelapseGalleryInfo(
             duration_set=self.duration,
             dt=self.dt,
             duration=time.time() - start_time,
-            number_of_images=n_images,
+            number_of_images=len(all_captures),
+            captures=all_captures,
             settings={
                 "autofocus_dz": self.autofocus_dz,
                 "autofocus_enabled": self.autofocus_enabled,
