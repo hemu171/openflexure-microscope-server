@@ -105,6 +105,13 @@ export const componentOverrides = {
       thing: "test-thing",
     },
   },
+  "serverSpecifiedDownloadButton.vue": {
+    props: {
+      buttonData: {
+        api_call: { url: "http://microscope.local/api/v3" },
+      },
+    },
+  },
   "serverSpecifiedInterface.vue": {
     props: { elements: [] },
   },
