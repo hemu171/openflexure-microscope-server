@@ -112,11 +112,19 @@ class GalleryEntry(OFMGalleryBase):
     """
 
 
+class GalleryCardMessages(BaseModel):
+    """Messages that the gallery card shows the user."""
+
+    message: str
+    message_type: Literal["Warning", "Alert"]
+
+
 # Developer note: This model largely duplicates the structure of the GalleryEntry.
 # It is used to provide a document API. It also explicitly includes the name of the
 # Thing which is needed by the UI but should not be stored in the database as it would
 # cause issues if the thing name is updated and the data is migrated.
-# It contains extra information such as the url for deleting the file.
+# It contains extra information such as the url for deleting the file, action/download
+# buttons, and warnings for the users.
 class GalleryEntryModel(BaseModel):
     """The data required for each entry in the gallery."""
 
@@ -158,6 +166,9 @@ class GalleryEntryModel(BaseModel):
 
     card_actions: list[ActionButton]
     """The buttons for any actions from the gallery card."""
+
+    card_messages: list[GalleryCardMessages]
+    """The messages for this gallery card."""
 
     gallery_added_data: dict[str, Any]
     """Extra data added by the gallery UI."""
@@ -387,6 +398,14 @@ class OFMGalleryDBEngine(ABC):
         """
         return []
 
+    # Ignore ARG002 as this is needed for subclasses that overload it.
+    def _card_messages(self, entry: GalleryEntry) -> list[GalleryCardMessages]:  # noqa: ARG002
+        """Create the messages for this entry's card.
+
+        This is empty but this method can be overloaded to add other actions.
+        """
+        return []
+
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
         thumbnail = (
@@ -407,6 +426,7 @@ class OFMGalleryDBEngine(ABC):
             viewer_data=self._create_viewer_data(entry),
             download_buttons=self._download_buttons(entry),
             card_actions=self._card_actions(entry),
+            card_messages=self._card_messages(entry),
             gallery_added_data=entry.gallery_added_data,
         )
 
