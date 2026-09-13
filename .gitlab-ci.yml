@@ -168,8 +168,8 @@ javascript-lint-and-test:
   script:
     - npm run lint
     - npm run lint:style
-    # The test runs only if a test spec file has changed
-    - npm run test:unit
+    # Run with :leaks which is slower but detects async leaks.
+    - npm run test:unit:leaks
 
 # Build JS app
 build:
