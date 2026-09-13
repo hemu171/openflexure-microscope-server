@@ -78,22 +78,17 @@
           </ul>
         </div>
       </template>
-      <div
-        v-if="itemData.card_type === 'Scan'"
-        :class="{ 'thumbnail-only-warning': thumbnailOnly }"
-      >
+      <div :class="{ 'thumbnail-only-warning': thumbnailOnly }">
         <ul>
-          <li v-if="itemData.gallery_info.number_of_images < 2" class="warning-msg">
-            Not enough images to stitch
-          </li>
           <li
-            v-else-if="!itemData.gallery_info.dzi && itemData.gallery_info.stitch_available"
-            class="alert-msg"
+            v-for="(message, index) in itemData.card_messages"
+            :key="index"
+            :class="{
+              'warning-msg': message.message_type === 'Warning',
+              'alert-msg': message.message_type === 'Alert',
+            }"
           >
-            Interactive preview not available
-          </li>
-          <li v-else-if="!itemData.gallery_info.stitch_available" class="alert-msg">
-            High quality stitch not available
+            {{ message.message }}
           </li>
         </ul>
       </div>
@@ -137,11 +132,6 @@ export default {
     ...mapState(useSettingsStore, ["baseUri"]),
     dataUri() {
       return `${this.baseUri}/data`;
-    },
-    downloadUrl() {
-      if (this.itemData.card_type === "Scan")
-        return `${this.dataUri}/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
-      return `${this.dataUri}/${this.itemData.path}`;
     },
     thumbnailPath() {
       return `${this.dataUri}/${this.itemData.thumbnail_source}`;

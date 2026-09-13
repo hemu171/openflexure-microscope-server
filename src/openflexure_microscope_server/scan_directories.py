@@ -22,6 +22,7 @@ import labthings_fastapi as lt
 
 from openflexure_microscope_server.gallery_db import (
     DZIViewerData,
+    GalleryCardMessages,
     GalleryEntry,
     OFMGalleryDBEngine,
 )
@@ -381,6 +382,32 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
                 modal_progress="true",
             ),
         ]
+
+    def _card_messages(self, entry: GalleryEntry) -> list[GalleryCardMessages]:
+        """Create the alerts at the bottom of the Scan cards."""
+        info = ScanGalleryInfo(**entry.gallery_info)
+        if info.number_of_images < 2:
+            return [
+                GalleryCardMessages(
+                    message="Not enough images to stitch",
+                    message_type="Warning",
+                )
+            ]
+        if info.stitch_available and not info.dzi:
+            return [
+                GalleryCardMessages(
+                    message="Interactive preview not available",
+                    message_type="Alert",
+                )
+            ]
+        if not info.stitch_available:
+            return [
+                GalleryCardMessages(
+                    message="High quality stitch not available",
+                    message_type="Alert",
+                )
+            ]
+        return []
 
     def unique_scan_name(self, scan_name: str) -> str:
         """Get the next unique scan name starting with the given name.
