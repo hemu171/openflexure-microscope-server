@@ -140,8 +140,7 @@ export default {
      * Return True if there is a viewer available for this card's data.
      */
     viewerAvailable() {
-      if (this.itemData.card_type === "Scan") return Boolean(this.itemData?.gallery_info.dzi);
-      return true;
+      return Boolean(this.itemData.viewer_data);
     },
   },
 
