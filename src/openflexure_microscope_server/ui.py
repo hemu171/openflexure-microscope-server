@@ -234,10 +234,7 @@ def action_button_for(thing: lt.Thing, action_name: str, **kwargs: Any) -> Actio
 
 
 class PropertyControl(BaseModel):
-    """The data required for creating an actionButton in Vue.
-
-    Currently this cannot be used to submitData, or to submitOnEvent.
-    """
+    """The data required for creating an propertyControl in Vue."""
 
     element_type: Literal["property_control"] = "property_control"
 
@@ -305,6 +302,43 @@ def property_control_for(
     return PropertyControl(thing=thing.name, property_name=property_name, **kwargs)
 
 
+class EndpointDownloadCall(BaseModel):
+    """Details for downloading from an HTTP endpoint."""
+
+    url: str
+    """The url for the download endpoint."""
+
+
+class ActionDownloadCall(BaseModel):
+    """Details for downloading via a LabThings Action."""
+
+    thing: str
+    """The thing that has the download action."""
+    action: str
+    """The action name for the download action."""
+    submit_data: dict[str, Any] = Field(default_factory=dict)
+    """Any data to submit to the download action."""
+
+
+class DownloadButton(BaseModel):
+    """The data required for creating an downloadButton in Vue."""
+
+    api_call: EndpointDownloadCall | ActionDownloadCall
+    """The API call for downloading.
+
+    This is either the URL, or the details for calling a LabThings Action.
+    """
+    button_primary: bool = True
+    """Specify whether the button is styled as a primary button."""
+
+    disabled: bool = False
+    """Specify whether the button is disabled."""
+    button_label: str = "Download"
+    """The label for the download button."""
+    filename: str = ""
+    """The suggested file name when downloaded. Leave blank to not suggest a name."""
+
+
 class Accordion(BaseModel):
     """The data required for creating an accordion in the UI.
 
@@ -341,6 +375,7 @@ UIElementModels = (
     | BulletBlock
     | PropertyControl
     | ActionButton
+    | DownloadButton
     | Accordion
     | Container
 )
