@@ -108,7 +108,10 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
     def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DirectoryViewerData]:
         """Create the viewer data for the GalleryEntryModel."""
         items = [
-            ImageViewerData(path=self._mounted_path(f"{entry.path}/{capture['name']}"))
+            ImageViewerData(
+                path=self._mounted_path(f"{entry.path}/{capture['name']}"),
+                title=f"{format_duration(capture['time'])}",
+            )
             for capture in entry.gallery_info["captures"]
         ]
         return DirectoryViewerData(items=items)
@@ -422,3 +425,17 @@ class Timelapse(OFMThing):
             self.logger.info(f"Zip of data for {name} already exists")
 
         return lt.blob.Blob.from_file(zip_path, media_type="application/zip")
+
+
+def format_duration(duration: float) -> str:
+    """Format duration in seconds into hrs mins seconds."""
+    duration = round(duration, 1)
+
+    hours, remainder = divmod(duration, 3600)
+    minutes, seconds = divmod(remainder, 60)
+
+    if hours:
+        return f"{int(hours)}h {int(minutes)}m {seconds:.1f}s"
+    if minutes:
+        return f"{int(minutes)}m {seconds:.1f}s"
+    return f"{seconds:.1f}s"
