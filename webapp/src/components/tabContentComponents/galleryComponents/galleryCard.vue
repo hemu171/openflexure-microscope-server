@@ -19,36 +19,20 @@
       <template v-if="!thumbnailOnly">
         <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
         <div class="button-container">
-          <button-menu v-if="itemData.card_type === 'Scan'" v-slot="{ close }">
-            <download-button
+          <server-specified-download-button
+            v-if="itemData.download_buttons?.length === 1"
+            class="uk-width-1"
+            :button-data="itemData.download_buttons[0]"
+          />
+          <button-menu v-else-if="itemData.download_buttons?.length > 1" v-slot="{ close }">
+            <server-specified-download-button
+              v-for="(button, index) in itemData.download_buttons"
+              :key="index"
               class="uk-width-1"
-              :button-primary="true"
-              :is-disabled="!itemData.gallery_info.stitch_available"
-              :api-call="{
-                thing: 'smart_scan',
-                action: 'download_zip',
-                submit_data: { scan_name: itemData.name },
-              }"
-              button-label="Download All"
-              :filename="`${itemData.name}_images.zip`"
-              @click="close()"
-            />
-            <download-button
-              class="uk-width-1"
-              :button-primary="true"
-              :is-disabled="!itemData.gallery_info.stitch_available"
-              :api-call="{ url: downloadUrl }"
-              button-label="Download JPEG"
+              :button-data="button"
               @click="close()"
             />
           </button-menu>
-          <download-button
-            v-if="canDownload()"
-            class="uk-width-1"
-            :button-primary="true"
-            :api-call="{ url: downloadUrl }"
-            button-label="Download"
-          />
           <button class="uk-button uk-button-default uk-width-1-1" @click="deleteItem">
             Delete
           </button>
@@ -70,7 +54,7 @@
             />
           </template>
           <button
-            v-if="canView()"
+            v-if="itemData.viewer_data != null"
             class="uk-button uk-button-default uk-width-1-1"
             @click="requestViewer"
           >
@@ -116,7 +100,7 @@
 import axios from "axios";
 import ButtonMenu from "@/components/genericComponents/buttonMenu.vue";
 import actionButton from "../../labThingsComponents/actionButton.vue";
-import DownloadButton from "../../labThingsComponents/downloadButton.vue";
+import ServerSpecifiedDownloadButton from "../../labThingsComponents/serverSpecifiedDownloadButton.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
@@ -126,7 +110,7 @@ export default {
   name: "GalleryCard",
   components: {
     actionButton,
-    DownloadButton,
+    ServerSpecifiedDownloadButton,
     ButtonMenu,
   },
 
@@ -147,7 +131,7 @@ export default {
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
     dataUri() {
-      return `${this.baseUri}/data/`;
+      return `${this.baseUri}/data`;
     },
     downloadUrl() {
       if (this.itemData.card_type === "Scan")
@@ -187,21 +171,12 @@ export default {
         if (e) this.modalError(e);
       }
     },
-    canDownload() {
-      // Returns true if not a scan, as scans have their own buttons.
-      // Also don't allow downloading timelapses as there is no functional support yet.
-      return this.itemData.card_type !== "Scan" && this.itemData.card_type !== "Timelapse";
-    },
     canStitch() {
       return (
         (!this.itemData.gallery_info.stitch_available &&
           this.itemData.gallery_info.number_of_images > 1) ||
         (this.itemData.gallery_info.stitch_available && !this.itemData.gallery_info.dzi)
       );
-    },
-    canView() {
-      if (this.itemData.viewer_data === null) return false;
-      return true;
     },
   },
 };
