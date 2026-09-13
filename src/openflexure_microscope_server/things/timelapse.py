@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import time
+import zipfile
 from datetime import datetime
 from types import TracebackType
 from typing import Any, Optional, Self
@@ -118,7 +119,18 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
 
     def _download_buttons(self, entry: GalleryEntry) -> list[ui.DownloadButton]:
         """Create the download buttons for the timelapse."""
-        return []
+        return [
+            ui.DownloadButton(
+                api_call=ui.ActionDownloadCall(
+                    thing=self._thing.name,
+                    action="download_zip",
+                    submit_data={"name": entry.path},
+                ),
+                button_primary=True,
+                button_label="Download All",
+                filename=f"{entry.path}.zip",
+            ),
+        ]
 
     def _generate_entry(
         self, path: str, gallery_added_data: Optional[dict] = None
@@ -392,3 +404,35 @@ class Timelapse(OFMThing):
                 "autofocus_enabled": self.autofocus_enabled,
             },
         )
+
+    @lt.action(use_global_lock=False)
+    def download_zip(
+        self,
+        name: str,
+    ) -> lt.blob.Blob:
+        """Return zip of the files captured in the timelapse."""
+        entry = self.gallery_db_engine.get(name)
+        if entry is None:
+            raise lt.exceptions.InvocationError(f"Timelapse: {name} was not found.")
+
+        directory = os.path.join(self.data_dir, name)
+        zip_path = os.path.join(directory, name + ".zip")
+        info = TimelapseGalleryInfo(**entry.gallery_info)
+        captures = [capture.name for capture in info.captures]
+
+        # If the zip doesn't exist, make it.
+        if not os.path.isfile(zip_path):
+            self.logger.info(f"Creating zip of data for {name}")
+            files = [TIMELAPSE_DATA_FILENAME] + captures
+            with zipfile.ZipFile(zip_path, mode="a") as zip_obj:
+                for file in files:
+                    fullpath = os.path.join(directory, file)
+                    if os.path.isfile(fullpath):
+                        zip_obj.write(os.path.join(directory, file), arcname=file)
+                    else:
+                        self.logger.warning(f"File {file} not found")
+            self.logger.info("Zip created")
+        else:
+            self.logger.info(f"Zip of data for {name} already exists")
+
+        return lt.blob.Blob.from_file(zip_path, media_type="application/zip")

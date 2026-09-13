@@ -115,18 +115,6 @@ class ActiveScanData(BaseScanData):
             self.completion_reason = completion_reason
 
 
-class JPEGBlob(lt.blob.Blob):
-    """A class representing a JPEG image as a LabThings FastAPI Blob."""
-
-    media_type: str = "image/jpeg"
-
-
-class ZipBlob(lt.blob.Blob):
-    """A class representing a Zip file as a LabThings FastAPI Blob."""
-
-    media_type: str = "application/zip"
-
-
 class ScanNotRunningError(RuntimeError):
     """Exception called when scan not running that requires a scan to be running."""
 
@@ -825,13 +813,13 @@ class SmartScanThing(OFMThing):
     def download_zip(
         self,
         scan_name: str,
-    ) -> ZipBlob:
+    ) -> lt.blob.Blob:
         """Return zip after including any files left until the end.
 
         The zipfile is returned as a Blob.
         """
         zip_fname = self._get_scan_dir(scan_name).zip_files(final_version=True)
-        return ZipBlob.from_file(zip_fname)
+        return lt.blob.Blob.from_file(zip_fname, media_type="application/zip")
 
     @lt.action(use_global_lock=False)
     def stitch_all_scans(self) -> None:
