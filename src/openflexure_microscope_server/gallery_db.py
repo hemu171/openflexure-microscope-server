@@ -31,6 +31,7 @@ class ImageViewerData(BaseModel):
     """The data that defines displaying an image."""
 
     path: str
+    title: Optional[str] = None
     data_type: Literal["Image"] = "Image"
 
 
@@ -38,6 +39,7 @@ class DZIViewerData(BaseModel):
     """The data that defines displaying a deep zoom image."""
 
     path: str
+    title: Optional[str] = None
     data_type: Literal["DZI"] = "DZI"
 
 
