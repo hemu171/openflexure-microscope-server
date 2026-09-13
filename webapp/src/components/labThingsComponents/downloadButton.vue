@@ -16,7 +16,7 @@
     :button-primary="buttonPrimary"
     :button-label="buttonLabel"
     :is-disabled="isDisabled"
-    :url="apiCall.url"
+    :url="url"
     :download="filename"
     @click="$emit('click')"
   />
@@ -30,6 +30,8 @@
 </template>
 
 <script>
+import { mapState } from "pinia";
+import { useSettingsStore } from "@/stores/settings.js";
 import ActionButton from "./actionButton.vue";
 import EndpointButton from "./endpointButton.vue";
 
@@ -48,7 +50,11 @@ export default {
       default: true,
     },
     /**
-     * An object that includes either thing/action/submit data, for an action or a url for an endpoint.
+     * An object that includes data on how to download.
+     *
+     * Either:
+     * - thing/action/submit data for an action.
+     * - a url for an endpoint specified relative to the data mountpoint.
      */
     apiCall: {
       type: Object,
@@ -74,11 +80,16 @@ export default {
   emits: ["click"],
 
   computed: {
+    ...mapState(useSettingsStore, ["baseUri"]),
     buttonType() {
       if ("url" in this.apiCall) return "Endpoint";
       if ("thing" in this.apiCall) return "Action";
       console.error("Download button has unknown API");
       return null;
+    },
+    url() {
+      if (this.buttonType !== "Endpoint") return null;
+      return `${this.baseUri}/data/${this.apiCall.url}`;
     },
   },
   methods: {

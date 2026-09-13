@@ -116,6 +116,10 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
         ]
         return DirectoryViewerData(items=items)
 
+    def _download_buttons(self, entry: GalleryEntry) -> list[ui.DownloadButton]:
+        """Create the download buttons for the timelapse."""
+        return []
+
     def _generate_entry(
         self, path: str, gallery_added_data: Optional[dict] = None
     ) -> GalleryEntry:
