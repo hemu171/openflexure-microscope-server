@@ -318,10 +318,14 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
 
         :param entry: The GalleryEntry from the database for this item.
         """
-        if entry.gallery_info["dzi"] is None:
+        info = ScanGalleryInfo(**entry.gallery_info)
+        if info.dzi is None:
             return None
-        dzi_path = f"{entry.path}/{entry.gallery_info['dzi']}"
-        return DZIViewerData(path=self._mounted_path(dzi_path))
+        dzi_path = f"{entry.path}/{info.dzi}"
+        return DZIViewerData(
+            path=self._mounted_path(dzi_path),
+            title=f"{info.number_of_images} images | Duration {info.duration}",
+        )
 
     def _delete_endpoint(self, path: str) -> str:
         """Return the endpoint for deleting an entry (relative to the base URL).
