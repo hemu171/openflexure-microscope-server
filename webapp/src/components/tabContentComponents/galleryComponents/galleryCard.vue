@@ -19,33 +19,34 @@
       <template v-if="!thumbnailOnly">
         <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
         <div class="button-container">
-          <!-- Scans require their own download buttons, as their logic works differently.
-          Scans can either download their entire ZIP, or just a JPEG from downloadURL -->
-          <div v-if="itemData.card_type === 'Scan'" class="uk-button-group gallery-card-buttons">
-            <action-button
-              class="uk-width-1-2"
-              thing="smart_scan"
-              action="download_zip"
-              submit-label="Download All"
-              :can-terminate="false"
-              :submit-data="{ scan_name: itemData.name }"
-              :button-primary="true"
-              @response="downloadZipFile"
-              @error="modalError"
-            />
-            <EndpointButton
-              class="uk-width-1-2"
+          <button-menu v-if="itemData.card_type === 'Scan'" v-slot="{ close }">
+            <download-button
+              class="uk-width-1"
               :button-primary="true"
               :is-disabled="!itemData.gallery_info.stitch_available"
-              :url="downloadUrl"
-              button-label="Download JPEG"
+              :api-call="{
+                thing: 'smart_scan',
+                action: 'download_zip',
+                submit_data: { scan_name: itemData.name },
+              }"
+              button-label="Download All"
+              :filename="`${itemData.name}_images.zip`"
+              @click="close()"
             />
-          </div>
-          <EndpointButton
+            <download-button
+              class="uk-width-1"
+              :button-primary="true"
+              :is-disabled="!itemData.gallery_info.stitch_available"
+              :api-call="{ url: downloadUrl }"
+              button-label="Download JPEG"
+              @click="close()"
+            />
+          </button-menu>
+          <download-button
             v-if="canDownload()"
             class="uk-width-1"
             :button-primary="true"
-            :url="downloadUrl"
+            :api-call="{ url: downloadUrl }"
             button-label="Download"
           />
           <button class="uk-button uk-button-default uk-width-1-1" @click="deleteItem">
@@ -113,8 +114,9 @@
 
 <script>
 import axios from "axios";
+import ButtonMenu from "@/components/genericComponents/buttonMenu.vue";
 import actionButton from "../../labThingsComponents/actionButton.vue";
-import EndpointButton from "../../labThingsComponents/endpointButton.vue";
+import DownloadButton from "../../labThingsComponents/downloadButton.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
@@ -124,7 +126,8 @@ export default {
   name: "GalleryCard",
   components: {
     actionButton,
-    EndpointButton,
+    DownloadButton,
+    ButtonMenu,
   },
 
   props: {
@@ -199,16 +202,6 @@ export default {
     canView() {
       if (this.itemData.viewer_data === null) return false;
       return true;
-    },
-    async downloadZipFile(response) {
-      const scan_name = response.input.scan_name;
-      const filename = `${scan_name}_images.zip`;
-      const url = response.output.href;
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", filename);
-      document.body.appendChild(link);
-      link.click();
     },
   },
 };
