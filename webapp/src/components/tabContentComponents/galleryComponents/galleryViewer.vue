@@ -32,13 +32,26 @@
           id="openseadragon"
           ref="openseadragon"
           :src="imageSource"
+          :source-index="sourceIndex"
           :brightness="brightness"
           :contrast="contrast"
           :saturation="saturation"
           @entering-fullscreen="enteringFullscreen = true"
         />
       </div>
-
+      <div v-if="sourceIndexMax" class="viewer-controls">
+        <label>
+          Image
+          <input
+            v-model.number="sourceIndex"
+            type="range"
+            min="0"
+            :max="sourceIndexMax"
+            step="1"
+            @input="updateSourceIndex"
+          />
+        </label>
+      </div>
       <!-- Controls -->
       <div v-if="imageSource" class="viewer-controls">
         <div class="controlsContainer">
@@ -92,19 +105,43 @@ export default {
       enteringFullscreen: false,
       modalEl: null,
       beforeHideHandler: null,
+      sourceIndex: null,
+      imageSource: null,
     };
   },
   computed: {
-    imageSource() {
-      if (this.selectedItem?.card_type === "Scan" && this.selectedItem?.gallery_info.dzi) {
-        return `${this.baseUri}/data/${this.selectedItem.path}/${this.selectedItem.gallery_info.dzi}`;
-      } else if (this.selectedItem?.card_type === "Capture") {
-        return {
-          type: "image",
-          url: `${this.baseUri}/data/${this.selectedItem.path}`,
-        };
+    sourceIndexMax() {
+      if (this.selectedItem?.viewer_data.data_type !== "Directory") {
+        return null;
       }
-      return null;
+      return this.selectedItem.viewer_data.items.length - 1;
+    },
+  },
+  watch: {
+    selectedItem: {
+      deep: true,
+      handler() {
+        let item = this.selectedItem;
+        if (item.viewer_data.data_type == "Image") {
+          this.sourceIndex = null;
+          this.imageSource = {
+            type: "image",
+            url: `${this.baseUri}/data/${item.viewer_data.path}`,
+          };
+        } else if (item.viewer_data.data_type == "DZI") {
+          this.sourceIndex = null;
+          this.imageSource = `${this.baseUri}/data/${item.viewer_data.path}`;
+        } else if (item.viewer_data.data_type == "Directory") {
+          this.sourceIndex = item.viewer_data.starting_index;
+          this.imageSource = item.viewer_data.items.map((image) => ({
+            type: "image",
+            url: `${this.baseUri}/data/${image.path}`,
+          }));
+        } else {
+          this.sourceIndex = null;
+          this.imageSource = null;
+        }
+      },
     },
   },
   mounted() {
