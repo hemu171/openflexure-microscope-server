@@ -14,6 +14,7 @@ from openflexure_microscope_server.things import RelativeDataPath
 from openflexure_microscope_server.things.timelapse import (
     TIMELAPSE_DATA_FILENAME,
     Timelapse,
+    TimelapseCaptureData,
     TimelapseGalleryInfo,
 )
 from openflexure_microscope_server.ui import ActionButton, PropertyControl
@@ -100,7 +101,7 @@ def test_capture(timelapse_thing, autofocus_enabled):
     os.makedirs(os.path.join(timelapse_thing._data_dir, "fake_name"))
 
     timelapse_thing.autofocus_enabled = autofocus_enabled
-    timelapse_thing._capture("fake_name", 0, time.time())
+    timelapse_thing._capture("fake_name", [], time.time())
 
     # Check it saved and with the expected path (linked to the correct Thing)
     assert timelapse_thing._cam.capture_and_save_to_path.call_count == 1
@@ -161,9 +162,18 @@ def test_gallery_add_bad_data(timelapse_thing, data, exception):
         timelapse_thing.gallery_db_engine.add("fake_timelapse")
 
 
+def generate_mock_timelapse_gallery_info(timelapse_thing, n_captures, start_time):
+    """Generate timelapse gallery info with a number of captures."""
+    all_captures = [
+        TimelapseCaptureData(name=f"image_{i:05d}.jpeg", time=float(i))
+        for i in range(n_captures)
+    ]
+    return timelapse_thing._generate_gallery_info(all_captures, start_time)
+
+
 def test_gallery_add(timelapse_thing):
     """Write valid gallery info to the data and it will add to the db."""
-    info = timelapse_thing._generate_gallery_info(3, time.time() - 2)
+    info = generate_mock_timelapse_gallery_info(timelapse_thing, 3, time.time() - 2)
     tl_dir, tl_data_path = make_fake_timelapse(
         timelapse_thing, "fake_timelapse", info.model_dump_json()
     )
@@ -211,7 +221,7 @@ def test_delete_timelapses(timelapse_thing):
     """Test deleting timelapses."""
     # Create 10 fake timelapses
     for i in range(10):
-        info = timelapse_thing._generate_gallery_info(3, time.time() - 2)
+        info = generate_mock_timelapse_gallery_info(timelapse_thing, 3, time.time() - 2)
         tl_dir, tl_data_path = make_fake_timelapse(
             timelapse_thing, f"fake_timelapse_{i}", info.model_dump_json()
         )
