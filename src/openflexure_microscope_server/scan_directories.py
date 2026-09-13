@@ -27,9 +27,11 @@ from openflexure_microscope_server.gallery_db import (
 )
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.ui import (
+    ActionButton,
     ActionDownloadCall,
     DownloadButton,
     EndpointDownloadCall,
+    action_button_for,
 )
 from openflexure_microscope_server.utilities import (
     make_name_safe,
@@ -353,6 +355,30 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
                 disabled=jpeg_path is None,
                 button_primary=True,
                 button_label="Download JPEG",
+            ),
+        ]
+
+    def _card_actions(self, entry: GalleryEntry) -> list[ActionButton]:
+        """Create the action buttons for this entry's card if it can be stitched."""
+        info = ScanGalleryInfo(**entry.gallery_info)
+
+        # Can't stitch if there aren't enough images.
+        if info.number_of_images <= 1:
+            return []
+
+        # If a stitched image and DZI are available then there is nothing to stitch
+        if info.stitch_available and info.dzi:
+            return []
+
+        return [
+            action_button_for(
+                self._thing,
+                "stitch_scan",
+                submit_data={"scan_name": entry.path},
+                submit_label="Stitch Images",
+                button_primary=False,
+                can_terminate=True,
+                modal_progress="true",
             ),
         ]
 

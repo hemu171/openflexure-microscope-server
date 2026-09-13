@@ -165,6 +165,9 @@ class ActionButton(BaseModel):
     action: str
     """The name of the action to be triggered."""
 
+    submit_data: dict[str, Any] = Field(default_factory=dict)
+    """The data to submit with this action."""
+
     poll_interval: float = 1
     """The interval for polling in seconds."""
 
