@@ -6,7 +6,7 @@ import posixpath
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
 from pathlib import PurePath
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Literal, Optional
 
 import sqlalchemy as sa
 from pydantic import BaseModel, ValidationError
@@ -20,6 +20,35 @@ LOGGER = logging.getLogger(__name__)
 
 GALLERY_DB_SCHEMA_VERSION = 1
 GALLERY_DB_NAME = "gallery.db"
+
+
+class ImageViewerData(BaseModel):
+    """The data that defines displaying an image."""
+
+    path: str
+    data_type: Literal["Image"] = "Image"
+
+
+class DZIViewerData(BaseModel):
+    """The data that defines displaying a deep zoom image."""
+
+    path: str
+    data_type: Literal["DZI"] = "DZI"
+
+
+class DirectoryViewerData(BaseModel):
+    """The data that defines displaying a directory."""
+
+    items: list[ImageViewerData]
+    starting_index: int = 0
+    data_type: Literal["Directory"] = "Directory"
+
+
+ViewerData = ImageViewerData | DZIViewerData | DirectoryViewerData
+
+ViewerDataModels = (
+    type[ImageViewerData] | type[DZIViewerData] | type[DirectoryViewerData]
+)
 
 
 class OFMGalleryBase(orm.MappedAsDataclass, orm.DeclarativeBase):
@@ -115,6 +144,8 @@ class GalleryEntryModel(BaseModel):
 
     thumbnail_source: Optional[str]
     """The mounted path for the thumbnail."""
+
+    viewer_data: Optional[ViewerData]
 
     gallery_added_data: dict[str, Any]
     """Extra data added by the gallery UI."""
@@ -213,9 +244,12 @@ class OFMGalleryDBEngine(ABC):
         with self.session(write=True) as session:
             for fs_item in fs_items:
                 if fs_item not in unchecked_db_items:
-                    session.add(self._generate_entry(fs_item))
+                    try:
+                        session.add(self._generate_entry(fs_item))
+                    except ValidationError:
+                        # Data mismatch when loading from disk. Skip item
+                        LOGGER.error(f"Error loading {fs_item}")
                     continue
-
                 # Pop from unchecked as we are now checking the item
                 db_item = unchecked_db_items.pop(fs_item)
                 expected_hash = self._hash(fs_item)
@@ -231,11 +265,17 @@ class OFMGalleryDBEngine(ABC):
                         rebuild = True
 
                 if rebuild:
-                    session.merge(
-                        self._generate_entry(
-                            fs_item, gallery_added_data=db_item.gallery_added_data
+                    try:
+                        session.merge(
+                            self._generate_entry(
+                                fs_item, gallery_added_data=db_item.gallery_added_data
+                            )
                         )
-                    )
+                    except ValidationError:
+                        # Data mismatch when loading from disk. Remove item from the
+                        # database (it will remain on disk).
+                        LOGGER.error(f"Error loading {fs_item}")
+                        session.delete(self.get(fs_item))
 
             # Any items remaining at this point exist in the database but not on disk.
             # Remove them from database
@@ -305,6 +345,14 @@ class OFMGalleryDBEngine(ABC):
             session.delete(entry)
         return True
 
+    def _create_viewer_data(self, entry: GalleryEntry) -> Optional[ViewerData]:
+        """Create the viewer data for the GalleryEntryModel.
+
+        This always sends data to view the path as an image. This method can be
+        overloaded to create other displays.
+        """
+        return ImageViewerData(path=self._mounted_path(entry.path))
+
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
         thumbnail = (
@@ -322,6 +370,7 @@ class OFMGalleryDBEngine(ABC):
             card_type=self.card_type,
             gallery_info=entry.gallery_info,
             thumbnail_source=thumbnail,
+            viewer_data=self._create_viewer_data(entry),
             gallery_added_data=entry.gallery_added_data,
         )
 
@@ -363,7 +412,6 @@ class OFMGalleryDBEngine(ABC):
         :return: A GalleryEntry for the item.
         """
 
-    @abstractmethod
     def _mounted_path(self, path: str) -> str:
         """Return the mount point for the normalised path.
 
@@ -372,6 +420,7 @@ class OFMGalleryDBEngine(ABC):
         :param path: The normalised relative posixpath for the item. This is the
             primary key of the GalleryEntry table.
         """
+        return self._thing.name + "/" + path
 
     @abstractmethod
     def _delete_endpoint(self, path: str) -> str:
