@@ -15,7 +15,11 @@ from sqlalchemy import orm
 import labthings_fastapi as lt
 
 from openflexure_microscope_server.things import RelativeDataPath
-from openflexure_microscope_server.ui import DownloadButton, EndpointDownloadCall
+from openflexure_microscope_server.ui import (
+    ActionButton,
+    DownloadButton,
+    EndpointDownloadCall,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -151,6 +155,9 @@ class GalleryEntryModel(BaseModel):
 
     download_buttons: list[DownloadButton]
     """The buttons for downloading from the gallery card."""
+
+    card_actions: list[ActionButton]
+    """The buttons for any actions from the gallery card."""
 
     gallery_added_data: dict[str, Any]
     """Extra data added by the gallery UI."""
@@ -372,6 +379,14 @@ class OFMGalleryDBEngine(ABC):
             )
         ]
 
+    # Ignore ARG002 as this is needed for subclasses that overload it.
+    def _card_actions(self, entry: GalleryEntry) -> list[ActionButton]:  # noqa: ARG002
+        """Create the action buttons for this entry's card.
+
+        This is empty but this method can be overloaded to add other actions.
+        """
+        return []
+
     def entry_to_base_model(self, entry: GalleryEntry) -> GalleryEntryModel:
         """Convert GalleryEntry to GalleryEntryModel."""
         thumbnail = (
@@ -391,6 +406,7 @@ class OFMGalleryDBEngine(ABC):
             thumbnail_source=thumbnail,
             viewer_data=self._create_viewer_data(entry),
             download_buttons=self._download_buttons(entry),
+            card_actions=self._card_actions(entry),
             gallery_added_data=entry.gallery_added_data,
         )
 
