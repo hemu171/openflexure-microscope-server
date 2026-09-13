@@ -244,9 +244,12 @@ class OFMGalleryDBEngine(ABC):
         with self.session(write=True) as session:
             for fs_item in fs_items:
                 if fs_item not in unchecked_db_items:
-                    session.add(self._generate_entry(fs_item))
+                    try:
+                        session.add(self._generate_entry(fs_item))
+                    except ValidationError:
+                        # Data mismatch when loading from disk. Skip item
+                        LOGGER.error(f"Error loading {fs_item}")
                     continue
-
                 # Pop from unchecked as we are now checking the item
                 db_item = unchecked_db_items.pop(fs_item)
                 expected_hash = self._hash(fs_item)
@@ -262,11 +265,17 @@ class OFMGalleryDBEngine(ABC):
                         rebuild = True
 
                 if rebuild:
-                    session.merge(
-                        self._generate_entry(
-                            fs_item, gallery_added_data=db_item.gallery_added_data
+                    try:
+                        session.merge(
+                            self._generate_entry(
+                                fs_item, gallery_added_data=db_item.gallery_added_data
+                            )
                         )
-                    )
+                    except ValidationError:
+                        # Data mismatch when loading from disk. Remove item from the
+                        # database (it will remain on disk).
+                        LOGGER.error(f"Error loading {fs_item}")
+                        session.delete(self.get(fs_item))
 
             # Any items remaining at this point exist in the database but not on disk.
             # Remove them from database
