@@ -383,7 +383,7 @@ class OFMGalleryDBEngine(ABC):
     def _download_buttons(self, entry: GalleryEntry) -> list[DownloadButton]:
         """Create the download buttons for this entry.
 
-        This always sends one download buttons that points to the mounted path of the
+        This always sends one download button that points to the mounted path of the
         entry. This method can be overloaded to add other buttons or modify the button.
         """
         return [
