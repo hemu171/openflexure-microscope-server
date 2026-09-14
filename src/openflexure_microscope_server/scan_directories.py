@@ -338,6 +338,9 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
     def _download_buttons(self, entry: GalleryEntry) -> list[DownloadButton]:
         """Create the download buttons for the scan."""
         jpeg_path = entry.gallery_info["stitched_jpeg"]
+        # A path needs to be added to the link even if the button is disabled. As the
+        # path is None there is no sensible existing URL to link to. Instead link to
+        # and internal anchor as a null link.
         jpeg_url = (
             "#"
             if jpeg_path is None

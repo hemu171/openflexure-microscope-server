@@ -18,8 +18,6 @@
 export default {
   name: "ButtonMenu",
 
-  props: {},
-
   data() {
     return {
       isOpen: false,
