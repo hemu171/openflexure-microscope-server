@@ -106,7 +106,10 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
         return h.hexdigest()
 
     def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DirectoryViewerData]:
-        """Create the viewer data for the GalleryEntryModel."""
+        """Create the viewer data for the GalleryEntryModel.
+
+        :param entry: The GalleryEntry from the database for this item.
+        """
         items = [
             ImageViewerData(path=self._mounted_path(f"{entry.path}/{capture['name']}"))
             for capture in entry.gallery_info["captures"]
@@ -295,9 +298,11 @@ class Timelapse(OFMThing):
     def capture_timelapse(self, name: Optional[str] = None) -> None:
         """Capture a timelapse.
 
-        Timelapse currently doesn't create a directory or add its own gallery cards,
-        this will come in a later update. For now it is capturing a number of images
-        to the disk.
+        A directory will be created with all timelapse images. These will show in the
+        gallery.
+
+        :param name: The name of the timelapse. The date will be appended to the name.
+            If no name is given the name "Timelapse" is used.
         """
         name = "Timelapse" if name is None else name
         name += "_" + datetime.now().strftime("%Y-%m-%d-%H%M%S")
@@ -308,6 +313,10 @@ class Timelapse(OFMThing):
         self.gallery_db_engine.add(name)
 
     def _run_timelapse(self, name: str) -> None:
+        """Run the internal main loop of the timelapse.
+
+        :param name: The name of the timelapse directory.
+        """
         # Start in 0.5 second. This gives everything time to set up, preventing
         # the first frame from being late.
         start_time = time.time() + 0.5
@@ -337,9 +346,9 @@ class Timelapse(OFMThing):
         """Capture a single image in the timelapse and update json data.
 
         :param dir_name: Directory to write to
-        :param all_captures: The captures already captured. When the capture is taken,
-            this will be added to.
-        :param start_time:
+        :param all_captures: A list of all captures already captured. When the capture
+            is taken, this will be added to.
+        :param start_time: The time that the timelapse started.
         """
         image_index = len(all_captures)
         # Use a posix path, RelativeDataPath handles OS specific data.
@@ -363,7 +372,11 @@ class Timelapse(OFMThing):
         all_captures: list[TimelapseCaptureData],
         start_time: float,
     ) -> TimelapseGalleryInfo:
-        """Generate a TimelapseGalleryInfo object with the current data."""
+        """Generate a TimelapseGalleryInfo object with the current data.
+
+        :param all_captures: A list of all captures already captured.
+        :param start_time: The time that the timelapse started.
+        """
         return TimelapseGalleryInfo(
             duration_set=self.duration,
             dt=self.dt,
