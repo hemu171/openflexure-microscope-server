@@ -16,6 +16,7 @@ from pydantic import BaseModel
 import labthings_fastapi as lt
 
 from openflexure_microscope_server import ui
+from openflexure_microscope_server.formatter import format_duration
 from openflexure_microscope_server.gallery_db import (
     DirectoryViewerData,
     GalleryEntry,
@@ -114,7 +115,7 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
         items = [
             ImageViewerData(
                 path=self._mounted_path(f"{entry.path}/{capture['name']}"),
-                title=f"{format_duration(capture['time'])}",
+                title=f"{format_duration(capture['time'], decimal_places=1)}",
             )
             for capture in entry.gallery_info["captures"]
         ]
@@ -439,17 +440,3 @@ class Timelapse(OFMThing):
             self.logger.info(f"Zip of data for {name} already exists")
 
         return lt.blob.Blob.from_file(zip_path, media_type="application/zip")
-
-
-def format_duration(duration: float) -> str:
-    """Format duration in seconds into hrs mins seconds."""
-    duration = round(duration, 1)
-
-    hours, remainder = divmod(duration, 3600)
-    minutes, seconds = divmod(remainder, 60)
-
-    if hours:
-        return f"{int(hours)}h {int(minutes)}m {seconds:.1f}s"
-    if minutes:
-        return f"{int(minutes)}m {seconds:.1f}s"
-    return f"{seconds:.1f}s"

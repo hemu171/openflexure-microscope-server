@@ -20,6 +20,7 @@ from pydantic import (
 
 import labthings_fastapi as lt
 
+from openflexure_microscope_server.formatter import format_duration
 from openflexure_microscope_server.gallery_db import (
     DZIViewerData,
     GalleryCardMessages,
@@ -322,9 +323,13 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         if info.dzi is None:
             return None
         dzi_path = f"{entry.path}/{info.dzi}"
+        if info.duration is None:
+            duration_str = "Unknown"
+        else:
+            duration_str = format_duration(info.duration, decimal_places=0)
         return DZIViewerData(
             path=self._mounted_path(dzi_path),
-            title=f"{info.number_of_images} images | Duration {info.duration}",
+            title=f"{info.number_of_images} images | Duration {duration_str}",
         )
 
     def _delete_endpoint(self, path: str) -> str:
