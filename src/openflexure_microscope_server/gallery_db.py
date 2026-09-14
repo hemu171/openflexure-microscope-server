@@ -350,6 +350,8 @@ class OFMGalleryDBEngine(ABC):
 
         This always sends data to view the path as an image. This method can be
         overloaded to create other displays.
+
+        :param entry: The GalleryEntry from the database for this item.
         """
         return ImageViewerData(path=self._mounted_path(entry.path))
 

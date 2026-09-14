@@ -306,7 +306,10 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         )
 
     def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DZIViewerData]:
-        """Create the viewer data for the GalleryEntryModel."""
+        """Create the viewer data for the GalleryEntryModel.
+
+        :param entry: The GalleryEntry from the database for this item.
+        """
         if entry.gallery_info["dzi"] is None:
             return None
         dzi_path = f"{entry.path}/{entry.gallery_info['dzi']}"
