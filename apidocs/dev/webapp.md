@@ -94,3 +94,26 @@ At the following links you will find detailed information on how-to write JSDoc 
 - <a href="../webapp_docs/index.html#components" data-ignore>VUE Components</a>
 - <a href="../webapp_docs/index.html#JS" data-ignore>JavaScript files</a>
 - <a href="../webapp_docs/index.html#guide" data-ignore>Standard documentation guidance</a>
+
+## Testing
+
+Execute testing using Vitest for unit logic and Playwright for integration workflows.
+
+Levels:
+
+1. Stores, pinia test (Vitest)
+2. Unit, vue component testing (vitest)
+3. Integration, End-to-end, interaction (Playwright)
+
+### Commands
+
+* Run unit and store tests: `npm run test:unit`. 
+
+Triggers Vitest with aggressive garbage collection (`--expose-gc`) and isolates DOM rendering via `happy-dom`.
+
+
+* Run browser integration tests: `npm run test:integration`. 
+
+Triggers Playwright targeting the Chromium engine.
+
+- <a href="../webapp_docs/index.html#testing" data-ignore>Testing reference</a>
