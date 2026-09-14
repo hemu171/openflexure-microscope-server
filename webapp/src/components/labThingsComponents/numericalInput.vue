@@ -186,7 +186,6 @@ export default {
         return;
       }
 
-      this.durationHasFocus = false;
       this.$emit("focusout", event);
     },
   },
