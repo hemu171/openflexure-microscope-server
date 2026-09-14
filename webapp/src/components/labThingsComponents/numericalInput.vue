@@ -119,6 +119,7 @@ export default {
     validatedInputStyle() {
       const validStyles = ["Default", "DurationHMS"];
       if (validStyles.includes(this.inputStyle)) return this.inputStyle;
+      console.error(`Numerical input style ${this.inputStyle} is not recognised.`);
       return "Default";
     },
   },
