@@ -35,13 +35,14 @@ class TimelapseCaptureData(BaseModel):
     This is stored in the JSON about the timelapse and used for reporting to the
     gallery.
 
-    This may need to be expanded if capture starts to support more than single images.
+    This may need to be expanded if it becomes possible for capture to take more than
+    one image at a time during timelapses.
     """
 
     name: str
     """Name of the image"""
     time: float
-    """Time the image was taken after the start of the timelapse."""
+    """Time the image was taken after the start of the timelapse in seconds."""
 
 
 class TimelapseGalleryInfo(BaseModel):
@@ -183,7 +184,7 @@ class Timelapse(OFMThing):
         return self._gallery_db_engine
 
     def delete_all_gallery_items(self) -> None:
-        """Delete all the captures on the microscope.
+        """Delete all the timelapses on the microscope.
 
         Use with extreme caution.
         """
@@ -336,8 +337,8 @@ class Timelapse(OFMThing):
         """Capture a single image in the timelapse and update json data.
 
         :param dir_name: Directory to write to
-        :param all_captures: The captures already captured this sill be added to when
-            the capture is taken.
+        :param all_captures: The captures already captured. When the capture is taken,
+            this will be added to.
         :param start_time:
         """
         image_index = len(all_captures)
