@@ -152,6 +152,13 @@ export default {
       event.preventDefault();
       this.$refs.numericalInput.focus();
     },
+    /**
+     * Validate that any character typed is a number and reject it otherwise.
+     *
+     * This is run on the beforeinput event, allowing us to block characters we don't
+     * want typed. This is used as typing letters can cause the component to get
+     * confused.
+     */
     validateDurationInput(event) {
       if (event.data !== null && !/^\d+$/.test(event.data)) {
         event.preventDefault();
@@ -163,6 +170,15 @@ export default {
       // Also notify parent that input happened
       this.$emit("input", event);
     },
+    /**
+     * Ensure that the focusout event is emitted consistently.
+     *
+     * `focusout` is an event used to send the property value to the server once the user
+     * navigates away. This catches the focusout event from all children of the combined
+     * duration control, but only raises it if the new focus is not within that control.
+     * This prevents sending the value to the server when the user navigates from the
+     * minutes to the seconds input.
+     */
     onDurationFocusOut(event) {
       const newFocus = event.relatedTarget;
       if (newFocus && this.$refs.durationContainer.contains(newFocus)) {

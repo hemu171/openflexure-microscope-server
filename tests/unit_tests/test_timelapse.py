@@ -29,13 +29,13 @@ def test_timelapse_tab_description_and_ui_endpoint(timelapse_thing):
     assert len(tab_ui) == 5
     assert isinstance(tab_ui[0], PropertyControl)
     assert tab_ui[0].property_name == "duration"
-    assert tab_ui[0].label == "Total duration"
+    assert tab_ui[0].label == "Total Duration"
     assert isinstance(tab_ui[1], PropertyControl)
     assert tab_ui[1].property_name == "dt"
     assert tab_ui[1].label == "Time Between Captures (seconds)"
     assert isinstance(tab_ui[2], PropertyControl)
     assert tab_ui[2].property_name == "autofocus_enabled"
-    assert tab_ui[2].label == "Autofocus before each capture"
+    assert tab_ui[2].label == "Autofocus Before Each Capture"
     assert isinstance(tab_ui[3], PropertyControl)
     assert tab_ui[3].property_name == "autofocus_dz"
     assert tab_ui[3].label == "Autofocus Range (steps)"
