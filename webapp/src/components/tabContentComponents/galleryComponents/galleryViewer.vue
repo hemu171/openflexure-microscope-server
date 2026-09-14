@@ -6,10 +6,14 @@
           {{ selectedItem.name }}
         </h2>
 
-        <!-- Scan information -->
+        <!-- Current image information -->
         <div class="scan-info">
           <span v-if="title">
             {{ title }}
+          </span>
+
+          <span v-if="isDirectory" class="image-count">
+            {{ currentImageNumber }} / {{ imageCount }} images
           </span>
         </div>
 
@@ -37,19 +41,73 @@
           :saturation="saturation"
           @entering-fullscreen="enteringFullscreen = true"
         />
+
+        <!-- Image navigation -->
+        <template v-if="isDirectory">
+          <button
+            class="image-navigation image-navigation-left"
+            type="button"
+            :disabled="isFirstImage"
+            @click="previousImage"
+          >
+            <span class="material-symbols-outlined">chevron_left</span>
+          </button>
+
+          <button
+            class="image-navigation image-navigation-right"
+            type="button"
+            :disabled="isLastImage"
+            @click="nextImage"
+          >
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
+        </template>
       </div>
-      <div v-if="sourceIndexMax" class="viewer-controls">
-        <label>
-          Image
+
+      <!-- Image position / navigation -->
+      <div v-if="isDirectory" class="image-navigation-controls">
+        <button
+          type="button"
+          class="uk-button uk-button-default navigation-button"
+          :disabled="isFirstImage"
+          @click="previousImage"
+        >
+          <span class="material-symbols-outlined">chevron_left</span>
+        </button>
+
+        <div class="image-position">
           <input
-            v-model.number="sourceIndex"
-            type="range"
-            min="0"
-            :max="sourceIndexMax"
-            step="1"
-            @input="updateSourceIndex"
+            v-model.number="currentImageNumberInput"
+            class="image-number-input"
+            type="number"
+            min="1"
+            :max="imageCount"
+            @change="updateImageNumber"
           />
-        </label>
+          / {{ imageCount }} images
+        </div>
+
+        <button
+          type="button"
+          class="uk-button uk-button-default navigation-button"
+          :disabled="isLastImage"
+          @click="nextImage"
+        >
+          <span class="material-symbols-outlined">chevron_right</span>
+        </button>
+      </div>
+
+      <!-- Image position slider -->
+      <div v-if="isDirectory" class="viewer-controls image-slider">
+        <input
+          id="image-index"
+          v-model.number="sourceIndex"
+          type="range"
+          min="0"
+          :max="sourceIndexMax"
+          step="1"
+          @input="updateSourceIndex"
+        />
       </div>
       <!-- Controls -->
       <div v-if="imageSource" class="viewer-controls">
@@ -106,20 +164,58 @@ export default {
       beforeHideHandler: null,
       sourceIndex: null,
       imageSource: null,
+      currentImageNumberInput: null,
     };
   },
   computed: {
-    title() {
-      if (this.selectedItem.viewer_data.data_type !== "Directory") {
-        return this.selectedItem.viewer_data.title;
-      }
-      return this.selectedItem.viewer_data.items[this.sourceIndex].title;
+    isDirectory() {
+      return this.selectedItem?.viewer_data?.data_type === "Directory";
     },
-    sourceIndexMax() {
-      if (this.selectedItem?.viewer_data.data_type !== "Directory") {
+
+    imageCount() {
+      if (!this.isDirectory) {
+        return 0;
+      }
+
+      return this.selectedItem.viewer_data.items.length;
+    },
+
+    currentImageNumber() {
+      if (!this.isDirectory || this.sourceIndex === null) {
         return null;
       }
-      return this.selectedItem.viewer_data.items.length - 1;
+
+      return this.sourceIndex + 1;
+    },
+
+    isFirstImage() {
+      return !this.isDirectory || this.sourceIndex <= 0;
+    },
+
+    isLastImage() {
+      return !this.isDirectory || this.sourceIndex >= this.imageCount - 1;
+    },
+
+    sourceIndexMax() {
+      if (!this.isDirectory) {
+        return null;
+      }
+
+      return this.imageCount - 1;
+    },
+
+    title() {
+      if (!this.selectedItem?.viewer_data) {
+        return null;
+      }
+
+      if (!this.isDirectory) {
+        return this.selectedItem.viewer_data.title;
+      }
+
+      const item = this.selectedItem.viewer_data.items[this.sourceIndex];
+
+      return item?.title ?? null;
     },
   },
   watch: {
@@ -138,6 +234,7 @@ export default {
           this.imageSource = `${this.baseUri}/data/${item.viewer_data.path}`;
         } else if (item.viewer_data.data_type === "Directory") {
           this.sourceIndex = item.viewer_data.starting_index;
+          this.currentImageNumberInput = this.sourceIndex + 1;
           this.imageSource = item.viewer_data.items.map((image) => ({
             type: "image",
             url: `${this.baseUri}/data/${image.path}`,
@@ -176,6 +273,46 @@ export default {
     goFullscreen() {
       this.$refs.openseadragon.openFullscreen();
     },
+
+    updateSourceIndex() {
+      if (!this.isDirectory || this.sourceIndex === null) {
+        return;
+      }
+
+      this.sourceIndex = Math.max(0, Math.min(this.sourceIndex, this.sourceIndexMax));
+
+      this.currentImageNumberInput = this.sourceIndex + 1;
+    },
+
+    updateImageNumber() {
+      if (!this.isDirectory || this.currentImageNumberInput === null) {
+        return;
+      }
+
+      const imageNumber = Math.max(1, Math.min(this.currentImageNumberInput, this.imageCount));
+
+      this.currentImageNumberInput = imageNumber;
+      this.sourceIndex = imageNumber - 1;
+    },
+
+    previousImage() {
+      if (!this.isDirectory || this.isFirstImage) {
+        return;
+      }
+
+      this.sourceIndex -= 1;
+      this.currentImageNumberInput = this.sourceIndex + 1;
+    },
+
+    nextImage() {
+      if (!this.isDirectory || this.isLastImage) {
+        return;
+      }
+
+      this.sourceIndex += 1;
+      this.currentImageNumberInput = this.sourceIndex + 1;
+    },
+
     resetFilters() {
       this.brightness = 1;
       this.contrast = 1;
@@ -219,12 +356,101 @@ input[type="range"] {
   justify-self: center;
   font-size: 1.4rem;
   font-weight: normal;
+  text-align: center;
+}
+
+.image-count {
+  display: block;
+  font-size: 1rem;
 }
 
 .viewer-header-buttons {
   justify-self: end;
   display: flex;
   gap: 0.5rem;
+}
+
+.image-navigation {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 15%;
+  min-width: 60px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: white;
+  opacity: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  z-index: 1002;
+  transition: opacity 0.15s ease;
+}
+
+.image-navigation:disabled {
+  cursor: default;
+}
+
+.image-navigation:hover:not(:disabled),
+.image-navigation:focus-visible:not(:disabled) {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.image-navigation-left {
+  left: 0;
+  justify-content: flex-start;
+  padding-left: 1rem;
+}
+
+.image-navigation-right {
+  right: 0;
+  justify-content: flex-end;
+  padding-right: 1rem;
+}
+
+.image-navigation .material-symbols-outlined {
+  font-size: 3rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.image-navigation-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.image-position {
+  min-width: 160px;
+  text-align: center;
+  font-weight: 500;
+}
+
+.image-number-input {
+  width: 60px;
+  margin-right: 0.25rem;
+  text-align: center;
+}
+
+.navigation-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 36px;
+  padding: 0;
+}
+
+.image-slider {
+  width: 100%;
+}
+
+.image-slider input[type="range"] {
+  width: min(700px, 80%);
 }
 
 .controlsContainer {
