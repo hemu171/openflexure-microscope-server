@@ -23,7 +23,8 @@ import { componentOverrides } from "./overrides";
 
 /**
  * Vite eagerly grabs all .vue components, explicitly excluding the experimental folder.
- * @type {Record<string, { default: any }>} A dictionary mapping file paths to their Vue component modules.
+ * A dictionary mapping file paths to their Vue component modules.
+ * @type {Record<string, { default: any }>}
  */
 const componentModules = import.meta.glob(
   ["../../components/**/*.vue", "!../../components/experimental/**/*.vue"],

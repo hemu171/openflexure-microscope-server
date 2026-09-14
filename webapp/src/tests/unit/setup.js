@@ -1,17 +1,26 @@
 /**
  * @module setup
+ * @file: Global setup for unit tests.
+ * @description This file sets up the testing environment for all unit tests, including:
+ * - Mocking localStorage to prevent side effects and ensure test isolation.
+ * - Spying on console.warn and console.error to catch any Vue warnings or uncaught exceptions.
+ * - Preventing Vue DevTools from causing async timeout leaks.
+ * - Enforcing strict failure on any Vue warnings or console errors to maintain high code quality.
  */
 
 import { vi, beforeEach, afterEach } from "vitest";
 
-/**
- * @file: Global setup for unit tests.
- * @description This file sets up the testing environment for all unit tests, including:
- * - Mocking localStorage to prevent side effects and ensure test isolation.
- * - Spying on console.warn and console.error to catch any Vue warnings or uncaught exceptions during component mounting.
- * - Cleaning up the DOM and memory after each test to prevent leaks and ensure a fresh state for subsequent tests.
- * - Enforcing strict failure on any Vue warnings or console errors to maintain high code quality and catch issues early.
- */
+/** Vue only skips this if a devtools hook is already present on window, so we stub a safe no-op. */
+if (typeof window !== "undefined" && !window.__VUE_DEVTOOLS_GLOBAL_HOOK__) {
+  window.__VUE_DEVTOOLS_GLOBAL_HOOK__ = {
+    emit() {},
+    on() {},
+    once() {},
+    off() {},
+    appRecords: [],
+    cleanupBuffer: new Map(),
+  };
+}
 
 let consoleWarnWatchdog;
 let consoleErrorWatchdog;
@@ -77,6 +86,7 @@ afterEach(({ task }) => {
      */
     throw `[Vue warn] Failure in "${task.name}":\n\n${warningMessages}`;
   }
+
   /** Add watchdog for console.error to catch any uncaught exceptions during component mounting */
   if (consoleErrorWatchdog) {
     const errors = consoleErrorWatchdog.mock.calls;
