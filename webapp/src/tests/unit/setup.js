@@ -10,18 +10,6 @@
 
 import { vi, beforeEach, afterEach } from "vitest";
 
-/** Vue only skips this if a devtools hook is already present on window, so we stub a safe no-op. */
-if (typeof window !== "undefined" && !window.__VUE_DEVTOOLS_GLOBAL_HOOK__) {
-  window.__VUE_DEVTOOLS_GLOBAL_HOOK__ = {
-    emit() {},
-    on() {},
-    once() {},
-    off() {},
-    appRecords: [],
-    cleanupBuffer: new Map(),
-  };
-}
-
 let consoleWarnWatchdog;
 let consoleErrorWatchdog;
 
@@ -98,7 +86,6 @@ afterEach(({ task }) => {
      */
     throw `[Vue warn] Failure in "${task.name}":\n\n${warningMessages}`;
   }
-
   /** Add watchdog for console.error to catch any uncaught exceptions during component mounting */
   if (consoleErrorWatchdog) {
     const errors = consoleErrorWatchdog.mock.calls;

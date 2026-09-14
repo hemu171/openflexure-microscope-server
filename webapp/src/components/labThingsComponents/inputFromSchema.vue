@@ -1,7 +1,7 @@
 <template>
   <div>
     <label v-if="useDropdown">
-      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFomDefault }">
+      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFromDefault }">
         {{ label }}
       </span>
       <div class="input-and-buttons-container">
@@ -15,44 +15,34 @@
           </option>
         </select>
         <property-control-menu
-          :can-reset="isChangedFomDefault"
+          :can-reset="isChangedFromDefault"
           @reset-default="resetDefault"
           @request-update="requestUpdate"
         />
       </div>
     </label>
     <label v-if="!useDropdown && dataType == 'number'">
-      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFomDefault }">
+      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFromDefault }">
         {{ label }}
       </span>
       <div class="input-and-buttons-container">
-        <div class="uk-inline number-wrapper">
-          <input
-            ref="numericalInput"
-            v-model="internalValue"
-            class="uk-form-small property-input numeric-property"
-            :class="{ edited: isEdited, flash: animateUpdate }"
-            :disabled="isDisabled"
-            type="number"
-            :min="minimum"
-            :max="maximum"
-            :step="html_allowed_step"
-            @input="grabFocus"
-            @focusout="focusOut"
-            @keydown="keyDown"
-            @animationend="animationEnd"
-          />
-          <div class="spinner-buttons">
-            <button type="button" tabindex="-1" @click="increment(1)" @mousedown="spinnerClick">
-              ▲
-            </button>
-            <button type="button" tabindex="-1" @click="increment(-1)" @mousedown="spinnerClick">
-              ▼
-            </button>
-          </div>
-        </div>
+        <numerical-input
+          ref="numericalInput"
+          v-model="internalValue"
+          :input-class="{ 'property-edited': isEdited, 'property-flash': animateUpdate }"
+          :disabled="isDisabled"
+          :min="minimum"
+          :max="maximum"
+          :step="html_allowed_step"
+          :input-style="inputStyle"
+          @increment="increment"
+          @input="grabFocus"
+          @focusout="focusOut"
+          @keydown="keyDown"
+          @animationend="animationEnd"
+        />
         <property-control-menu
-          :can-reset="isChangedFomDefault"
+          :can-reset="isChangedFromDefault"
           @reset-default="resetDefault"
           @request-update="requestUpdate"
         />
@@ -68,18 +58,18 @@
           type="checkbox"
           @change="sendValue"
         />
-        <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFomDefault }">
+        <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFromDefault }">
           {{ label }}
         </span>
       </label>
       <property-control-menu
-        :can-reset="isChangedFomDefault"
+        :can-reset="isChangedFromDefault"
         @reset-default="resetDefault"
         @request-update="requestUpdate"
       />
     </div>
     <label v-if="!useDropdown && dataType == 'number_array'">
-      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFomDefault }">
+      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFromDefault }">
         {{ label }}
       </span>
       <div class="input-and-buttons-container">
@@ -88,7 +78,7 @@
           :key="i"
           v-model="internalValue[i - 1]"
           class="uk-form-small property-input"
-          :class="{ edited: isEdited, flash: animateUpdate }"
+          :class="{ 'property-edited': isEdited, 'property-flash': animateUpdate }"
           :disabled="isDisabled"
           type="number"
           step="any"
@@ -98,14 +88,14 @@
           @animationend="animationEnd"
         />
         <property-control-menu
-          :can-reset="isChangedFomDefault"
+          :can-reset="isChangedFromDefault"
           @reset-default="resetDefault"
           @request-update="requestUpdate"
         />
       </div>
     </label>
     <label v-if="!useDropdown && dataType == 'number_object'">
-      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFomDefault }">
+      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFromDefault }">
         {{ label }}
       </span>
       <div v-for="(val, key) in modelValue" :key="key">
@@ -114,7 +104,7 @@
           <input
             v-model="internalValue[key]"
             class="uk-form-small property-input"
-            :class="{ edited: isEdited, flash: animateUpdate }"
+            :class="{ 'property-edited': isEdited, 'property-flash': animateUpdate }"
             :disabled="isDisabled"
             type="number"
             step="any"
@@ -124,7 +114,7 @@
             @animationend="animationEnd"
           />
           <property-control-menu
-            :can-reset="isChangedFomDefault"
+            :can-reset="isChangedFromDefault"
             @reset-default="resetDefault"
             @request-update="requestUpdate"
           />
@@ -132,14 +122,14 @@
       </div>
     </label>
     <label v-if="!useDropdown && dataType == 'string'">
-      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFomDefault }">
+      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFromDefault }">
         {{ label }}
       </span>
       <div class="input-and-buttons-container">
         <input
           v-model="internalValue"
           class="uk-form-small property-input"
-          :class="{ edited: isEdited, flash: animateUpdate }"
+          :class="{ 'property-edited': isEdited, 'property-flash': animateUpdate }"
           :disabled="isDisabled"
           type="text"
           @focusout="focusOut"
@@ -147,14 +137,14 @@
           @animationend="animationEnd"
         />
         <property-control-menu
-          :can-reset="isChangedFomDefault"
+          :can-reset="isChangedFromDefault"
           @reset-default="resetDefault"
           @request-update="requestUpdate"
         />
       </div>
     </label>
     <label v-if="!useDropdown && dataType == 'other'">
-      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFomDefault }">
+      <span class="uk-form-label" :class="{ 'ofm-highlighted-label': isChangedFromDefault }">
         {{ label }}
       </span>
       <div class="input-and-buttons-container">
@@ -171,12 +161,14 @@
 
 <script>
 import PropertyControlMenu from "./propertyControlMenu.vue";
+import numericalInput from "./numericalInput.vue";
 
 export default {
   name: "InputFromSchema",
 
   components: {
     PropertyControlMenu,
+    numericalInput,
   },
   props: {
     dataSchema: {
@@ -206,6 +198,10 @@ export default {
       type: Number,
       default: null,
       required: false,
+    },
+    inputStyle: {
+      type: String,
+      default: "Default",
     },
   },
 
@@ -311,7 +307,7 @@ export default {
     /**
      * Is the value changed from default (If no default is set this returns false)
      */
-    isChangedFomDefault() {
+    isChangedFromDefault() {
       if (this.dataSchema.default === undefined) return false;
       return this.dataSchema.default !== this.modelValue;
     },
@@ -363,7 +359,7 @@ export default {
         this.animateUpdate = true;
       }
     },
-    isChangedFomDefault: {
+    isChangedFromDefault: {
       immediate: true,
       handler(val) {
         this.$emit("changed", val);
@@ -389,7 +385,7 @@ export default {
       this.$emit("requestUpdate");
     },
     resetDefault: async function () {
-      if (this.isChangedFomDefault) {
+      if (this.isChangedFromDefault) {
         this.$emit("sendValue", this.dataSchema.default);
       }
     },
@@ -426,13 +422,6 @@ export default {
       const magnitude = absVal > Number.EPSILON ? Math.floor(Math.log10(absVal)) : 0;
       const factor = 10 ** -(Math.floor(magnitude) - 4);
       this.internalValue = Math.round(newValue * factor) / factor;
-    },
-    /**
-     * Grab focus for the numerical input when a spinner is clicked.
-     */
-    spinnerClick(event) {
-      event.preventDefault();
-      this.$refs.numericalInput.focus();
     },
     /** Grab the browser focus.
      *
@@ -502,76 +491,9 @@ export default {
   width: 100%;
 }
 
-.property-input {
-  flex-grow: 1;
-  margin-left: 5px;
-  margin-right: 5px;
-  width: 6em;
-}
-
-/* Hide standard spinners as it isn't possible to customise the browser ones. */
-.numeric-property {
-  appearance: textfield;
-}
-
-.numeric-property::-webkit-outer-spin-button,
-.numeric-property::-webkit-inner-spin-button {
-  appearance: none;
-}
-
-.number-wrapper {
-  display: flex;
-  flex-flow: row wrap;
-  place-content: stretch flex-start;
-  align-items: center;
-  flex-grow: 1;
-}
-
-.spinner-buttons {
-  position: absolute;
-  right: 4px;
-  top: 1px;
-  bottom: 5px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.spinner-buttons button {
-  height: 45%;
-  padding: 0 6px;
-  line-height: 1;
-  font-size: 10px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  color: #888;
-}
-
 .dropdown {
   background-color: #fff;
   border: 1px solid #ccc;
   opacity: 1;
-}
-
-.edited {
-  background-color: #fff3cd;
-}
-
-@keyframes green-flash {
-  0% {
-    background-color: #3fda63;
-  }
-
-  100% {
-    background-color: white;
-  }
-}
-
-.flash {
-  animation: green-flash 0.7s ease;
-
-  /* Without this background-colour chrome will ignore the animation colour. */
-  background-color: white;
 }
 </style>
