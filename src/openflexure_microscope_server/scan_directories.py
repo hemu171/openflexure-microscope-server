@@ -22,10 +22,18 @@ import labthings_fastapi as lt
 
 from openflexure_microscope_server.gallery_db import (
     DZIViewerData,
+    GalleryCardMessages,
     GalleryEntry,
     OFMGalleryDBEngine,
 )
 from openflexure_microscope_server.stitching import StitchingSettings
+from openflexure_microscope_server.ui import (
+    ActionButton,
+    ActionDownloadCall,
+    DownloadButton,
+    EndpointDownloadCall,
+    action_button_for,
+)
 from openflexure_microscope_server.utilities import (
     make_name_safe,
     save_invocation_logs,
@@ -310,10 +318,14 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
 
         :param entry: The GalleryEntry from the database for this item.
         """
-        if entry.gallery_info["dzi"] is None:
+        info = ScanGalleryInfo(**entry.gallery_info)
+        if info.dzi is None:
             return None
-        dzi_path = f"{entry.path}/{entry.gallery_info['dzi']}"
-        return DZIViewerData(path=self._mounted_path(dzi_path))
+        dzi_path = f"{entry.path}/{info.dzi}"
+        return DZIViewerData(
+            path=self._mounted_path(dzi_path),
+            title=f"{info.number_of_images} images | Duration {info.duration}",
+        )
 
     def _delete_endpoint(self, path: str) -> str:
         """Return the endpoint for deleting an entry (relative to the base URL).
@@ -322,6 +334,84 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
             primary key of the GalleryEntry table.
         """
         return self._thing.name + "/scans/" + path
+
+    def _download_buttons(self, entry: GalleryEntry) -> list[DownloadButton]:
+        """Create the download buttons for the scan."""
+        jpeg_path = entry.gallery_info["stitched_jpeg"]
+        jpeg_url = (
+            "#"
+            if jpeg_path is None
+            else self._mounted_path(f"{entry.path}/{jpeg_path}")
+        )
+
+        return [
+            DownloadButton(
+                api_call=ActionDownloadCall(
+                    thing=self._thing.name,
+                    action="download_zip",
+                    submit_data={"scan_name": entry.path},
+                ),
+                button_primary=True,
+                button_label="Download All",
+                filename=f"{entry.path}_image.zip",
+            ),
+            DownloadButton(
+                api_call=EndpointDownloadCall(url=jpeg_url),
+                disabled=jpeg_path is None,
+                button_primary=True,
+                button_label="Download JPEG",
+            ),
+        ]
+
+    def _card_actions(self, entry: GalleryEntry) -> list[ActionButton]:
+        """Create the action buttons for this entry's card if it can be stitched."""
+        info = ScanGalleryInfo(**entry.gallery_info)
+
+        # Can't stitch if there aren't enough images.
+        if info.number_of_images <= 1:
+            return []
+
+        # If a stitched image and DZI are available then there is nothing to stitch
+        if info.stitch_available and info.dzi:
+            return []
+
+        return [
+            action_button_for(
+                self._thing,
+                "stitch_scan",
+                submit_data={"scan_name": entry.path},
+                submit_label="Stitch Images",
+                button_primary=False,
+                can_terminate=True,
+                modal_progress="true",
+            ),
+        ]
+
+    def _card_messages(self, entry: GalleryEntry) -> list[GalleryCardMessages]:
+        """Create the alerts at the bottom of the Scan cards."""
+        info = ScanGalleryInfo(**entry.gallery_info)
+        if info.number_of_images < 2:
+            return [
+                GalleryCardMessages(
+                    message="Not enough images to stitch",
+                    message_type="Warning",
+                )
+            ]
+        if info.stitch_available and not info.dzi:
+            return [
+                GalleryCardMessages(
+                    message="Interactive preview not available",
+                    message_type="Alert",
+                )
+            ]
+        if not info.stitch_available:
+            return [
+                GalleryCardMessages(
+                    message="High quality stitch not available",
+                    message_type="Alert",
+                )
+            ]
+        return []
 
     def unique_scan_name(self, scan_name: str) -> str:
         """Get the next unique scan name starting with the given name.
