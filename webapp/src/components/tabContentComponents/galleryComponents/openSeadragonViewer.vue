@@ -13,8 +13,12 @@ export default {
 
   props: {
     src: {
-      type: [String, Object],
+      type: [String, Object, Array],
       required: true,
+    },
+    sourceIndex: {
+      type: [Number, null],
+      default: null,
     },
     brightness: {
       type: Number,
@@ -35,6 +39,8 @@ export default {
   data: function () {
     return {
       osdViewer: null,
+      isLoading: false,
+      queuedIndex: null,
     };
   },
 
@@ -42,6 +48,11 @@ export default {
     src() {
       if (this.osdViewer) {
         this.loadOpenSeaDragon();
+      }
+    },
+    sourceIndex() {
+      if (this.osdViewer && this.sourceIndex !== null) {
+        this.requestNewImage(this.sourceIndex);
       }
     },
     brightness() {
@@ -100,13 +111,15 @@ export default {
         this.$refs.osdContainer.innerHTML = "";
       }
 
+      const tileSource = Array.isArray(this.src) ? this.src[this.sourceIndex ?? 0] : this.src;
+
       this.osdViewer = OpenSeaDragon({
         element: this.$refs.osdContainer,
         crossOriginPolicy: "Anonymous",
         drawer: "auto",
         preserveViewport: false,
         buildPyramid: false,
-        tileSources: this.src,
+        tileSources: tileSource,
         showNavigationControl: false,
         maxZoomPixelRatio: 4, // how far you can zoom in, as a ratio of pixel size
         zoomPerScroll: 1.5, // how much to zoom in per scroll wheel
@@ -128,7 +141,77 @@ export default {
 
       this.updateFilter();
     },
+    /**
+     * Change the tile source image, this will queue if another source is loading.
+     */
+    async requestNewImage(index) {
+      // if Something is already loading queue this request (overwriting anything queued)
+      if (this.isLoading) {
+        this.queuedIndex = index;
+        // exit the current `request_new_image` will apply this index
+        return;
+      }
 
+      this.isLoading = true;
+
+      try {
+        // First load the set index
+        let nextIndex = index;
+
+        // Load until there isn't a queued index
+        while (nextIndex !== null) {
+          await this.loadImage(nextIndex);
+
+          // The next index is anything that was queued.
+          nextIndex = this.queuedIndex;
+          this.queuedIndex = null;
+        }
+      } finally {
+        this.isLoading = false;
+      }
+    },
+    /**
+     * Load a new image from the sequence of tiles.
+     */
+    async loadImage(index) {
+      const viewer = this.osdViewer;
+
+      const oldItem = viewer.world.getItemCount()
+        ? viewer.world.getItemAt(viewer.world.getItemCount() - 1)
+        : null;
+
+      viewer.addTiledImage({
+        tileSource: this.src[index],
+        opacity: 0,
+        success: ({ item }) => {
+          // Preserve exact camera position
+          const center = viewer.viewport.getCenter();
+          const zoom = viewer.viewport.getZoom();
+
+          viewer.viewport.zoomTo(zoom, null, true);
+          viewer.viewport.panTo(center, true);
+
+          // Smooth swap
+          let opacity = 0;
+
+          const fade = setInterval(() => {
+            opacity += 0.15;
+            item.setOpacity(Math.min(opacity, 1));
+
+            if (opacity >= 1) {
+              clearInterval(fade);
+
+              if (oldItem) {
+                viewer.world.removeItem(oldItem);
+              }
+            }
+          }, 30);
+        },
+        error: (error) => {
+          console.error("Failed to load image.", error);
+        },
+      });
+    },
     updateFilter() {
       const viewerEl = this.$refs.osdContainer;
       if (viewerEl) {
