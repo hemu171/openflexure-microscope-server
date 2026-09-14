@@ -51,15 +51,16 @@ export default defineConfig({
       // Files to include or exclude in coverage
       include: ["src/**/*.vue", "src/**/*.js", "src/**/*.mjs"],
       // Exclude from coverage all files with keyword in path and name "Experimental"
-      exclude: ["*/experimental/*", "experimental"],
+      // and exclude tests from the coverage stats.
+      exclude: ["*/experimental/*", "experimental", "src/tests/*"],
       // These thresholds raise ERROR if the coverage it's under the provided percentages.
       // As the coverage is low we set the limit low, as testing spec files increase,
       // these thresholds need to increase accordingly.
       thresholds: {
-        lines: 32,
-        statements: 32,
-        functions: 39,
-        branches: 32,
+        lines: 30,
+        statements: 30,
+        functions: 38,
+        branches: 30,
       },
     },
 
