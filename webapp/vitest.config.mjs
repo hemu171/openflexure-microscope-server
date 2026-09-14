@@ -51,12 +51,13 @@ export default defineConfig({
       // As the coverage is low we set the limit low, as testing spec files increase,
       // these thresholds need to increase accordingly.
       thresholds: {
-        lines: 4,
-        statements: 3,
-        functions: 2,
-        branches: 1,
+        lines: 32,
+        statements: 32,
+        functions: 39,
+        branches: 32,
       },
     },
+
     // Add largest component dependencies here
     // This chunks together the largest libraries to avoid recurrent parsing and loading
     // and increasing memory overhead. Good for CI.
@@ -89,8 +90,8 @@ export default defineConfig({
   // and not the global vue if existing.
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
-      vue: path.resolve(__dirname, "./node_modules/vue"),
+      "@": path.resolve(import.meta.dirname, "./src"),
+      vue: path.resolve(import.meta.dirname, "./node_modules/vue"),
     },
   },
 });
