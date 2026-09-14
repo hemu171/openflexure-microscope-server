@@ -7,6 +7,7 @@
 <h2>WebApp Client</h2>
 
 * [Guide](./guide)
+* [Testing](./testing)
 * [Components](./components)
 * [JavaScript](./JS)
 
