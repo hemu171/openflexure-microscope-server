@@ -26,6 +26,18 @@ let consoleWarnWatchdog;
 let consoleErrorWatchdog;
 
 /**
+ * Make Vue recognise the test environment as non-browser-like.
+ *
+ * Vue explicitly excludes jsdom from its delayed DevTools hook timer, but not happy-dom
+ * This causes incorrect AsyncLeak failures.
+ *
+ */
+Object.defineProperty(window.navigator, "userAgent", {
+  value: `${window.navigator.userAgent} jsdom`,
+  configurable: true,
+});
+
+/**
  * Mock implementation of localStorage for testing purposes.
  * @private
  */
