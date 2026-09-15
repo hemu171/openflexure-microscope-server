@@ -9,6 +9,7 @@
     :options="propertyData.options"
     :step="propertyData.step"
     :is-broken="propertyData.broken"
+    :input-style="propertyData.input_style"
     @changed="$emit('changed', $event)"
   />
 </template>
