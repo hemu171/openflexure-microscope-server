@@ -130,6 +130,10 @@ export default {
       required: false,
       default: false,
     },
+    tooltip: {
+      type: String,
+      default: null,
+    },
   },
 
   emits: [
@@ -187,7 +191,11 @@ export default {
       return classes.join(" ");
     },
     tooltipText() {
-      return this.isBroken ? `${this.thing} has no action "${this.action}".` : "";
+      if (this.isBroken) {
+        return `${this.thing} has no action "${this.action}".`;
+      }
+
+      return this.tooltip || "";
     },
   },
 

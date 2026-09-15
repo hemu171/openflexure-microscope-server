@@ -59,6 +59,7 @@
         @pointerdown="jog($event, 0, 0, -1)"
         @pointerup="jogStop()"
         @pointercancel="jogStop()"
+        :title="'Focus Down'"
       >
         <span class="material-symbols-outlined sync-icon"> remove </span>
       </button>
@@ -70,6 +71,7 @@
         @pointerdown="jog($event, 0, 0, 1)"
         @pointerup="jogStop()"
         @pointercancel="jogStop()"
+        :title="'Focus Up'"
       >
         <span class="material-symbols-outlined sync-icon"> add </span>
       </button>
