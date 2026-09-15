@@ -41,16 +41,18 @@
     <template #task-info>
       <div class="uk-width-1-1 uk-flex uk-flex-center">
         <div class="uk-width-2-3">
-          <action-button
+          <download-button
             v-if="scanComplete && imageCount >= 1"
-            thing="smart_scan"
-            action="download_zip"
-            submit-label="Download ZIP"
-            :can-terminate="false"
-            :submit-data="{ scan_name: lastScanName }"
+            class="uk-width-1"
             :button-primary="true"
-            @response="downloadZipFile"
-            @error="modalError"
+            :api-call="{
+              thing: 'smart_scan',
+              action: 'download_zip',
+              submit_data: { scan_name: lastScanName },
+            }"
+            button-label="Download ZIP"
+            :filename="`${lastScanName}_images.zip`"
+            @click="close()"
           />
         </div>
       </div>
@@ -84,6 +86,7 @@ import actionTab from "./actionTab.vue";
 import slideScanControls from "./slideScanComponents/slideScanControls.vue";
 import streamDisplay from "./streamContent.vue";
 import ActionButton from "../labThingsComponents/actionButton.vue";
+import DownloadButton from "../labThingsComponents/downloadButton.vue";
 import scanSettingsModal from "./slideScanComponents/scanSettingsModal.vue";
 import { formatDuration } from "@/js_utils/formatter.mjs";
 import { mapState } from "pinia";
@@ -96,6 +99,7 @@ export default {
     slideScanControls,
     streamDisplay,
     ActionButton,
+    DownloadButton,
     scanSettingsModal,
   },
 
@@ -206,16 +210,6 @@ export default {
     },
     openScanSettingsModal() {
       this.$refs.scanSettingsModal.open();
-    },
-    async downloadZipFile(response) {
-      const scan_name = response.input.scan_name;
-      const filename = `${scan_name}_images.zip`;
-      const url = response.output.href;
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", filename);
-      document.body.appendChild(link);
-      link.click();
     },
   },
 };
