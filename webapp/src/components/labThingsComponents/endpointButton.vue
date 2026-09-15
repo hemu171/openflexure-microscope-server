@@ -6,7 +6,7 @@
       buttonPrimary ? 'uk-button-primary' : 'uk-button-default',
     ]"
     :href="url"
-    download
+    :download="download"
   >
     {{ buttonLabel }}</a
   >
@@ -31,10 +31,17 @@ export default {
       required: false,
       default: false,
     },
-    destinationName: {
-      type: String,
-      required: false,
-      default: null,
+    /**
+     * Name suggestion for downloading.
+     *
+     * Use an empty string to download for no name suggestion
+     * Use null to not set the download flag.
+     *
+     * Note browsers sometimes ignore this name!
+     */
+    download: {
+      type: [String, null],
+      default: "",
     },
     buttonLabel: {
       type: String,

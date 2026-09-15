@@ -8,9 +8,8 @@
 
         <!-- Scan information -->
         <div class="scan-info">
-          <span v-if="selectedItem.card_type === 'Scan'">
-            {{ selectedItem.gallery_info.number_of_images }} images | Duration:
-            {{ formatDuration(selectedItem.gallery_info.duration) }}
+          <span v-if="title">
+            {{ title }}
           </span>
         </div>
 
@@ -110,6 +109,12 @@ export default {
     };
   },
   computed: {
+    title() {
+      if (this.selectedItem.viewer_data.data_type !== "Directory") {
+        return this.selectedItem.viewer_data.title;
+      }
+      return this.selectedItem.viewer_data.items[this.sourceIndex].title;
+    },
     sourceIndexMax() {
       if (this.selectedItem?.viewer_data.data_type !== "Directory") {
         return null;
@@ -122,16 +127,16 @@ export default {
       deep: true,
       handler() {
         let item = this.selectedItem;
-        if (item.viewer_data.data_type == "Image") {
+        if (item.viewer_data.data_type === "Image") {
           this.sourceIndex = null;
           this.imageSource = {
             type: "image",
             url: `${this.baseUri}/data/${item.viewer_data.path}`,
           };
-        } else if (item.viewer_data.data_type == "DZI") {
+        } else if (item.viewer_data.data_type === "DZI") {
           this.sourceIndex = null;
           this.imageSource = `${this.baseUri}/data/${item.viewer_data.path}`;
-        } else if (item.viewer_data.data_type == "Directory") {
+        } else if (item.viewer_data.data_type === "Directory") {
           this.sourceIndex = item.viewer_data.starting_index;
           this.imageSource = item.viewer_data.items.map((image) => ({
             type: "image",
