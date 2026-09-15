@@ -680,7 +680,7 @@ class SmartScanThing(OFMThing):
 
         self.ongoing_scan.zip_files()
 
-        self.logger.info("Waiting for background processes to finish...")
+        self.logger.info("Waiting for background processes to finish")
 
         # Check the sticher exists rather than using self.preview_sticher as
         # this method can be called during exception handling.
@@ -689,7 +689,7 @@ class SmartScanThing(OFMThing):
 
         stitching_settings = self.scan_data.stitching_settings
         if self.scan_data.stitch_automatically and stitching_settings is not None:
-            self.logger.info("Stitching final image (may take some time)...")
+            self.logger.info("Stitching final image (may take some time)")
             self.stitch_scan(scan_name=self.ongoing_scan.name)
 
     stitch_tiff: bool = lt.setting(default=False)
