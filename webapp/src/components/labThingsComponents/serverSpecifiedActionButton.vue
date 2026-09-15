@@ -2,6 +2,7 @@
   <action-button
     :thing="actionData.thing"
     :action="actionData.action"
+    :submit-data="actionData.submit_data"
     :poll-interval="actionData.poll_interval"
     :submit-label="actionData.submit_label"
     :can-terminate="actionData.can_terminate"
@@ -16,7 +17,7 @@
     @response="actionResponse"
     @error="modalError"
     @finished="actionFinished"
-    @action-moded="actionModalClosed"
+    @action-modal-closed="actionModalClosed"
   />
 </template>
 

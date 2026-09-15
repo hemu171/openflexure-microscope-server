@@ -19,57 +19,47 @@
       <template v-if="!thumbnailOnly">
         <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
         <div class="button-container">
-          <!-- Scans require their own download buttons, as their logic works differently.
-          Scans can either download their entire ZIP, or just a JPEG from downloadURL -->
-          <div v-if="itemData.card_type === 'Scan'" class="uk-button-group gallery-card-buttons">
-            <action-button
-              class="uk-width-1-2"
-              thing="smart_scan"
-              action="download_zip"
-              submit-label="Download All"
-              :can-terminate="false"
-              :submit-data="{ scan_name: itemData.name }"
-              :button-primary="true"
-              @response="downloadZipFile"
-              @error="modalError"
-            />
-            <EndpointButton
-              class="uk-width-1-2"
-              :button-primary="true"
-              :is-disabled="!itemData.gallery_info.stitch_available"
-              :url="downloadUrl"
-              button-label="Download JPEG"
-            />
-          </div>
-          <EndpointButton
-            v-if="canDownload()"
+          <!-- Download button or buttons -->
+          <server-specified-download-button
+            v-if="itemData.download_buttons?.length === 1"
             class="uk-width-1"
-            :button-primary="true"
-            :url="downloadUrl"
-            button-label="Download"
+            :button-data="itemData.download_buttons[0]"
           />
+          <button-menu v-else-if="itemData.download_buttons?.length > 1" v-slot="{ close }">
+            <server-specified-download-button
+              v-for="(button, index) in itemData.download_buttons"
+              :key="index"
+              class="uk-width-1"
+              :button-data="button"
+              @click="close()"
+            />
+          </button-menu>
+          <!-- End of download buttons -->
           <button class="uk-button uk-button-default uk-width-1-1" @click="deleteItem">
             Delete
           </button>
-          <!-- Note that action button can't just use @finished, as that would refresh when the action
-          is finished, not when the modal closes. The refresh would orphan the modal, making it
-          impossible to close -->
-          <template v-if="itemData.card_type === 'Scan'">
-            <action-button
-              v-if="canStitch()"
-              submit-label="Stitch Images"
-              thing="smart_scan"
-              action="stitch_scan"
-              :can-terminate="true"
-              :submit-data="{ scan_name: itemData.name }"
-              :button-primary="false"
-              :modal-progress="true"
-              @error="modalError"
-              @action-modal-closed="stitchFinished"
+          <!-- Action button or buttons -->
+          <server-specified-action-button
+            v-if="itemData.card_actions?.length === 1"
+            class="uk-width-1"
+            :action-data="itemData.card_actions[0]"
+            @finished="onActionFinished(itemData.card_actions[0])"
+            @action-modal-closed="onActionModalClosed(itemData.card_actions[0])"
+          />
+          <button-menu v-else-if="itemData.card_actions?.length > 1" v-slot="{ close }">
+            <server-specified-action-button
+              v-for="(actionData, index) in itemData.card_actions"
+              :key="index"
+              class="uk-width-1"
+              :action-data="actionData"
+              @finished="onActionFinished(actionData)"
+              @action-modal-closed="onActionModalClosed(actionData)"
+              @click="close()"
             />
-          </template>
+          </button-menu>
+          <!-- End of action buttons -->
           <button
-            v-if="canView()"
+            v-if="itemData.viewer_data != null"
             class="uk-button uk-button-default uk-width-1-1"
             @click="requestViewer"
           >
@@ -88,22 +78,17 @@
           </ul>
         </div>
       </template>
-      <div
-        v-if="itemData.card_type === 'Scan'"
-        :class="{ 'thumbnail-only-warning': thumbnailOnly }"
-      >
+      <div :class="{ 'thumbnail-only-warning': thumbnailOnly }">
         <ul>
-          <li v-if="itemData.gallery_info.number_of_images < 2" class="warning-msg">
-            Not enough images to stitch
-          </li>
           <li
-            v-else-if="!itemData.gallery_info.dzi && itemData.gallery_info.stitch_available"
-            class="alert-msg"
+            v-for="(message, index) in itemData.card_messages"
+            :key="index"
+            :class="{
+              'warning-msg': message.message_type === 'Warning',
+              'alert-msg': message.message_type === 'Alert',
+            }"
           >
-            Interactive preview not available
-          </li>
-          <li v-else-if="!itemData.gallery_info.stitch_available" class="alert-msg">
-            High quality stitch not available
+            {{ message.message }}
           </li>
         </ul>
       </div>
@@ -113,8 +98,9 @@
 
 <script>
 import axios from "axios";
-import actionButton from "../../labThingsComponents/actionButton.vue";
-import EndpointButton from "../../labThingsComponents/endpointButton.vue";
+import ButtonMenu from "@/components/genericComponents/buttonMenu.vue";
+import ServerSpecifiedDownloadButton from "../../labThingsComponents/serverSpecifiedDownloadButton.vue";
+import ServerSpecifiedActionButton from "../../labThingsComponents/serverSpecifiedActionButton.vue";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
@@ -123,8 +109,9 @@ import { formatDate, formatDuration } from "@/js_utils/formatter.mjs";
 export default {
   name: "GalleryCard",
   components: {
-    actionButton,
-    EndpointButton,
+    ServerSpecifiedDownloadButton,
+    ServerSpecifiedActionButton,
+    ButtonMenu,
   },
 
   props: {
@@ -144,12 +131,7 @@ export default {
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
     dataUri() {
-      return `${this.baseUri}/data/`;
-    },
-    downloadUrl() {
-      if (this.itemData.card_type === "Scan")
-        return `${this.dataUri}/${this.itemData.path}/${this.itemData.gallery_info.stitched_jpeg}`;
-      return `${this.dataUri}/${this.itemData.path}`;
+      return `${this.baseUri}/data`;
     },
     thumbnailPath() {
       return `${this.dataUri}/${this.itemData.thumbnail_source}`;
@@ -158,16 +140,26 @@ export default {
      * Return True if there is a viewer available for this card's data.
      */
     viewerAvailable() {
-      if (this.itemData.card_type === "Scan") return Boolean(this.itemData?.gallery_info.dzi);
-      return true;
+      return Boolean(this.itemData.viewer_data);
     },
   },
 
   methods: {
     formatDate,
     formatDuration,
-    stitchFinished() {
-      this.$emit("update-requested");
+    onActionFinished(action) {
+      // No modal will appear, so refresh immediately.
+      // It is important not to refresh if there is a modal open, as the modal may
+      // lose the context of the component that created it, making it hard to close.
+      if (!action.modal_progress) {
+        this.$emit("update-requested");
+      }
+    },
+    onActionModalClosed(action) {
+      // Only refresh after the modal closes if there was one.
+      if (action.modal_progress) {
+        this.$emit("update-requested");
+      }
     },
     requestViewer() {
       // Notify parent that thumbnail was clicked
@@ -183,32 +175,6 @@ export default {
         // if the confirmation was cancelled, it's rejected with null error
         if (e) this.modalError(e);
       }
-    },
-    canDownload() {
-      // Returns true if not a scan, as scans have their own buttons.
-      // Also don't allow downloading timelapses as there is no functional support yet.
-      return this.itemData.card_type !== "Scan" && this.itemData.card_type !== "Timelapse";
-    },
-    canStitch() {
-      return (
-        (!this.itemData.gallery_info.stitch_available &&
-          this.itemData.gallery_info.number_of_images > 1) ||
-        (this.itemData.gallery_info.stitch_available && !this.itemData.gallery_info.dzi)
-      );
-    },
-    canView() {
-      if (this.itemData.viewer_data === null) return false;
-      return true;
-    },
-    async downloadZipFile(response) {
-      const scan_name = response.input.scan_name;
-      const filename = `${scan_name}_images.zip`;
-      const url = response.output.href;
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", filename);
-      document.body.appendChild(link);
-      link.click();
     },
   },
 };
