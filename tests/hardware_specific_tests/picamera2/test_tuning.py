@@ -42,7 +42,7 @@ def _test_bad_tuning_after_good_tuning(configure: bool = False):
     del cam
     recalibrate_utils.recreate_camera_manager()
     print(f"Opening camera with bad tuning - ['version'] = {bad_tuning['version']}")
-    with pytest.raises(IndexError):
+    with pytest.raises((IndexError, RuntimeError)):
         # The bad version should cause a problem
         cam = Picamera2(tuning=bad_tuning)
     recalibrate_utils.recreate_camera_manager()

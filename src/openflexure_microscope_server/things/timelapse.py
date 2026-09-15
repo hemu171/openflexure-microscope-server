@@ -1,16 +1,169 @@
 """A timelapse thing written using the extension framework."""
 
+import hashlib
+import json
+import os
+import shutil
 import time
+from datetime import datetime
+from types import TracebackType
+from typing import Any, Optional, Self
+
+from fastapi import HTTPException
+from pydantic import BaseModel
 
 import labthings_fastapi as lt
 
 from openflexure_microscope_server import ui
+from openflexure_microscope_server.gallery_db import (
+    DirectoryViewerData,
+    GalleryEntry,
+    ImageViewerData,
+    OFMGalleryDBEngine,
+)
+from openflexure_microscope_server.things import OFMThing, RelativeDataPath
 
 from .autofocus import AutofocusThing
 from .camera import BaseCamera
 
+TIMELAPSE_DATA_FILENAME = "timelapse_data.json"
 
-class Timelapse(lt.Thing):
+
+class TimelapseCaptureData(BaseModel):
+    """Data about each captured image.
+
+    This is stored in the JSON about the timelapse and used for reporting to the
+    gallery.
+
+    This may need to be expanded if it becomes possible for capture to take more than
+    one image at a time during timelapses.
+    """
+
+    name: str
+    """Name of the image"""
+    time: float
+    """Time the image was taken after the start of the timelapse in seconds."""
+
+
+class TimelapseGalleryInfo(BaseModel):
+    """Summary information for the UI about a timelapse.
+
+    This is also the structure of the data saved to disk.
+    """
+
+    duration_set: int
+    """The duration set when the timelapse started (in seconds)."""
+    dt: float
+    """The time between images."""
+    duration: float
+    """The duration of the timelapse from first to last image (in seconds)."""
+    number_of_images: int
+    """The number of images captured."""
+    captures: list[TimelapseCaptureData]
+    """The data about each capture."""
+    settings: dict[str, Any]
+    """Any other settings in a dictionary."""
+
+
+class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
+    """The database engine to back gallery interactions for timelapse."""
+
+    card_type = "Timelapse"
+    gallery_info_model = TimelapseGalleryInfo
+
+    def _list_all_items_on_file_system(self) -> list[str]:
+        """List all the timelapses in this Thing's data directory.
+
+        :return: A list of paths.
+        """
+        dirs = [
+            self.fullpath_to_normpath(item.path)
+            for item in os.scandir(self._data_dir)
+            if item.is_dir()
+        ]
+        return [d for d in dirs if os.path.isfile(self.data_path_for(d))]
+
+    def _hash(self, path: str) -> str:
+        """Create a unique hash for a timelapse, by hashing the JSON file.
+
+        This hashing function may update once timelapse can process files into a GIF
+        or video.
+
+        :param path: The normalised relative posixpath for the item to hash, in this
+            case, the timelapse directory. This is the primary key of the GalleryEntry
+            table.
+
+        :return: A unique identifier to check if the item has changed.
+        """
+        data_path = self.data_path_for(path)
+
+        h = hashlib.blake2b(digest_size=8)
+        with open(data_path, "rb") as f_obj:
+            # Update hash object based on the scan info file and the folder
+            # modified time
+            h.update(f_obj.read())
+
+        return h.hexdigest()
+
+    def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DirectoryViewerData]:
+        """Create the viewer data for the GalleryEntryModel.
+
+        :param entry: The GalleryEntry from the database for this item.
+        """
+        items = [
+            ImageViewerData(path=self._mounted_path(f"{entry.path}/{capture['name']}"))
+            for capture in entry.gallery_info["captures"]
+        ]
+        return DirectoryViewerData(items=items)
+
+    def _generate_entry(
+        self, path: str, gallery_added_data: Optional[dict] = None
+    ) -> GalleryEntry:
+        """Create a GalleryEntry for an item based on the data on disk.
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
+        :param gallery_added_data: Any data added by the gallery. This can be used to
+            persist gallery added data even if item is modified on disk.
+
+        :return: A GalleryEntry for the item.
+        """
+        data_path = self.data_path_for(path)
+        st = os.stat(data_path)
+
+        with open(data_path, "r", encoding="utf-8") as data_file:
+            gallery_info = TimelapseGalleryInfo(**json.load(data_file)).model_dump()
+
+        first_image = gallery_info["captures"][0]["name"]
+        return GalleryEntry(
+            path=path,
+            hash=self._hash(path),
+            created=st.st_ctime,
+            modified=st.st_mtime,
+            gallery_info=gallery_info,
+            thumbnail_source=f"{path}/{first_image}",
+            gallery_added_data={} if gallery_added_data is None else gallery_added_data,
+        )
+
+    def _delete_endpoint(self, path: str) -> str:
+        """Return the endpoint for deleting an entry (relative to the base URL).
+
+        :param path: The normalised relative posixpath for the item. This is the
+            primary key of the GalleryEntry table.
+        """
+        return self._thing.name + "/timelapse/" + path
+
+    def data_path_for(self, path: str) -> str:
+        """Return the full datafile path for a given timelapse directory path.
+
+        :param path: The relative path for the directory (primary key).
+
+        :return: The timelapse datafile path.
+        """
+        return os.path.join(self.normpath_to_fullpath(path), TIMELAPSE_DATA_FILENAME)
+
+
+class Timelapse(OFMThing):
     """A thing for creating timelapses."""
 
     _class_settings = {"validate_properties_on_set": True}
@@ -18,6 +171,86 @@ class Timelapse(lt.Thing):
     _cam: BaseCamera = lt.thing_slot()
     _autofocus: AutofocusThing = lt.thing_slot()
 
+    # Register with gallery.
+    _show_data_in_gallery = True
+
+    _gallery_db_engine: Optional[TimelapseGalleryDBEngine] = None
+
+    @property
+    def gallery_db_engine(self) -> TimelapseGalleryDBEngine:
+        """The database engine."""
+        if self._gallery_db_engine is None:
+            raise RuntimeError(
+                "Gallery engine has not been created yet. Has the LabThings server "
+                "started?"
+            )
+        return self._gallery_db_engine
+
+    def delete_all_gallery_items(self) -> None:
+        """Delete all the timelapses on the microscope.
+
+        Use with extreme caution.
+        """
+        for path in self.gallery_db_engine.get_all_paths():
+            lt.raise_if_cancelled()
+            self.logger.info(f"Deleting: {path}")
+            fullpath = self.gallery_db_engine.normpath_to_fullpath(path)
+            shutil.rmtree(fullpath)
+            # Remove the database entry too
+            self.gallery_db_engine.delete(path)
+
+    def get_gallery_bulk_actions(self) -> list[ui.ActionButton]:
+        """Return the bulk gallery actions for timelapse.
+
+        Currently there are no bulk actions.
+        """
+        return []
+
+    @lt.endpoint(
+        "delete",
+        "timelapse/{name}",
+        responses={
+            200: {"description": "Successfully deleted timelapse"},
+            400: {"description": "An error occurred while trying to delete timelapse"},
+        },
+    )
+    def delete_timelapse(self, name: str) -> None:
+        """Delete the specified timelapse.
+
+        This endpoint allows timelapses to be deleted from disk.
+
+        :param name: The name of the timelapse to delete
+        """
+        if self.gallery_db_engine.get(name) is None:
+            self.logger.warning(f"Cannot find a timelapse with name {name}")
+            raise HTTPException(400, "Timelapse not found")
+        fullpath = self.gallery_db_engine.normpath_to_fullpath(name)
+        try:
+            shutil.rmtree(fullpath)
+            self.gallery_db_engine.delete(name)
+        except IOError as e:
+            self.logger.warning(f"Failed to delete {name}.")
+            raise HTTPException(
+                400, "Couldn't delete capture, check log for details"
+            ) from e
+
+    def __enter__(self) -> Self:
+        """Open database engine when the Thing context manager is opened."""
+        super().__enter__()
+
+        self._gallery_db_engine = TimelapseGalleryDBEngine(self.data_dir, self)
+        return self
+
+    def __exit__(
+        self,
+        _exc_type: type[BaseException],
+        _exc_value: Optional[BaseException],
+        _traceback: Optional[TracebackType],
+    ) -> None:
+        """Close database engine when the Thing context manager is closed."""
+        self.gallery_db_engine.dispose()
+
+    # Create a tab in the UI
     tab_description: ui.TabDescription = lt.property(
         default=ui.TabDescription(title="Timelapse", icon="timelapse"), readonly=True
     )
@@ -62,12 +295,27 @@ class Timelapse(lt.Thing):
     """Z range in steps over which autofocus is performed."""
 
     @lt.action
-    def capture_timelapse(self) -> None:
+    def capture_timelapse(self, name: Optional[str] = None) -> None:
         """Capture a timelapse.
 
-        Timelapse currently doesn't create a directory or add its own gallery cards,
-        this will come in a later update. For now it is capturing a number of images
-        to the disk.
+        A directory will be created with all timelapse images. These will show in the
+        gallery.
+
+        :param name: The name of the timelapse. The date will be appended to the name.
+            If no name is given the name "Timelapse" is used.
+        """
+        name = "Timelapse" if name is None else name
+        name += "_" + datetime.now().strftime("%Y-%m-%d-%H%M%S")
+
+        os.makedirs(self.gallery_db_engine.normpath_to_fullpath(name))
+        self._run_timelapse(name)
+        # Add to gallery once complete.
+        self.gallery_db_engine.add(name)
+
+    def _run_timelapse(self, name: str) -> None:
+        """Run the internal main loop of the timelapse.
+
+        :param name: The name of the timelapse directory.
         """
         # Start in 0.5 second. This gives everything time to set up, preventing
         # the first frame from being late.
@@ -76,7 +324,7 @@ class Timelapse(lt.Thing):
         # stop the last capture
         end_time = start_time + self.duration + 0.05
         next_capture = start_time
-        image_index = 0
+        all_captures: list[TimelapseCaptureData] = []
 
         while next_capture <= end_time:
             wait = next_capture - time.time()
@@ -87,12 +335,56 @@ class Timelapse(lt.Thing):
             else:
                 if wait > 0:
                     lt.cancellable_sleep(wait)
-                self._capture()
-                image_index += 1
+                # Note the captures list will be appended to
+                self._capture(name, all_captures, start_time)
+
             next_capture += self.dt
 
-    def _capture(self) -> None:
-        """Capture a single image in the timelapse."""
+    def _capture(
+        self, dir_name: str, all_captures: list[TimelapseCaptureData], start_time: float
+    ) -> None:
+        """Capture a single image in the timelapse and update json data.
+
+        :param dir_name: Directory to write to
+        :param all_captures: A list of all captures already captured. When the capture
+            is taken, this will be added to.
+        :param start_time: The time that the timelapse started.
+        """
+        image_index = len(all_captures)
+        # Use a posix path, RelativeDataPath handles OS specific data.
+        save_name = f"image_{image_index:05d}.jpeg"
+        save_path = RelativeDataPath(f"{dir_name}/{save_name}")
+        save_path.set_saving_thing(self)
+
         if self.autofocus_enabled:
             self._autofocus.fast_autofocus(dz=self.autofocus_dz, start="centre")
-        self._cam.capture()
+        capture_time = time.time() - start_time
+        self._cam.capture_and_save_to_path(save_path)
+        all_captures.append(TimelapseCaptureData(name=save_name, time=capture_time))
+
+        data_path = self.gallery_db_engine.data_path_for(dir_name)
+        info = self._generate_gallery_info(all_captures, start_time)
+        with open(data_path, "w", encoding="utf-8") as file_obj:
+            file_obj.write(info.model_dump_json(indent=4))
+
+    def _generate_gallery_info(
+        self,
+        all_captures: list[TimelapseCaptureData],
+        start_time: float,
+    ) -> TimelapseGalleryInfo:
+        """Generate a TimelapseGalleryInfo object with the current data.
+
+        :param all_captures: A list of all captures already captured.
+        :param start_time: The time that the timelapse started.
+        """
+        return TimelapseGalleryInfo(
+            duration_set=self.duration,
+            dt=self.dt,
+            duration=time.time() - start_time,
+            number_of_images=len(all_captures),
+            captures=all_captures,
+            settings={
+                "autofocus_dz": self.autofocus_dz,
+                "autofocus_enabled": self.autofocus_enabled,
+            },
+        )

@@ -20,7 +20,11 @@ from pydantic import (
 
 import labthings_fastapi as lt
 
-from openflexure_microscope_server.gallery_db import GalleryEntry, OFMGalleryDBEngine
+from openflexure_microscope_server.gallery_db import (
+    DZIViewerData,
+    GalleryEntry,
+    OFMGalleryDBEngine,
+)
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.utilities import (
     make_name_safe,
@@ -262,10 +266,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         :param path: The normalised relative posixpath for the item to hash, in this
             case, the scan directory. This is the primary key of the GalleryEntry table.
 
-        :return: A unique identifier to check if the item has changed. For large items
-            that are a folder of data it is not recommended to hash the entire file as
-            this is slow. Instead, hash just enough information about the item to
-            confirm that it's unchanged.
+        :return: A unique identifier to check if the item has changed.
         """
         scan_dir_obj = ScanDirectory(path, self._data_dir)
         data_file = scan_dir_obj.scan_data_path
@@ -304,15 +305,15 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
 
-    def _mounted_path(self, path: str) -> str:
-        """Return the mount point for the normalised path.
+    def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DZIViewerData]:
+        """Create the viewer data for the GalleryEntryModel.
 
-        This may be the mount point for an entry or another file in the data directory.
-
-        :param path: The normalised relative posixpath for the item. This is the
-            primary key of the GalleryEntry table.
+        :param entry: The GalleryEntry from the database for this item.
         """
-        return self._thing.name + "/" + path
+        if entry.gallery_info["dzi"] is None:
+            return None
+        dzi_path = f"{entry.path}/{entry.gallery_info['dzi']}"
+        return DZIViewerData(path=self._mounted_path(dzi_path))
 
     def _delete_endpoint(self, path: str) -> str:
         """Return the endpoint for deleting an entry (relative to the base URL).
