@@ -246,10 +246,7 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
         :param path: The normalised relative posixpath for the item to hash, in this
             case, the capture file. This is the primary key of the GalleryEntry table.
 
-        :return: A unique identifier to check if the item has changed. For large items
-            that are a folder of data it is not recommended to hash the entire file as
-            this is slow. Instead, hash just enough information about the item to
-            confirm that it's unchanged.
+        :return: A unique identifier to check if the item has changed.
         """
         stats = os.stat(self.normpath_to_fullpath(path))
 
@@ -283,16 +280,6 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
             thumbnail_source=path,
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
-
-    def _mounted_path(self, path: str) -> str:
-        """Return the mount point for the normalised path.
-
-        This may be the mount point for an entry or another file in the data directory.
-
-        :param path: The normalised relative posixpath for the item. This is the
-            primary key of the GalleryEntry table.
-        """
-        return self._thing.name + "/" + path
 
     def _delete_endpoint(self, path: str) -> str:
         """Return the endpoint for deleting an entry (relative to the base URL).
