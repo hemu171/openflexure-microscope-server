@@ -54,6 +54,7 @@ class DummyStage(BaseStage):
 
         self.step_time = step_time
         self.instantaneous_position: Mapping[str, int] = self._hardware_position
+        self._coordinate_offset: Mapping[str, int] = dict.fromkeys(self.axis_names, 0)
         self._inst_pos_lock = threading.Lock()
         self._abort_move = threading.Event()
 
@@ -87,6 +88,14 @@ class DummyStage(BaseStage):
         _hardware_position should only be set in this function.
         """
         self._hardware_position = self.instantaneous_position
+
+    @property
+    def sample_position(self) -> Mapping[str, int]:
+        """Return physical sample coordinates, independent of the reported origin."""
+        return {
+            axis: self.instantaneous_position[axis] + self._coordinate_offset[axis]
+            for axis in self.axis_names
+        }
 
     def _set_pos_during_move(
         self, displacement: Sequence[int], fraction_complete: float
@@ -236,5 +245,9 @@ class DummyStage(BaseStage):
         stage.
         """
         with self._hardware_lock:
+            self._coordinate_offset = {
+                axis: self._coordinate_offset[axis] + self.instantaneous_position[axis]
+                for axis in self.axis_names
+            }
             self.instantaneous_position = dict.fromkeys(self.axis_names, 0)
             self.update_position()
