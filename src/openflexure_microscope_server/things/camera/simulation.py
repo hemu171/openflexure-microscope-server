@@ -409,7 +409,7 @@ class SimulatedCamera(BaseCamera):
         if not self.led_on:
             return Image.new(mode="RGB", size=(self.shape[1], self.shape[0]), color=0)
         # Otherwise, generate a frame from current position
-        pos = self._stage.instantaneous_position
+        pos = self._stage.sample_position
         return self.generate_image((pos["y"], pos["x"], pos["z"]))
 
     def __enter__(self) -> Self:
