@@ -28,13 +28,13 @@ class Timelapse(lt.Thing):
         return ui.UIElementList(
             [
                 ui.property_control_for(
-                    self, "duration", label="Total duration (seconds)"
+                    self, "duration", label="Total Duration", input_style="DurationHMS"
                 ),
                 ui.property_control_for(
                     self, "dt", label="Time Between Captures (seconds)"
                 ),
                 ui.property_control_for(
-                    self, "autofocus_enabled", label="Autofocus before each capture"
+                    self, "autofocus_enabled", label="Autofocus Before Each Capture"
                 ),
                 ui.property_control_for(
                     self, "autofocus_dz", label="Autofocus Range (steps)"
@@ -53,7 +53,7 @@ class Timelapse(lt.Thing):
     """Time interval between captures in seconds."""
 
     duration: int = lt.setting(default=10, ge=1)
-    """Total duration of the timelapse."""
+    """Total duration of the timelapse in seconds."""
 
     autofocus_enabled: bool = lt.setting(default=False)
     """Set to True to autofocus prior to each image."""
@@ -88,7 +88,7 @@ class Timelapse(lt.Thing):
                 if wait > 0:
                     lt.cancellable_sleep(wait)
                 self._capture()
-                image_index += 0
+                image_index += 1
             next_capture += self.dt
 
     def _capture(self) -> None:

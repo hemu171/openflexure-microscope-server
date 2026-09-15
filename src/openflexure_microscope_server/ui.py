@@ -279,6 +279,13 @@ class PropertyControl(BaseModel):
     broken: bool = False
     """If True the property control is broken. There is no corresponding property."""
 
+    input_style: Literal["Default", "DurationHMS"] = "Default"
+    """The style of the control.
+
+    Default - A standard input box.
+    DurationHMS - Duration in hours mins and seconds.
+    """
+
 
 def property_control_for(
     thing: lt.Thing, property_name: str, **kwargs: Any

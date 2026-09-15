@@ -34,7 +34,7 @@ const componentModules = import.meta.glob(
 /**
  * @note IMPORTANT: Skip list, add here components that have their own test .spec.js file
  * */
-const skipList = ["loggingContent.vue", "logCard.vue"];
+const skipList = ["loggingContent.vue", "logCard.vue", "portraitWarning.vue", "numericalInput.vue"];
 
 /**
  * Test description: this is a fast unit test
