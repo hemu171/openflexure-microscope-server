@@ -24,7 +24,7 @@ describe("NumericalInput", () => {
 
     expect(wrapper.findAll("input")).toHaveLength(3);
   });
-  it("Raises an error inputStyle is 'foobar' and has one input.", () => {
+  it("Raises an error if inputStyle is 'foobar' and has one input.", () => {
     const wrapper = mount(NumericalInput, {
       props: {
         modelValue: 42,
@@ -72,6 +72,7 @@ describe("NumericalInput", () => {
     const minutesInput = wrapper.vm.$refs.minutesInput;
     const secondsInput = wrapper.vm.$refs.secondsInput;
 
+    // test that letters are ignored, but numbers before and after are recorded
     await typeCharacter(hoursInput, "1");
     await typeCharacter(hoursInput, "b");
     await typeCharacter(hoursInput, "a");

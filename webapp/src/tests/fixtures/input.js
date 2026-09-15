@@ -19,7 +19,7 @@ export async function typeCharacter(input, char) {
 
 /**
  * happy-dom does not reliably propagate focusout events when focus is moved
- * between elements using .focus(). This simulates full bowser bubbling as
+ * between elements using .focus(). This simulates full browser bubbling as
  * specified: https://developer.mozilla.org/en-US/docs/Web/API/Element/focusout_event
  */
 export function triggerFocusOut(currentFocus, newFocus) {
