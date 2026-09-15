@@ -182,7 +182,7 @@ class Timelapse(OFMThing):
         if self._gallery_db_engine is None:
             raise RuntimeError(
                 "Gallery engine has not been created yet. Has the LabThings server "
-                "started?."
+                "started?"
             )
         return self._gallery_db_engine
 
