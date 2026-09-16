@@ -134,6 +134,7 @@ def mocked_csm(mocker):
     csm._cam.grab_as_array.side_effect = lambda: RNG.normal(size=[2, 2])
     # And defined a fixed return for stage.get_xyz_position
     csm._stage.get_xyz_position.return_value = [123, 456, 789]
+    csm._cam.image_is_sample.return_value = (True, "foobar")
     return csm
 
 
