@@ -167,6 +167,9 @@ class CameraStageMapper(OFMThing):
     ) -> tuple[list[tuple[int, int, int]], list[tuple[float, float]]]:
         """Move the stage in increasing steps until motion is detected.
 
+        The stage is moved in one axis. This will complete if motion is detected in
+        any direction in the camera coordinates.
+
         :return: Two lists, One of absolute x positions and camera .
         """
         is_sample, _bg_message = self._cam.image_is_sample()
@@ -307,7 +310,10 @@ class CameraStageMapper(OFMThing):
         points_to_remove = int(np.ceil(abs(backlash / (stage_pos[1] - stage_pos[0]))))
         # If the standard error of the residuals is above 5 pixels raise an error.
         if np.min(errs) > 5:
-            raise MappingError("Large residuals detected during fitting stage motion.")
+            raise MappingError(
+                "Unable to track stage motion. Ensure the sample is in focus and has "
+                "clear features."
+            )
         return float(backlash), points_to_remove
 
     def _fit_csm_matrix(
@@ -334,10 +340,15 @@ class CameraStageMapper(OFMThing):
         steps = np.linalg.norm(stage_mat, axis=1)
         fractional_error = residuals / np.sqrt(len(stage_mat)) / np.mean(steps)
         if fractional_error > 0.1:
-            raise MappingError(
+            # Add a warning that is followed instantly by the error. This should
+            # never show in the summary log view but will show to more technical
+            # users expanding the full log.
+            self.logger.warning(
                 "The relative RMS error of fitting the camera stage matrix was "
-                f"{fractional_error:.4f}. This is a poor fit and may indicate stage "
-                "problems."
+                f"{fractional_error:.4f}"
+            )
+            raise MappingError(
+                "Stage motion was not as expected, check the stage is moving freely."
             )
         return csm_matrix
 
