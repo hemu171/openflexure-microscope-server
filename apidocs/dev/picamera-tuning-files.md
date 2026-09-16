@@ -43,7 +43,7 @@ This calculates the noise profile for the current images.
 
 Values from the default tuning files for imx219 and imx477 are:
 
-```
+```json
 "reference_constant": 0,
 "reference_slope": 3.67
 ```
@@ -120,7 +120,7 @@ It is possible tp ship different CCMs to be used based on the estimated colour t
 
 The CCMs are different for PiCamera HQ and PiCamera version 2. The default tuning files for these cameras (`/usr/share/libcamera/ipa/rpi/vc4/imx219.json` or `/usr/share/libcamera/ipa/rpi/vc4/imx477.json`) specify CCMs for a number of temperatures but not for 5000K. As such we linearly interpolate between temperatures around 5000K with the following code:
 
-```
+```python
 import numpy as np
 
 temps = {4650:

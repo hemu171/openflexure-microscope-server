@@ -64,7 +64,7 @@ There are two types of server available to run:
 ### Running the server on a Raspberry Pi
 
 You can manage the server with the `ofm` command, using `ofm start`, `ofm stop`, and `ofm restart` to do the respective actions. Often, stopping the server and running it manually will make errors easier to spot. To do this, run:
-```
+```bash
 ofm activate
 ofm stop
 cd /var/openflexure

@@ -43,7 +43,7 @@ We use several code analysis and formatting libraries in this project. Our CI wi
 To check your code before each commit we recommend putting the following script in your `.git/hooks` directory with the filename `pre-commit`.
 
 
-```python
+```bash
 #!/bin/bash
 
 set -e
