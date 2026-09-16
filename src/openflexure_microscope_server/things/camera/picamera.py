@@ -499,7 +499,7 @@ class StreamingPiCamera2(BaseCamera, ABC):
                     mode_info=mode_info,
                 )
                 picam.configure(stream_config)
-                LOGGER.info("Starting picamera MJPEG stream...")
+                LOGGER.info("Starting picamera MJPEG stream")
                 stream_name = "lores" if mode_info.use_lores_as_preview else "main"
                 encoder = MJPEGEncoder(self.mjpeg_bitrate)
                 picam.start_recording(
