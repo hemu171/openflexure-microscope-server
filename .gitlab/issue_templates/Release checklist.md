@@ -73,28 +73,38 @@ This phase is dedicated to intensive testing and bug fixing.
     * [ ]  **_items_**
     * [ ]  **_here_**
 * [ ] **Execute Standard Test Plan:**
-    * [ ] Camera Calibration
+    * [ ] v7 Microscope
         * [ ] Picamera v2
+            * [ ] Camera Calibration
+            * [ ] Camera Stage Mapping
+            * [ ] Movement
+            * [ ] Autofocus
+            * [ ] Smart Scan + stitching
+              * [ ] At least 2 different H&E stained slides
+              * [ ] A blue stained biology slide, such as a wheat stem
+            * [ ] Recentre and ROM
+            * [ ] Opening each tab and sub-tab and checking things look as expected (including gallery cards)
+                * [ ] Laptop or computer
+                * [ ] Phone or tablet
+                * [ ] At least two browsers
+                * [ ] Latest Connect
+                * [ ] Old Connect (working, or useful error message)
+            * [ ] Run small scan, stitching, capture, autofocus and explore gallery on Graphical OS
         * [ ] Picamera HQ
-    * [ ] Camera Stage Mapping
-        * [ ] v7 Microscope
-        * [ ] Simulation
-    * [ ] Movement
-        * [ ] v7 Microscope
-        * [ ] Simulation
-    * [ ] Autofocus
-        * [ ] v7 Microscope
-        * [ ] Simulation
-    * [ ] Smart Scan + stitching
-        * [ ] v7 Microscope
-            * [ ] At least 2 different H&E stained slides
-            * [ ] A blue stained biology slide, such as a wheat stem
-        * [ ] Simulation
-    * [ ] Recentre and ROM (v7 Microscope only)
-    * [ ] Opening each tab and sub-tab and checking things look as expected
-        * [ ] v7 Microscope
-        * [ ] Simulation
-        * [ ] Manual
+            * [ ] Camera Calibration
+            * [ ] Camera Stage Mapping
+            * [ ] Autofocus
+            * [ ] Smart Scan + stitching
+            * [ ] Recentre and ROM
+            * [ ] Opening each tab and sub-tab and checking things look as expected
+    * [ ] Simulation
+        * [ ] Camera Stage Mapping
+        * [ ] Autofocus
+        * [ ] Smart Scan + stitching
+        * [ ] Opening each tab and sub-tab and checking things look as expected
+    * [ ] Manual
+        * [ ] Opening each tab and sub-tab and checking things look as expected
+
 * [ ] **Capture bugs, Triage and Repeat:** *Check-off once no more bugs are found in testing.*
     * **Record all bugs found (here and in issues)**
         * _Describe bugs here (#issue-number)_
