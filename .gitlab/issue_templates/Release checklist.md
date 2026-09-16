@@ -27,7 +27,7 @@ This phase focuses on planning the release and, crucially, getting any major inf
     * [ ] Server repo
     * [ ] Stitching repo
     * [ ] OS customiser repo
-    * [ ] OFM CLI tools
+    * [ ] OFM Management server
 * [ ] **Define upstream versions:** Does this release depend on a major dependency change (such as new LabThings version)? If so these must have issues.
 * [ ] **Schedule:** Set and announce the **Feature Freeze** and **Release Date**. Feature freeze should be at least 2 weeks before the release date.
     * Feature Freeze - **_NOT SET_**
@@ -129,6 +129,8 @@ By this stage:
     * [ ] Combined server and OS summary for the forum
 * [ ]  **Release:**
     * [ ] On `build.openflexure.org` copy the image that passed testing from `/raspbian-openflexure/testing/` to `/raspbian-openflexure/v3_pre_release/`.
+    * [ ] Update URLs in manifest to match new location
+    * [ ] Update top level manifest with new images
     * [ ] **OS RELEASE**
         * [ ] Go to the OS Customiser *Releases* page on GitLab and select New Release
         * [ ] Create a new Tag Name in the format `vX.Y.Z` or `vX.Y.Z-(alpha|beta)A`
