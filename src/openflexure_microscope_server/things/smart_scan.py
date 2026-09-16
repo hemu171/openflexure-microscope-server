@@ -242,6 +242,7 @@ class SmartScanThing(OFMThing):
                     "<br>Depending on the number and size of scans, this may be slow, "
                     "and your microscope should not be used during the stitching.'"
                 ),
+                tooltip="Stitch all scans",
             )
         ]
 
