@@ -130,7 +130,7 @@ By this stage:
 * [ ]  **Release:**
     * [ ] On `build.openflexure.org` copy the image that passed testing from `/raspbian-openflexure/testing/` to `/raspbian-openflexure/v3_pre_release/`.
     * [ ] Update URLs in manifest to match new location
-    * [ ] Update top level manifest with new images
+    * [ ] Update top level manifest (at `https://build.openflexure.org/raspbian-openflexure/manifest.json`) with new images
     * [ ] **OS RELEASE**
         * [ ] Go to the OS Customiser *Releases* page on GitLab and select New Release
         * [ ] Create a new Tag Name in the format `vX.Y.Z` or `vX.Y.Z-(alpha|beta)A`
