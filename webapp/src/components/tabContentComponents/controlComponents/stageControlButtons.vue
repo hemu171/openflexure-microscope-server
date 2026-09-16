@@ -56,10 +56,10 @@
         v-if="showFocusControls"
         id="focus-out-button"
         class="uk-button uk-button-primary dpad-btn"
+        :title="'Focus Down'"
         @pointerdown="jog($event, 0, 0, -1)"
         @pointerup="jogStop()"
         @pointercancel="jogStop()"
-        :title="'Focus Down'"
       >
         <span class="material-symbols-outlined sync-icon"> remove </span>
       </button>
@@ -68,10 +68,10 @@
         v-if="showFocusControls"
         id="focus-in-button"
         class="uk-button uk-button-primary dpad-btn"
+        :title="'Focus Up'"
         @pointerdown="jog($event, 0, 0, 1)"
         @pointerup="jogStop()"
         @pointercancel="jogStop()"
-        :title="'Focus Up'"
       >
         <span class="material-symbols-outlined sync-icon"> add </span>
       </button>
