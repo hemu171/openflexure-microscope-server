@@ -1,4 +1,4 @@
-"""Test the the simulated camera.
+"""Test the simulated camera.
 
 This includes both unit tests for functions specific to the simulation camera or
 base camera functionality that is not camera specific, but requires the camera to
