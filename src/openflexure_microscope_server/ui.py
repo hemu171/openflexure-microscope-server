@@ -174,6 +174,9 @@ class ActionButton(BaseModel):
     submit_label: str = "Submit"
     """The label for the action button."""
 
+    tooltip: str | None = None
+    """Tooltip text shown when hovering over the action button."""
+
     can_terminate: bool = True
     """Specify whether the action can be terminated."""
 
