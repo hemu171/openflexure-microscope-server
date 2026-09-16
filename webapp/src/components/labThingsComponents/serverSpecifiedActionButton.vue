@@ -13,6 +13,7 @@
     :modal-progress="actionData.modal_progress"
     :stream-with-modal="actionData.stream_with_modal"
     :is-broken="actionData.broken"
+    :tooltip="actionData.tooltip"
     @task-started="actionStarted"
     @response="actionResponse"
     @error="modalError"
