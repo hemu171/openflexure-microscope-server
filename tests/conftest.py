@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import tempfile
 from collections.abc import Iterable
 from contextlib import contextmanager
@@ -20,6 +21,7 @@ from openflexure_microscope_server.things.smart_scan import (
 from .shared_utils.lt_test_utils import LabThingsTestEnv
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+EXAMPLE_SETTINGS_DIR = os.path.join(THIS_DIR, "assets", "settings")
 REPO_ROOT = os.path.dirname(THIS_DIR)
 SIM_CONFIG = os.path.join(REPO_ROOT, "ofm_config_simulation.json")
 
@@ -47,6 +49,30 @@ def simulation_test_env():
     with LabThingsTestEnv(
         things=config_dict["things"],
         application_config=config_dict["application_config"],
+    ) as env:
+        yield env
+
+
+@pytest.fixture
+def simulation_test_env_cam_cal(tmp_path):
+    """Yield a server with configured for simulation with camera calibrated."""
+    # Load in background detect settings as these are the only camera calibration
+    # for simulation.
+    tmp_dir = str(tmp_path)
+    detector_name = "bg_channel_deviations_luv"
+    setting_fname = "Settings-ChannelDeviationLUV.json"
+    detector_settings_dir = os.path.join(tmp_dir, detector_name)
+    os.mkdir(detector_settings_dir)
+    bg_settings = os.path.join(EXAMPLE_SETTINGS_DIR, detector_name, setting_fname)
+    shutil.copy(bg_settings, detector_settings_dir)
+    # Load config
+    with open(SIM_CONFIG, "r", encoding="utf-8") as f_obj:
+        config_dict = json.load(f_obj)
+    # Creat env with config and settings
+    with LabThingsTestEnv(
+        things=config_dict["things"],
+        application_config=config_dict["application_config"],
+        settings_folder=tmp_dir,
     ) as env:
         yield env
 
