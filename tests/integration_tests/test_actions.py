@@ -101,13 +101,14 @@ def test_capture_as_array(simulation_test_env):
     assert array.shape == (616, 820, 3)
 
 
-def test_camera_stage_mapping_calibration(simulation_test_env):
+def test_camera_stage_mapping_calibration(simulation_test_env_cam_cal):
     """Check that camera stage mapping runs and returns the expected result."""
-    camera = simulation_test_env.get_thing_client("camera")
+    test_env = simulation_test_env_cam_cal
+    camera = test_env.get_thing_client("camera")
     # Remove camera settling time for speed.
     camera.settling_time = 0
-    csm = simulation_test_env.get_thing_client("camera_stage_mapping")
-    stage = simulation_test_env.get_thing_client("stage")
+    csm = test_env.get_thing_client("camera_stage_mapping")
+    stage = test_env.get_thing_client("stage")
 
     # Check it starts uncalibrated
     assert csm.calibration_required

@@ -1,0 +1,9 @@
+{
+    "background_stds": [
+        0.738836710904609,
+        0.3086889840744085,
+        0.5
+    ],
+    "channel_tolerance": 7.0,
+    "min_sample_coverage": 25.0
+}
