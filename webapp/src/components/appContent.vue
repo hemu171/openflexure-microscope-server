@@ -177,7 +177,7 @@ export default {
           title: "Gallery",
           icon: "photo_library",
           component: markRaw(galleryContent),
-          requiredThings: ["smart_scan"],
+          requiredThings: ["gallery"],
           events: {},
         },
       ],
