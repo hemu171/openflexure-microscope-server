@@ -11,10 +11,12 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 import pytest
+from PIL import Image
 
 from labthings_fastapi.testing import create_thing_without_server
 
 from openflexure_microscope_server.things.camera.opencv import OpenCVCamera
+from openflexure_microscope_server.ui import PropertyControl
 
 
 @pytest.fixture
@@ -184,3 +186,121 @@ def test_changing_camera(opencv_camera, mock_utils, mocker):
             opencv_camera.camera_name = "camera0"
         assert opencv_camera.camera_name == "camera1"
         assert opencv_camera._start_streaming.call_count == 3
+
+
+def test_start_streaming(opencv_camera, mock_utils, mocker):
+    """Test start_streaming checks mode and calls stop_streaming."""
+    _mock_find, _mock_ident = (
+        mock_utils  # Unpack so ruff doesn't complain it is unused.
+    )
+
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    mocker.patch.object(cv2.VideoCapture, "read", return_value=(True, frame))
+
+    stop_streaming_spy = mocker.spy(opencv_camera, "_stop_streaming")
+
+    with opencv_camera as _cam:
+        # Started streaming but never stopped
+        assert opencv_camera.stream_active
+        assert stop_streaming_spy.call_count == 0
+
+        # Call with a bad mode, stop_streaming is never called
+        with pytest.raises(ValueError, match="Unknown mode fun"):
+            opencv_camera._start_streaming(mode="fun")
+        assert opencv_camera.stream_active
+        assert stop_streaming_spy.call_count == 0
+
+        # Start streaming it will stop and start again
+        opencv_camera._start_streaming()
+        assert opencv_camera.stream_active
+        assert stop_streaming_spy.call_count == 1
+
+    time.sleep(0.1)
+    # One exit the stream is no longer active and stop was called again
+    assert not opencv_camera.stream_active
+    assert stop_streaming_spy.call_count == 2
+
+
+def test_stop_streaming_on_bad_frame(opencv_camera, mock_utils, mocker, caplog):
+    """Check that if the camera can't get a frame the stream stops."""
+    _mock_find, _mock_ident = (
+        mock_utils  # Unpack so ruff doesn't complain it is unused.
+    )
+
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    mocker.patch.object(
+        cv2.VideoCapture,
+        "read",
+        side_effect=[
+            (True, frame),
+            (True, frame),
+            (True, frame),
+            (True, frame),
+            (True, frame),
+            (False, None),
+        ],
+    )
+
+    with caplog.at_level(logging.WARNING):
+        with opencv_camera as _cam:
+            assert opencv_camera.stream_active
+            time.sleep(0.5)
+            assert not opencv_camera.stream_active
+        assert len(caplog.messages) == 1
+        assert caplog.messages[0] == "Failed to capture frame from camera."
+
+
+def test_discard_frames(opencv_camera, mock_utils, mocker):
+    """Check that discard_frames calls capture_as_array."""
+    _mock_find, _mock_ident = (
+        mock_utils  # Unpack so ruff doesn't complain it is unused.
+    )
+
+    opencv_camera.capture_as_array = mocker.Mock()
+
+    with opencv_camera as _cam:
+        opencv_camera.discard_frames()
+        assert opencv_camera.capture_as_array.call_count == 1
+
+
+def test_capture_array_and_image(opencv_camera, mock_utils, mocker):
+    """Check capture_as_array errors if asked for raw and converts BGR to RGB."""
+    _mock_find, _mock_ident = (
+        mock_utils  # Unpack so ruff doesn't complain it is unused.
+    )
+
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    # Set BGR channels to 1, 2, 3
+    frame[:, :, 0] = 1
+    frame[:, :, 1] = 2
+    frame[:, :, 2] = 3
+    mocker.patch.object(cv2.VideoCapture, "read", return_value=(True, frame))
+
+    with opencv_camera as _cam:
+        with pytest.raises(NotImplementedError):
+            opencv_camera.capture_as_array(raw=True)
+        array = opencv_camera.capture_as_array()
+        # Check OpenCV's BGR array is converted to RGB
+        assert array[0, 0].tolist() == [3, 2, 1]
+
+        # Check this is an PIL image with the same data as the array
+        img = opencv_camera._capture_image()
+        assert isinstance(img, Image.Image)
+        assert np.array_equal(array, np.array(img))
+
+
+def test_settings_ui(opencv_camera, mock_utils):
+    """Check the settings UI returns the expected property control."""
+    mock_find, mock_ident = mock_utils
+    mock_find.return_value = [10, 11]
+    mock_ident.return_value = {"camera1": 10, "camera2": 11}
+
+    with opencv_camera as _cam:
+        ui = opencv_camera.manual_camera_settings
+
+    assert len(ui) == 1
+    assert isinstance(ui[0], PropertyControl)
+    assert ui[0].property_name == "camera_name"
+    assert ui[0].label == "Camera"
+    # Options are a dictionary but the key and value are both the name for each camera
+    assert ui[0].options == {"camera1": "camera1", "camera2": "camera2"}
