@@ -77,7 +77,7 @@ def test_start_and_stop_camera(opencv_camera, mock_utils, mocker):
 
 
 def test_cannot_start_with_no_cameras(opencv_camera, mock_utils):
-    """Test starting and stopping the camera calls correct methods."""
+    """Test that the Thing won't open if there are no cameras."""
     mock_find, mock_ident = mock_utils
     mock_find.return_value = []
     mock_ident.return_value = {}
@@ -104,7 +104,7 @@ STARTING_NAME_CASES = [
         name_when_started="camera1",
         warnings=[],
     ),
-    # If name with a specific camera it is chosen
+    # If a specific camera name is set, it's chosen
     StartingCameraNameTestCase(
         preset_name="camera1",
         name_when_started="camera1",
@@ -115,7 +115,7 @@ STARTING_NAME_CASES = [
         name_when_started="camera2",
         warnings=[],
     ),
-    # If an unavailable camera is loaded in settings, a warning is logged and the first
+    # If an unavailable camera is loaded from settings, a warning is logged and the first
     # camera is used instead
     StartingCameraNameTestCase(
         preset_name="unavailable_camera",
@@ -216,7 +216,7 @@ def test_start_streaming(opencv_camera, mock_utils, mocker):
         assert stop_streaming_spy.call_count == 1
 
     time.sleep(0.1)
-    # One exit the stream is no longer active and stop was called again
+    # On exit, the stream is no longer active and stop was called again
     assert not opencv_camera.stream_active
     assert stop_streaming_spy.call_count == 2
 
@@ -283,7 +283,7 @@ def test_capture_array_and_image(opencv_camera, mock_utils, mocker):
         # Check OpenCV's BGR array is converted to RGB
         assert array[0, 0].tolist() == [3, 2, 1]
 
-        # Check this is an PIL image with the same data as the array
+        # Check this is a PIL image with the same data as the array
         img = opencv_camera._capture_image()
         assert isinstance(img, Image.Image)
         assert np.array_equal(array, np.array(img))
