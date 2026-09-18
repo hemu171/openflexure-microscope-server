@@ -191,6 +191,20 @@ IDENTIFY_CAMERAS_CASES = [
             "Unknown Camera 1": 1,
         },
     ),
+    # Handle multiple identical cameras
+    IdentifyCamerasTestCase(
+        camera_ids=[0, 1, 2],
+        enumerated_cameras=[
+            CameraInfoTestData(index=0, name="C270 HD WEBCAM"),
+            CameraInfoTestData(index=1, name="Other camera"),
+            CameraInfoTestData(index=2, name="C270 HD WEBCAM"),
+        ],
+        expected={
+            "C270 HD WEBCAM": 0,
+            "Other camera": 1,
+            "C270 HD WEBCAM-1": 2,
+        },
+    ),
 ]
 
 
@@ -214,19 +228,30 @@ class IdentifyCamerasV4L2TestCase:
 
 
 IDENTIFY_CAMERAS_V4L2_CASES = [
+    # 1 camera
     IdentifyCamerasV4L2TestCase(
         camera_ids=[0],
-        camera_names=["Logitech C270"],
+        camera_names=["C270 HD WEBCAM"],
         expected={
-            "Logitech C270": 0,
+            "C270 HD WEBCAM": 0,
         },
     ),
+    # 2 cameras
     IdentifyCamerasV4L2TestCase(
         camera_ids=[0, 1],
         camera_names=["Front Camera", "Rear Camera"],
         expected={
             "Front Camera": 0,
             "Rear Camera": 1,
+        },
+    ),
+    # 2 identical cameras
+    IdentifyCamerasV4L2TestCase(
+        camera_ids=[0, 1],
+        camera_names=["C270 HD WEBCAM", "C270 HD WEBCAM"],
+        expected={
+            "C270 HD WEBCAM": 0,
+            "C270 HD WEBCAM-1": 1,
         },
     ),
 ]

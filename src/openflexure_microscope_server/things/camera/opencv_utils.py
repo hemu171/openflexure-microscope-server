@@ -76,5 +76,28 @@ def identify_cameras(camera_ids: list[int]) -> dict[str, int]:
             "dependencies."
         )
 
-    # Swap order for return
-    return {name: cam_id for cam_id, name in name_dict.items()}
+    return _swap_cam_name_to_key(name_dict)
+
+
+def _swap_cam_name_to_key(input_dict: dict[int, str]) -> dict[str, int]:
+    """Create dictionary where the name is the key.
+
+    This ensures that two cameras with the same name do not overwrite each other by
+    adding a number to duplicates.
+
+    :param input_dict: Dictionary of camera number -> camera name
+
+    :return: Dictionary of camera name -> camera number
+    """
+    return_dict: dict[str, int] = {}
+    for cam_id, name in input_dict.items():
+        added = False
+        n = 0
+        while not added:
+            key_name = name if n == 0 else f"{name}-{n}"
+            if key_name in return_dict:
+                n += 1
+            else:
+                return_dict[key_name] = cam_id
+                added = True
+    return return_dict
