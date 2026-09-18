@@ -86,9 +86,16 @@ class OpenCVCamera(BaseCamera):
             self._camera_name = value
             # Return so we don't try to start the stream
             return
-        self._camera_name = value
+
         if value not in self.cameras:
             raise ValueError(f"{value} is not a valid camera name.")
+
+        # Already matches
+        if self._camera_name == value:
+            return
+
+        # Camera name is valid and new. update and restart streaming.
+        self._camera_name = value
         self._start_streaming()
 
     def _start_streaming(self, mode: str = "default") -> None:
