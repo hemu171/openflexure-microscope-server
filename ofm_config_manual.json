@@ -1,7 +1,8 @@
 {
     "things": {
         "camera": "openflexure_microscope_server.things.camera.opencv:OpenCVCamera",
-        "system": "openflexure_microscope_server.things.system:OpenFlexureSystem"
+        "system": "openflexure_microscope_server.things.system:OpenFlexureSystem",
+        "gallery": "openflexure_microscope_server.things.gallery.GalleryThing"
     },
     "settings_folder": "./openflexure/settings/",
     "api_prefix": "/api/v3",
