@@ -1,4 +1,4 @@
-"""Test the OpenCV uitilities for setting up the camera perform the expected logic.
+"""Test the OpenCV utilities for setting up the camera perform the expected logic.
 
 This is tested without connecting to cameras.
 """
