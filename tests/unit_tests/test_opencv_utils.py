@@ -22,9 +22,9 @@ def import_module_fresh(
 
     :return: The imported module.
     """
-    # Remove any existing copy of th emodule
+    # Remove any existing copy of the module
     sys.modules.pop(module_name, None)
-    # Import thhe module
+    # Import the module
     return importlib.import_module(module_name)
 
 
@@ -47,7 +47,7 @@ def opencv_utils():
     ],
 )
 def test_backend_is_set_from_platform(mocker, platform, expected_backend):
-    """Check the expected back end is set for each platform."""
+    """Check the expected backend is set for each platform."""
     mocker.patch.object(sys, "platform", platform)
 
     module = import_module_fresh(MODULE)
