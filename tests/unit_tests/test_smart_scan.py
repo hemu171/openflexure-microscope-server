@@ -17,6 +17,7 @@ import logging
 import os
 import tempfile
 from collections.abc import Callable, Iterable
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
@@ -30,11 +31,15 @@ from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
 from openflexure_microscope_server import ui
-from openflexure_microscope_server.scan_directories import ScanGalleryDBEngine
+from openflexure_microscope_server.scan_directories import (
+    ScanDirectory,
+    ScanGalleryDBEngine,
+)
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
 from openflexure_microscope_server.things.smart_scan import (
     ActiveScanData,
+    LiveScanDetails,
     ScanNotRunningError,
     SmartScanThing,
 )
@@ -345,6 +350,38 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
         assert mock_raise_if_cancelled.call_count == 4
 
 
+def test_get_scan_dir(entered_smart_scan_thing):
+    """Check getting the scan dir returns a ScanDirectory only if the dir exists."""
+    smart_scan_thing = entered_smart_scan_thing
+
+    # Error raised if the directory doesn't exist.
+    with pytest.raises(FileNotFoundError):
+        smart_scan_thing._get_scan_dir("foo")
+
+    # Make a directory in the smart scan data dir
+    os.makedirs(os.path.join(smart_scan_thing.data_dir, "foo"))
+    # Now _get_scan_dir doesn't error
+    scan_dir = smart_scan_thing._get_scan_dir("foo")
+    assert isinstance(scan_dir, ScanDirectory)
+    assert scan_dir.name == "foo"
+
+
+def test_workflows_found(simulation_test_env):
+    """Check all workflow in the simulation test env are found."""
+    env = simulation_test_env
+    thing = env.get_thing_by_type(SmartScanThing)
+    assert thing.all_workflow_names == [
+        "histo_scan_workflow",
+        "snake_workflow",
+        "raster_workflow",
+    ]
+    assert thing.workflow_display_names == {
+        "histo_scan_workflow": "Histo Scan",
+        "snake_workflow": "Snake Scan",
+        "raster_workflow": "Raster Scan",
+    }
+
+
 def _run_only_outer_scan(
     smart_scan_thing, mocker, adjust_initial_state: Optional[Callable] = None
 ):
@@ -443,6 +480,74 @@ def _expected_scan_data():
         "workflow_settings": MockWorkflowSettingModel(),
     }
     return ActiveScanData(start_time=datetime.now(), **expected_dict)
+
+
+def test_live_scan_details(entered_smart_scan_thing, mocker):
+    """Check the expected live scan details are returned."""
+    smart_scan_thing = entered_smart_scan_thing
+    # Starts as None
+    assert smart_scan_thing.latest_scan_live_details is None
+
+    # Create a LiveScanDetails object
+    details = LiveScanDetails(name=MOCK_SCAN_NAME)
+
+    # check that the 3 attrs we expect to change start as expected
+    assert details.image_count == 0
+    assert details.duration_seconds is None
+    assert details.stitch_timestamp is None
+
+    # Make an unchanging copy
+    original_details = deepcopy(details)
+
+    # And set to private attr
+    smart_scan_thing._latest_scan_live_details = details
+    # It should be returned unchanged if there is no scan data
+    details_read = smart_scan_thing.latest_scan_live_details
+    assert details_read is details
+    assert details_read == original_details
+
+    # Set some scan data
+    smart_scan_thing._scan_data = _expected_scan_data()
+    # And set an image count
+    smart_scan_thing._scan_data.image_count = 12
+
+    # Read details again
+    details_read = smart_scan_thing.latest_scan_live_details
+
+    # Check that the image count is set as expected
+    assert details_read.image_count == 12
+    # check there is a time that is greater than 0s
+    assert details_read.duration_seconds > 0
+    # Check nothing else changed by only setting the values we know
+    current_details = deepcopy(original_details)
+    current_details.image_count = 12
+    current_details.duration_seconds = details_read.duration_seconds
+    assert details_read == current_details
+
+    # Finally mock the preview stitch time for the last parameter that can change
+    mocker.patch.object(
+        type(smart_scan_thing),
+        "latest_preview_stitch_time",
+        mocker.PropertyMock(return_value=123),
+        create=True,
+    )
+    # And increase the image count
+    smart_scan_thing._scan_data.image_count = 14
+
+    # Read details one last time
+    details_read = smart_scan_thing.latest_scan_live_details
+
+    assert details_read.image_count == 14
+    # check the time increased
+    assert details_read.duration_seconds > current_details.duration_seconds
+    # The timestamp is the mocked value
+    assert details_read.stitch_timestamp == 123
+    # Again, check that nothing else changed by only setting the values we know
+    current_details = deepcopy(original_details)
+    current_details.image_count = 14
+    current_details.duration_seconds = details_read.duration_seconds
+    current_details.stitch_timestamp = 123
+    assert details_read == current_details
 
 
 @pytest.fixture
