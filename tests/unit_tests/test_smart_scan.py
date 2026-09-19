@@ -15,6 +15,7 @@ be tested for matching signatures with dynamically generated clients.
 
 import logging
 import os
+import re
 import tempfile
 from collections.abc import Iterable
 from copy import deepcopy
@@ -382,8 +383,8 @@ def test_workflows_found(simulation_test_env):
     }
 
 
-MOCK_SCAN_NAME = "test_name_0001"
-MOCK_SCAN_DIR = "scans/test_name_0001/images/"
+MOCK_SCAN_NAME = "testcase_id_0001"
+MOCK_SCAN_DIR = "scans/testcase_id_0001/images/"
 MOCK_START_POS = {"x": 123, "y": 456, "z": 789}
 
 
@@ -822,125 +823,113 @@ def scan_thing_mocked_for_run_scan(scan_thing_mocked_for_scan_data, mocker):
     return scan_thing
 
 
-def check_run_scan(scan_thing, caplog, expected_exception=None):
-    """Run _run_scan with a mocked scan_thing, capture logs and call counts.
+@dataclass
+class RunScanTestCase:
+    """The expected behaviour when running run scan with main loop mocked."""
 
-    This can be used to check how run_scan executes in different exit modes.
-    A separate tests is above for scan completing with no exception.
+    testcase_id: str
+    expected_exception: Optional[type[Exception]]
+    expected_scan_result: str
+    expected_log_levels: list[int]
+    cam_change_streaming_mode_calls: int
+    main_scan_loop_calls: int
+    return_to_start_calls: int
+    perform_final_stitch_calls: int
+    save_scan_data_calls: int
 
-    :returns: a tuple of:
 
-        * The final result as reported in scan_data
-        * The logging records
-        * a dictionary of call counts
-    """
-    if expected_exception is None:
-        with caplog.at_level(logging.WARNING):
+RUN_SCAN_TEST_CASES = [
+    RunScanTestCase(
+        testcase_id="scan completes successfully",
+        expected_exception=None,
+        expected_scan_result=r"^success$",
+        expected_log_levels=[],
+        cam_change_streaming_mode_calls=2,
+        main_scan_loop_calls=1,
+        return_to_start_calls=1,
+        perform_final_stitch_calls=1,
+        save_scan_data_calls=2,
+    ),
+    RunScanTestCase(
+        testcase_id="main loop raises FileNotFoundError",
+        expected_exception=FileNotFoundError,
+        expected_scan_result=r"^FileNotFoundError: .*$",
+        expected_log_levels=[logging.ERROR],
+        cam_change_streaming_mode_calls=2,
+        main_scan_loop_calls=1,
+        return_to_start_calls=0,
+        perform_final_stitch_calls=0,
+        save_scan_data_calls=2,
+    ),
+    RunScanTestCase(
+        testcase_id="scan is cancelled",
+        expected_exception=InvocationCancelledError,
+        expected_scan_result=r"^cancelled by user$",
+        expected_log_levels=[],
+        cam_change_streaming_mode_calls=2,
+        main_scan_loop_calls=1,
+        return_to_start_calls=1,
+        perform_final_stitch_calls=0,
+        save_scan_data_calls=2,
+    ),
+    RunScanTestCase(
+        testcase_id="disk fills up",
+        expected_exception=NotEnoughFreeSpaceError,
+        expected_scan_result=r"^NotEnoughFreeSpaceError: .*$",
+        expected_log_levels=[logging.ERROR],
+        cam_change_streaming_mode_calls=2,
+        main_scan_loop_calls=1,
+        return_to_start_calls=0,
+        perform_final_stitch_calls=0,
+        save_scan_data_calls=2,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "testcase",
+    RUN_SCAN_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
+def test_run_scan(testcase, scan_thing_mocked_for_run_scan, caplog, mocker):
+    """Check _run_scan behaviour against each testcase."""
+    scan_thing = scan_thing_mocked_for_run_scan
+
+    if testcase.expected_exception is not None:
+        mocker.patch.object(
+            scan_thing,
+            "_main_scan_loop",
+            side_effect=testcase.expected_exception("mocked"),
+        )
+
+    with caplog.at_level(logging.WARNING):
+        if testcase.expected_exception is None:
             scan_thing._scan_data = scan_thing._run_scan(scan_thing._workflow)
-    else:
-        with pytest.raises(expected_exception), caplog.at_level(logging.WARNING):
-            scan_thing._scan_data = scan_thing._run_scan(scan_thing._workflow)
-    # The preview stitcher object should still exist. And images dir should be set.
+        else:
+            with pytest.raises(testcase.expected_exception):
+                scan_thing._scan_data = scan_thing._run_scan(scan_thing._workflow)
+
+    # The preview stitcher object should still exist and the images dir should be set.
     assert scan_thing._preview_stitcher.images_dir == MOCK_SCAN_DIR
 
     final_scan_data = scan_thing._ongoing_scan.save_scan_data.call_args[0][0]
-    calls = {
-        "cam_change_streaming_mode_calls": scan_thing._cam.change_streaming_mode.call_count,
-        "main_scan_loop_calls": scan_thing._main_scan_loop.call_count,
-        "return_to_start_calls": scan_thing._return_to_starting_position.call_count,
-        "perform_final_stitch_calls": scan_thing._perform_final_stitch.call_count,
-        "save_scan_data_calls": scan_thing._ongoing_scan.save_scan_data.call_count,
-    }
-    return final_scan_data.scan_result, caplog.records, calls
 
+    assert re.fullmatch(testcase.expected_scan_result, final_scan_data.scan_result)
 
-def test_run_scan(scan_thing_mocked_for_run_scan, caplog):
-    """Run _save_final_scan_data, check save is called with final results in ActiveScanData."""
-    result, logs, calls = check_run_scan(scan_thing_mocked_for_run_scan, caplog)
+    # Use strict = True so an error is raised if the number of logs is wrong.
+    for record, level in zip(caplog.records, testcase.expected_log_levels, strict=True):
+        assert record.levelno == level
 
-    assert result == "success"
-    assert len(logs) == 0
-
-    expected_calls_numbers = {
-        "cam_change_streaming_mode_calls": 2,
-        "main_scan_loop_calls": 1,
-        "return_to_start_calls": 1,
-        "perform_final_stitch_calls": 1,
-        "save_scan_data_calls": 2,
-    }
-    assert calls == expected_calls_numbers
-
-
-def test_run_scan_err_in_main_loop(scan_thing_mocked_for_run_scan, caplog, mocker):
-    """Check correct methods called if main_loop errors."""
-    scan_thing = scan_thing_mocked_for_run_scan
-    mocker.patch.object(
-        scan_thing, "_main_scan_loop", side_effect=FileNotFoundError("mocked")
+    assert scan_thing._cam.change_streaming_mode.call_count == (
+        testcase.cam_change_streaming_mode_calls
     )
-
-    result, logs, calls = check_run_scan(scan_thing, caplog, FileNotFoundError)
-
-    assert result.startswith("FileNotFoundError:")
-    assert len(logs) == 1
-    assert logs[0].levelno == logging.ERROR
-
-    # Main loop not run, nor are return to start, final stitch, or purging of empty
-    # scans. Save scan data is still called twice
-    expected_calls_numbers = {
-        "cam_change_streaming_mode_calls": 2,
-        "main_scan_loop_calls": 1,
-        "return_to_start_calls": 0,
-        "perform_final_stitch_calls": 0,
-        "save_scan_data_calls": 2,
-    }
-    assert calls == expected_calls_numbers
-
-
-def test_run_scan_cancelled(scan_thing_mocked_for_run_scan, caplog, mocker):
-    """Check correct methods called scan is cancelled."""
-    scan_thing = scan_thing_mocked_for_run_scan
-    mocker.patch.object(
-        scan_thing, "_main_scan_loop", side_effect=InvocationCancelledError()
+    assert scan_thing._main_scan_loop.call_count == testcase.main_scan_loop_calls
+    assert scan_thing._return_to_starting_position.call_count == (
+        testcase.return_to_start_calls
     )
-
-    result, logs, calls = check_run_scan(scan_thing, caplog, InvocationCancelledError)
-
-    assert result == "cancelled by user"
-    # No logs at warning level.
-    assert len(logs) == 0
-
-    # Main loop not run, nor are return to start, final stitch, or purging of empty
-    # scans. Save scan data is still called twice
-    expected_calls_numbers = {
-        "cam_change_streaming_mode_calls": 2,
-        "main_scan_loop_calls": 1,
-        "return_to_start_calls": 1,
-        "perform_final_stitch_calls": 0,
-        "save_scan_data_calls": 2,
-    }
-    assert calls == expected_calls_numbers
-
-
-def test_run_scan_fill_disk(scan_thing_mocked_for_run_scan, caplog, mocker):
-    """Check correct methods called if disk fills up."""
-    scan_thing = scan_thing_mocked_for_run_scan
-    mocker.patch.object(
-        scan_thing, "_main_scan_loop", side_effect=NotEnoughFreeSpaceError()
+    assert scan_thing._perform_final_stitch.call_count == (
+        testcase.perform_final_stitch_calls
     )
-
-    result, logs, calls = check_run_scan(scan_thing, caplog, NotEnoughFreeSpaceError)
-
-    assert result.startswith("NotEnoughFreeSpaceError:")
-    assert len(logs) == 1
-    assert logs[0].levelno == logging.ERROR
-
-    # Main loop not run, nor are return to start, final stitch, or purging of empty
-    # scans. Save scan data is still called twice
-    expected_calls_numbers = {
-        "cam_change_streaming_mode_calls": 2,
-        "main_scan_loop_calls": 1,
-        "return_to_start_calls": 0,
-        "perform_final_stitch_calls": 0,
-        "save_scan_data_calls": 2,
-    }
-    assert calls == expected_calls_numbers
+    assert scan_thing._ongoing_scan.save_scan_data.call_count == (
+        testcase.save_scan_data_calls
+    )
