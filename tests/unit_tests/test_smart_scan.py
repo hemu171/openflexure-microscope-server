@@ -15,7 +15,6 @@ be tested for matching signatures with dynamically generated clients.
 
 import logging
 import os
-import shutil
 import tempfile
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -41,16 +40,6 @@ from openflexure_microscope_server.things.smart_scan import (
 )
 from openflexure_microscope_server.utilities import NotEnoughFreeSpaceError
 
-# Use our own dir in the root temp dir not a dynamically generated one so we
-# have some control of when it is deleted
-SCAN_DIR = os.path.join(tempfile.gettempdir(), "smartscanthing")
-
-
-def _clear_scan_dir() -> None:
-    """Delete the scan dir."""
-    if os.path.exists(SCAN_DIR):
-        shutil.rmtree(SCAN_DIR)
-
 
 @pytest.fixture
 def entered_smart_scan_thing(smart_scan_thing):
@@ -58,7 +47,6 @@ def entered_smart_scan_thing(smart_scan_thing):
 
     This will make a scan directory manager. This fixture also clears the scan dir
     """
-    _clear_scan_dir()
     with smart_scan_thing:
         yield smart_scan_thing
 
@@ -94,7 +82,7 @@ def test_initial_properties(entered_smart_scan_thing):
     """
     smart_scan_thing = entered_smart_scan_thing
     assert isinstance(smart_scan_thing._gallery_db_engine, ScanGalleryDBEngine)
-    assert smart_scan_thing._gallery_db_engine._data_dir == SCAN_DIR
+    assert smart_scan_thing._gallery_db_engine._data_dir == smart_scan_thing.data_dir
     assert smart_scan_thing.latest_scan_live_details is None
 
 
@@ -267,9 +255,10 @@ def test_inaccessible_scan_methods(smart_scan_thing):
 def test_private_delete_scan(entered_smart_scan_thing, caplog):
     """Test the private _delete_scan method deletes directories or warns if it can't."""
     smart_scan_thing = entered_smart_scan_thing
+    scan_dir = smart_scan_thing.data_dir
     with caplog.at_level(logging.INFO):
         fake_scan_name = "fake_scan_0001"
-        fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
+        fake_scan_path = os.path.join(scan_dir, fake_scan_name)
 
         # Attempt to delete the fake scan. Expect it to fail and provide a warning
         deleted = smart_scan_thing._delete_scan(fake_scan_name)
@@ -293,9 +282,10 @@ def test_private_delete_scan(entered_smart_scan_thing, caplog):
 def test_public_delete_scan(entered_smart_scan_thing, caplog):
     """Test the delete_scan API call deletes directories or warns if it can't."""
     smart_scan_thing = entered_smart_scan_thing
+    scan_dir = smart_scan_thing.data_dir
     with caplog.at_level(logging.INFO):
         fake_scan_name = "fake_scan_0001"
-        fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
+        fake_scan_path = os.path.join(scan_dir, fake_scan_name)
 
         # Attempt to delete the fake scan. Expect it to fail
     with pytest.raises(HTTPException) as exc_info:
@@ -325,6 +315,7 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
         "openflexure_microscope_server.things.smart_scan.lt.raise_if_cancelled",
     )
     smart_scan_thing = entered_smart_scan_thing
+    scan_dir = smart_scan_thing.data_dir
     with caplog.at_level(logging.INFO):
         fake_scan_names = [
             "fake_scan_0001",
@@ -333,7 +324,7 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
             "fake_scan_0004",
         ]
         for fake_scan_name in fake_scan_names:
-            fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
+            fake_scan_path = os.path.join(scan_dir, fake_scan_name)
             os.makedirs(fake_scan_path)
             assert os.path.exists(fake_scan_path)
 
@@ -343,7 +334,7 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
         # Now delete them all
         smart_scan_thing.delete_all_gallery_items()
         for fake_scan_name in fake_scan_names:
-            fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
+            fake_scan_path = os.path.join(scan_dir, fake_scan_name)
             assert not os.path.exists(fake_scan_path)
         # One log generated per scan deleted
         assert len(caplog.records) == 4
