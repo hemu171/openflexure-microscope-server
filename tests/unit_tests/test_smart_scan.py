@@ -431,6 +431,7 @@ def test_scan_will_not_start_if_locked(entered_smart_scan_thing):
 class ScanSetupTeardownTestCase:
     """The information needed to test starting up a scan and cleaning up afterwards."""
 
+    testcase_id: str
     workflow_check_exception: Optional[Exception]
     run_scan_exception: Optional[Exception]
     scan_data_set_by_run: Optional[ActiveScanData]
@@ -449,8 +450,8 @@ EXAMPLE_SCAN_DATA_W_1_IMG = _expected_scan_data(image_count=1)
 EXAMPLE_SCAN_DATA_W_10_IMGS = _expected_scan_data(image_count=10)
 
 SCAN_SETUP_TEARDOWN_TEST_CASES = [
-    # Failed to setup scan, no log is written.
     ScanSetupTeardownTestCase(
+        testcase_id="Failed to setup scan, no log is written.",
         workflow_check_exception=RuntimeError,
         run_scan_exception=None,
         scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
@@ -458,8 +459,8 @@ SCAN_SETUP_TEARDOWN_TEST_CASES = [
         scan_log_writes=0,  # No directory created, so no log written
         uncaught_exception_type=RuntimeError,
     ),
-    # Normal working scan
     ScanSetupTeardownTestCase(
+        testcase_id="Normal working scan",
         workflow_check_exception=None,
         run_scan_exception=None,
         scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
@@ -467,8 +468,8 @@ SCAN_SETUP_TEARDOWN_TEST_CASES = [
         scan_log_writes=1,  # Once at end, all others would be in run_scan
         uncaught_exception_type=None,
     ),
-    # Normal working scan that was cancelled during running
     ScanSetupTeardownTestCase(
+        testcase_id="Normal working scan that was cancelled during running",
         workflow_check_exception=None,
         run_scan_exception=InvocationCancelledError,
         scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
@@ -476,8 +477,8 @@ SCAN_SETUP_TEARDOWN_TEST_CASES = [
         scan_log_writes=1,  # Once at end, all others would be in run_scan
         uncaught_exception_type=InvocationCancelledError,
     ),
-    # Normal working scan that was cancelledbefore scan data set
     ScanSetupTeardownTestCase(
+        testcase_id="Normal working scan that was cancelledbefore scan data set",
         workflow_check_exception=None,
         run_scan_exception=InvocationCancelledError,
         scan_data_set_by_run=None,
@@ -485,8 +486,8 @@ SCAN_SETUP_TEARDOWN_TEST_CASES = [
         scan_log_writes=1,  # Once error handling, all others in log_scan
         uncaught_exception_type=InvocationCancelledError,
     ),
-    # Scan has runtime error after scan data is created
     ScanSetupTeardownTestCase(
+        testcase_id="Scan has runtime error after scan data is created",
         workflow_check_exception=None,
         run_scan_exception=RuntimeError,
         scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
@@ -495,8 +496,8 @@ SCAN_SETUP_TEARDOWN_TEST_CASES = [
         uncaught_exception_type=RuntimeError,
         return_to_start_called=True,  # The only time this is true
     ),
-    # Scan has runtime error before scan data is created
     ScanSetupTeardownTestCase(
+        testcase_id="Scan has runtime error before scan data is created",
         workflow_check_exception=None,
         run_scan_exception=RuntimeError,
         scan_data_set_by_run=None,
@@ -507,7 +508,11 @@ SCAN_SETUP_TEARDOWN_TEST_CASES = [
 ]
 
 
-@pytest.mark.parametrize("testcase", SCAN_SETUP_TEARDOWN_TEST_CASES)
+@pytest.mark.parametrize(
+    "testcase",
+    SCAN_SETUP_TEARDOWN_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
 def test_scan_setup_and_teardown(
     testcase,
     entered_smart_scan_thing,
@@ -656,6 +661,7 @@ def test_live_scan_details(entered_smart_scan_thing, mocker):
 class FinalDetailsAndDBTestCase:
     """The information needed to test starting up a scan and cleaning up afterwards."""
 
+    testcase_id: str
     starting_live_scan_details: Optional[LiveScanDetails]
     scan_data: Optional[ActiveScanData]
     preview_stitcher_created: bool
@@ -668,6 +674,7 @@ class FinalDetailsAndDBTestCase:
 FINAL_DETAILS_AND_DB_TEST_CASES = [
     # A scan that stopped before anything was set
     FinalDetailsAndDBTestCase(
+        testcase_id="A scan that stopped before anything was set",
         starting_live_scan_details=None,
         scan_data=None,
         preview_stitcher_created=False,
@@ -675,8 +682,8 @@ FINAL_DETAILS_AND_DB_TEST_CASES = [
         final_duration_set=False,
         added_to_db=False,
     ),
-    # A scan that stopped after 1 image
     FinalDetailsAndDBTestCase(
+        testcase_id="A scan that stopped after 1 image",
         starting_live_scan_details=LiveScanDetails(name="foo"),
         scan_data=deepcopy(EXAMPLE_SCAN_DATA_W_1_IMG),
         preview_stitcher_created=False,
@@ -686,8 +693,8 @@ FINAL_DETAILS_AND_DB_TEST_CASES = [
         final_duration_set=True,
         added_to_db=True,
     ),
-    # A scan that stopped after 10 images
     FinalDetailsAndDBTestCase(
+        testcase_id="A scan that stopped after 10 images",
         starting_live_scan_details=LiveScanDetails(name="foo"),
         scan_data=deepcopy(EXAMPLE_SCAN_DATA_W_10_IMGS),
         preview_stitcher_created=True,
@@ -704,7 +711,11 @@ FINAL_DETAILS_AND_DB_TEST_CASES = [
 ]
 
 
-@pytest.mark.parametrize("testcase", FINAL_DETAILS_AND_DB_TEST_CASES)
+@pytest.mark.parametrize(
+    "testcase",
+    FINAL_DETAILS_AND_DB_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
 def test_final_details_and_add_to_db(testcase, entered_smart_scan_thing, mocker):
     """Check adding final details and adding to database logic matches each testcase."""
     smart_scan_thing = entered_smart_scan_thing
