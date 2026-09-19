@@ -30,6 +30,7 @@ from pydantic import BaseModel, ValidationError
 from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
+from openflexure_microscope_server import ui
 from openflexure_microscope_server.scan_directories import ScanGalleryDBEngine
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
@@ -218,6 +219,31 @@ def test_setting_workflows(caplog, mocker):
         assert len(caplog.records) == 2  # No extra logs
         assert smart_scan_thing._workflow_name == "bar"
         assert smart_scan_thing._workflow is workflows["bar"]
+
+
+def test_gallery_db_error_if_unstarted(smart_scan_thing):
+    """Check error raised if accessing gallery engine before server starts."""
+    # Errors if unstarted:
+    with pytest.raises(RuntimeError, match="Gallery engine has not been created yet."):
+        smart_scan_thing.gallery_db_engine
+    # Enter the thing, simulating the server starting:
+    with smart_scan_thing:
+        assert isinstance(smart_scan_thing.gallery_db_engine, ScanGalleryDBEngine)
+
+
+def test_gallery_bulk_actions(smart_scan_thing):
+    """Check the only gallery bulk action is stitch all scans."""
+    action_buttons = smart_scan_thing.get_gallery_bulk_actions()
+    assert len(action_buttons) == 1
+    button = action_buttons[0]
+    assert isinstance(button, ui.ActionButton)
+    assert button.thing == smart_scan_thing.name
+    assert button.action == "stitch_all_scans"
+    assert button.submit_label == "Stitch All Unstitched Scans"
+    assert button.can_terminate
+    assert not button.button_primary
+    assert button.modal_progress
+    assert button.requires_confirmation
 
 
 def test_inaccessible_scan_methods(smart_scan_thing):
