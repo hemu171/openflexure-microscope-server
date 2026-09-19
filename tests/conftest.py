@@ -5,7 +5,6 @@ import logging
 import os
 import re
 import shutil
-import tempfile
 from collections.abc import Iterable
 from contextlib import contextmanager
 from typing import Optional
@@ -154,16 +153,14 @@ def mock_picam_thing(mocker):
 
 
 @pytest.fixture
-def smart_scan_thing(mocker):
+def smart_scan_thing(mocker, tmp_path):
     """Return a smart scan thing as a fixture."""
     thing = create_thing_without_server(
         SmartScanThing,
         default_workflow="mock-_all_workflows",
         mock_all_slots=True,
     )
-    mock_app_config = mocker.PropertyMock(
-        return_value={"data_folder": tempfile.gettempdir()}
-    )
+    mock_app_config = mocker.PropertyMock(return_value={"data_folder": str(tmp_path)})
     mocker.patch.object(
         type(thing._thing_server_interface), "application_config", mock_app_config
     )
