@@ -396,7 +396,7 @@ class MockWorkflowSettingModel(BaseModel):
     dy: int = 456
 
 
-def _expected_scan_data():
+def _expected_scan_data(image_count=0):
     """Return the expected ActiveScanData object for a SmartScan with default properties."""
     expected_dict = {
         "scan_name": MOCK_SCAN_NAME,
@@ -410,7 +410,9 @@ def _expected_scan_data():
         "workflow": "Mock",
         "workflow_settings": MockWorkflowSettingModel(),
     }
-    return ActiveScanData(start_time=datetime.now(), **expected_dict)
+    return ActiveScanData(
+        start_time=datetime.now(), image_count=image_count, **expected_dict
+    )
 
 
 def test_scan_will_not_start_if_locked(entered_smart_scan_thing):
@@ -442,6 +444,8 @@ class ScanSetupTeardownTestCase:
 
 
 EXAMPLE_SCAN_DATA = _expected_scan_data()
+EXAMPLE_SCAN_DATA_W_1_IMG = _expected_scan_data(image_count=1)
+EXAMPLE_SCAN_DATA_W_10_IMGS = _expected_scan_data(image_count=10)
 
 SCAN_SETUP_TEARDOWN_TEST_CASES = [
     # Failed to setup scan, no log is written.
@@ -645,6 +649,104 @@ def test_live_scan_details(entered_smart_scan_thing, mocker):
     current_details.duration_seconds = details_read.duration_seconds
     current_details.stitch_timestamp = 123
     assert details_read == current_details
+
+
+@dataclass
+class FinalDetailsAndDBTestCase:
+    """The information needed to test starting up a scan and cleaning up afterwards."""
+
+    starting_live_scan_details: Optional[LiveScanDetails]
+    scan_data: Optional[ActiveScanData]
+    preview_stitcher_created: bool
+    final_live_scan_details: Optional[LiveScanDetails]
+    """Note duration is always mocked to 123 on the final update in the test."""
+    final_duration_set: bool
+    added_to_db: bool
+
+
+FINAL_DETAILS_AND_DB_TEST_CASES = [
+    # A scan that stopped before anything was set
+    FinalDetailsAndDBTestCase(
+        starting_live_scan_details=None,
+        scan_data=None,
+        preview_stitcher_created=False,
+        final_live_scan_details=None,
+        final_duration_set=False,
+        added_to_db=False,
+    ),
+    # A scan that stopped after 1 image
+    FinalDetailsAndDBTestCase(
+        starting_live_scan_details=LiveScanDetails(name="foo"),
+        scan_data=deepcopy(EXAMPLE_SCAN_DATA_W_1_IMG),
+        preview_stitcher_created=False,
+        final_live_scan_details=LiveScanDetails(
+            name="foo", image_count=1, scan_phase="Complete", duration_seconds=123
+        ),
+        final_duration_set=True,
+        added_to_db=True,
+    ),
+    # A scan that stopped after 10 images
+    FinalDetailsAndDBTestCase(
+        starting_live_scan_details=LiveScanDetails(name="foo"),
+        scan_data=deepcopy(EXAMPLE_SCAN_DATA_W_10_IMGS),
+        preview_stitcher_created=True,
+        final_live_scan_details=LiveScanDetails(
+            name="foo",
+            image_count=10,
+            scan_phase="Complete",
+            duration_seconds=123,
+            stitch_timestamp=456,
+        ),
+        final_duration_set=True,
+        added_to_db=True,
+    ),
+]
+
+
+@pytest.mark.parametrize("testcase", FINAL_DETAILS_AND_DB_TEST_CASES)
+def test_final_details_and_add_to_db(testcase, entered_smart_scan_thing, mocker):
+    """Check adding final details and adding to database logic matches each testcase."""
+    smart_scan_thing = entered_smart_scan_thing
+
+    # Set initial values
+    smart_scan_thing._latest_scan_live_details = testcase.starting_live_scan_details
+    smart_scan_thing._scan_data = testcase.scan_data
+    smart_scan_thing._preview_stitcher = (
+        mocker.Mock() if testcase.preview_stitcher_created else None
+    )
+
+    # And mock the duration update so it can be tested if it runs easily.
+    def mock_update_duration(self, _start_time):
+        """Mock the duration_update."""
+        self.duration_seconds = 123
+
+    duration_mock = mocker.patch.object(
+        LiveScanDetails,
+        "update_duration",
+        side_effect=mock_update_duration,
+        autospec=True,
+    )
+    # And mock the preview stitch time
+    mocker.patch.object(
+        type(smart_scan_thing),
+        "latest_preview_stitch_time",
+        mocker.PropertyMock(return_value=456),
+        create=True,
+    )
+
+    # Also mock adding to the database
+    add_mock = mocker.patch.object(smart_scan_thing.gallery_db_engine, "add")
+
+    smart_scan_thing._set_final_details_add_to_db()
+
+    assert duration_mock.call_count == int(testcase.final_duration_set)
+    assert add_mock.call_count == int(testcase.added_to_db)
+
+    expected_details = deepcopy(testcase.final_live_scan_details)
+    if testcase.final_duration_set:
+        assert smart_scan_thing._latest_scan_live_details.duration_seconds == 123
+
+    assert smart_scan_thing._latest_scan_live_details == expected_details
 
 
 @pytest.fixture
