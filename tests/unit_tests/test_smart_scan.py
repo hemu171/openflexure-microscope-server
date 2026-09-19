@@ -812,6 +812,9 @@ def scan_thing_mocked_for_run_scan(scan_thing_mocked_for_scan_data, mocker):
     mocker.patch.object(scan_thing, "_main_scan_loop")
     mocker.patch.object(scan_thing, "_return_to_starting_position")
     mocker.patch.object(scan_thing, "_perform_final_stitch")
+    scan_thing._latest_scan_live_details = LiveScanDetails(
+        name=scan_thing.ongoing_scan.name
+    )
 
     return scan_thing
 
