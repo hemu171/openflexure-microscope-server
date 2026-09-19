@@ -84,6 +84,13 @@ class LiveScanDetails(BaseModel):
     stitching_settings: Optional[dict[str, Any]] = None
     save_resolution: Optional[tuple[int, int]] = None
 
+    def update_duration(self, start_time: datetime) -> None:
+        """Update the duration.
+
+        :param start_time: The time the scan started.
+        """
+        self.duration_seconds = (datetime.now() - start_time).total_seconds()
+
 
 class ActiveScanData(BaseScanData):
     """A model for the scan data during an ongoing scan.
@@ -315,9 +322,7 @@ class SmartScanThing(OFMThing):
             self._latest_scan_live_details.image_count = self._scan_data.image_count
 
             # Keep duration live while scan is running.
-            self._latest_scan_live_details.duration_seconds = (
-                datetime.now() - self._scan_data.start_time
-            ).total_seconds()
+            self._latest_scan_live_details.update_duration(self._scan_data.start_time)
 
         # Use walrus operator to not need to read filesystem timestamp twice
         if (stitch_time := self.latest_preview_stitch_time) is not None:
@@ -396,8 +401,9 @@ class SmartScanThing(OFMThing):
 
             if self._scan_data is not None:
                 self._latest_scan_live_details.image_count = self._scan_data.image_count
-                duration = (datetime.now() - self._scan_data.start_time).total_seconds()
-                self._latest_scan_live_details.duration_seconds = duration
+                self._latest_scan_live_details.update_duration(
+                    self._scan_data.start_time
+                )
 
             if self._preview_stitcher is not None:
                 self._latest_scan_live_details.stitch_timestamp = (
