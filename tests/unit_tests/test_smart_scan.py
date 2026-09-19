@@ -20,7 +20,7 @@ from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable, Optional
+from typing import Optional
 from unittest import mock
 
 import pytest
@@ -93,7 +93,7 @@ def test_initial_properties(entered_smart_scan_thing):
 
 @dataclass
 class WorkflowSelectorTestCase:
-    """The information from a capture in a smart_z_stack."""
+    """The information needed to test the workflow selector."""
 
     workflows: dict[str, mock.MagicMock]
     default_wf: str
@@ -382,75 +382,6 @@ def test_workflows_found(simulation_test_env):
     }
 
 
-def _run_only_outer_scan(
-    smart_scan_thing, mocker, adjust_initial_state: Optional[Callable] = None
-):
-    """Create a subclass of SmartScanThing to mock _run_scan and run sample_scan.
-
-    This should do all the set up for a scan, move into the mocked
-    _run_scan method where this can be tested. Once this is done
-    the final scan behaviour can be tested too.
-
-    adjust_initial_state is a callable which accepts the mocked smart scan thing
-    as the only variable. It can be used to adjust the initial state of the test
-
-
-    This seems hard to do with a fixture so it is being done with a private
-    function
-    """
-
-    def check_locked(*_args, **_kwargs):
-        """Check the scan is locked."""
-        assert smart_scan_thing._scan_lock.locked()
-
-    mocker.patch.object(smart_scan_thing, "_run_scan", side_effect=check_locked)
-    mock_save_logs = mocker.patch(
-        "openflexure_microscope_server.scan_directories.save_invocation_logs"
-    )
-
-    if adjust_initial_state is not None:
-        adjust_initial_state(smart_scan_thing)
-
-    exec_info = None
-    try:
-        smart_scan_thing.sample_scan(scan_name="FooBar")
-
-    except Exception as e:
-        exec_info = e
-
-    assert not smart_scan_thing._scan_lock.locked()
-    assert mock_save_logs.call_count >= 1
-
-    # Return the mock thing for further state testing, and the
-    # exec_info of any uncaught exceptions that were raised
-    return smart_scan_thing, exec_info
-
-
-def test_outer_scan(entered_smart_scan_thing, mocker):
-    """Test setup and teardown of the scan."""
-    mock_ss_thing, exec_info = _run_only_outer_scan(entered_smart_scan_thing, mocker)
-    assert exec_info is None
-    # Checked the mocked _run_scan was run exactly once
-    assert mock_ss_thing._run_scan.call_count == 1
-
-
-def test_outer_scan_wo_sample_skip(entered_smart_scan_thing, mocker):
-    """Test setup and teardown of the scan."""
-
-    def _set_skip_background(mock_ss_thing):
-        # As the Thing is not connected to a server we set the setting via the internal
-        # __dict__ to avoid triggering property emits that require a server
-        mock_ss_thing.__dict__["skip_background"] = False
-
-    mock_ss_thing, exec_info = _run_only_outer_scan(
-        entered_smart_scan_thing, mocker, _set_skip_background
-    )
-
-    assert exec_info is None
-    # Checked the mocked _run_scan was run exactly once
-    assert mock_ss_thing._run_scan.call_count == 1
-
-
 MOCK_SCAN_NAME = "test_name_0001"
 MOCK_SCAN_DIR = "scans/test_name_0001/images/"
 MOCK_START_POS = {"x": 123, "y": 456, "z": 789}
@@ -480,6 +411,172 @@ def _expected_scan_data():
         "workflow_settings": MockWorkflowSettingModel(),
     }
     return ActiveScanData(start_time=datetime.now(), **expected_dict)
+
+
+def test_scan_will_not_start_if_locked(entered_smart_scan_thing):
+    """Test the scan lock."""
+    # It isn't an R lock so no need for a thread.
+    entered_smart_scan_thing._scan_lock.acquire()
+    with pytest.raises(
+        RuntimeError, match="Trying to run scan while scan is already running!"
+    ):
+        entered_smart_scan_thing.sample_scan()
+    entered_smart_scan_thing._scan_lock.release()
+
+
+@dataclass
+class ScanSetupTeardownTestCase:
+    """The information needed to test starting up a scan and cleaning up afterwards."""
+
+    workflow_check_exception: Optional[Exception]
+    run_scan_exception: Optional[Exception]
+    scan_data_set_by_run: Optional[ActiveScanData]
+    expected_final_scan_data: Optional[ActiveScanData]
+    scan_log_writes: int
+    uncaught_exception_type: Optional[Exception]
+    return_to_start_called: bool = False
+    """If return to centre is called by the outer action code not the main run_scan.
+
+    This only happens if there is an exception, which is not a cancelled exception.
+    """
+
+
+EXAMPLE_SCAN_DATA = _expected_scan_data()
+
+SCAN_SETUP_TEARDOWN_TEST_CASES = [
+    # Failed to setup scan, no log is written.
+    ScanSetupTeardownTestCase(
+        workflow_check_exception=RuntimeError,
+        run_scan_exception=None,
+        scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
+        expected_final_scan_data=None,  # Scan never ran, so no scan data
+        scan_log_writes=0,  # No directory created, so no log written
+        uncaught_exception_type=RuntimeError,
+    ),
+    # Normal working scan
+    ScanSetupTeardownTestCase(
+        workflow_check_exception=None,
+        run_scan_exception=None,
+        scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
+        expected_final_scan_data=deepcopy(EXAMPLE_SCAN_DATA),
+        scan_log_writes=1,  # Once at end, all others would be in run_scan
+        uncaught_exception_type=None,
+    ),
+    # Normal working scan that was cancelled during running
+    ScanSetupTeardownTestCase(
+        workflow_check_exception=None,
+        run_scan_exception=InvocationCancelledError,
+        scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
+        expected_final_scan_data=deepcopy(EXAMPLE_SCAN_DATA),
+        scan_log_writes=1,  # Once at end, all others would be in run_scan
+        uncaught_exception_type=InvocationCancelledError,
+    ),
+    # Normal working scan that was cancelledbefore scan data set
+    ScanSetupTeardownTestCase(
+        workflow_check_exception=None,
+        run_scan_exception=InvocationCancelledError,
+        scan_data_set_by_run=None,
+        expected_final_scan_data=None,
+        scan_log_writes=1,  # Once error handling, all others in log_scan
+        uncaught_exception_type=InvocationCancelledError,
+    ),
+    # Scan has runtime error after scan data is created
+    ScanSetupTeardownTestCase(
+        workflow_check_exception=None,
+        run_scan_exception=RuntimeError,
+        scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
+        expected_final_scan_data=deepcopy(EXAMPLE_SCAN_DATA),
+        scan_log_writes=1,  # Once error handling, all others in log_scan
+        uncaught_exception_type=RuntimeError,
+        return_to_start_called=True,  # The only time this is true
+    ),
+    # Scan has runtime error before scan data is created
+    ScanSetupTeardownTestCase(
+        workflow_check_exception=None,
+        run_scan_exception=RuntimeError,
+        scan_data_set_by_run=None,
+        expected_final_scan_data=None,
+        scan_log_writes=1,  # Once error handling, all others in log_scan
+        uncaught_exception_type=RuntimeError,
+    ),
+]
+
+
+@pytest.mark.parametrize("testcase", SCAN_SETUP_TEARDOWN_TEST_CASES)
+def test_scan_setup_and_teardown(
+    testcase,
+    entered_smart_scan_thing,
+    mocker,
+):
+    """Run the sample scan action mocking run_scan to test scan setup and teardown."""
+    smart_scan_thing = entered_smart_scan_thing
+
+    # Functions for mocks to call:
+    def check_workflow(*_args, **_kwargs):
+        """Replace the workflow check.
+
+        This raises the exception set in the test case if any. But firsts always
+        checks that the scan is locked.
+        """
+        assert smart_scan_thing._scan_lock.locked()
+        if testcase.workflow_check_exception is not None:
+            raise testcase.workflow_check_exception
+
+    def check_data(*_args, **_kwargs):
+        assert smart_scan_thing._scan_data == testcase.expected_final_scan_data
+
+    def mocked_run(*_args, **_kwargs):
+        """Set scan_data and raise exception if requested."""
+        smart_scan_thing._scan_data = testcase.scan_data_set_by_run
+        if testcase.run_scan_exception is not None:
+            raise testcase.run_scan_exception
+
+    # Set up a lot of mocks!!
+    smart_scan_thing._workflow.check_before_start.side_effect = check_workflow
+
+    mocker.patch.object(
+        smart_scan_thing.gallery_db_engine,
+        "unique_scan_name",
+        return_value=MOCK_SCAN_NAME,
+    )
+    ongoing_scan_mock = mocker.Mock()
+    ongoing_scan_mock.name = MOCK_SCAN_NAME
+
+    mocker.patch(
+        "openflexure_microscope_server.scan_directories.ScanDirectory.new_scan_dir",
+        return_value=ongoing_scan_mock,
+    )
+    mocker.patch.object(smart_scan_thing, "_run_scan", side_effect=mocked_run)
+    # This is used to check the scan data that reaches the finally
+    mocker.patch.object(
+        smart_scan_thing, "_set_final_details_add_to_db", side_effect=check_data
+    )
+    mocker.patch.object(smart_scan_thing, "purge_empty_scans")
+    mocker.patch.object(smart_scan_thing, "_return_to_starting_position")
+
+    # Run the action
+    if testcase.uncaught_exception_type is None:
+        smart_scan_thing.sample_scan(scan_name="FooBar")
+    else:
+        with pytest.raises(testcase.uncaught_exception_type):
+            smart_scan_thing.sample_scan(scan_name="FooBar")
+
+    # Perform testcase checks
+    assert ongoing_scan_mock.save_scan_log.call_count == testcase.scan_log_writes
+
+    assert smart_scan_thing._return_to_starting_position.call_count == int(
+        testcase.return_to_start_called
+    )
+
+    # Check the things that are released in the finally block are always released.
+    assert not smart_scan_thing._scan_lock.locked()
+    assert smart_scan_thing._ongoing_scan is None
+    assert smart_scan_thing._scan_data is None
+    assert smart_scan_thing._preview_stitcher is None
+
+    # check the two functions that always run:
+    assert smart_scan_thing._set_final_details_add_to_db.call_count == 1
+    assert smart_scan_thing.purge_empty_scans.call_count == 1
 
 
 def test_live_scan_details(entered_smart_scan_thing, mocker):
