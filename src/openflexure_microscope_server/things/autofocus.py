@@ -15,6 +15,7 @@ from types import TracebackType
 from typing import Literal, Mapping, Optional, Self, Sequence
 
 import numpy as np
+from prometheus_client import Histogram
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
 import labthings_fastapi as lt
@@ -27,6 +28,10 @@ LOGGER = logging.getLogger(__name__)
 MIN_TEST_IMAGE_COUNT = 3
 MAX_TEST_IMAGE_COUNT = 9
 EXTRA_STACK_CAPTURES = 15
+
+autofocus_hist = Histogram(
+    "openflexure_autofocus_duration_seconds", "Duration of autofocus process"
+)
 
 
 class NotStreamingError(RuntimeError):
@@ -609,6 +614,7 @@ class AutofocusThing(lt.Thing):
             record=record,
         ) as sharpness_monitor:
             while attempt < 10:
+                st_t = time.time()
                 attempt += 1
                 if start == "centre":
                     self._stage.move_relative(
@@ -637,6 +643,7 @@ class AutofocusThing(lt.Thing):
                     z=peak_height,
                     backlash_compensation=BacklashCompensation.Z_ONLY,
                 )
+                autofocus_hist.observe(time.time() - st_t)
 
                 if target_min < peak_height < target_max:
                     # If it is within the target range then return

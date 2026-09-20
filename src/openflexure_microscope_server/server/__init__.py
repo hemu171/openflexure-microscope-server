@@ -12,6 +12,7 @@ from typing import Any, Callable, Optional
 
 import uvicorn
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import make_asgi_app
 from pydantic import BaseModel
 from uvicorn.main import Server
 
@@ -88,11 +89,14 @@ def customise_server(
     add_v2_endpoints(server)
     add_static_files(server, application_config.data_folder)
 
+    metrics_app = make_asgi_app()
+
     # Add an endpoint to get the logs - (directly calling the FastAPI decorator)
     server.app.get(str(server.api_prefix.rstrip("/")) + "/log/")(retrieve_log)
     server.app.get(str(server.api_prefix.rstrip("/")) + "/logfile/")(
         retrieve_log_from_file
     )
+    server.app.mount("/metrics", metrics_app)
 
 
 def serve_from_cli(argv: Optional[list[str]] = None) -> None:
