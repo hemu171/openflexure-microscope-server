@@ -327,15 +327,46 @@ class Timelapse(OFMThing):
         name = "Timelapse" if name is None else name
         name += "_" + datetime.now().strftime("%Y-%m-%d-%H%M%S")
 
-        os.makedirs(self.gallery_db_engine.normpath_to_fullpath(name))
-        self._run_timelapse(name)
-        # Add to gallery once complete.
-        self.gallery_db_engine.add(name)
+        timelapse_dir = self.gallery_db_engine.normpath_to_fullpath(name)
+        os.makedirs(timelapse_dir)
 
-    def _run_timelapse(self, name: str) -> None:
+        try:
+            all_captures: list[TimelapseCaptureData] = []
+            self._cam.change_streaming_mode(mode="full_resolution")
+            self._run_timelapse(name, all_captures)
+        finally:
+            self._cam.change_streaming_mode(mode="default")
+            self._completion_routine(name, all_captures)
+
+    def _completion_routine(
+        self, name: str, all_captures: list[TimelapseCaptureData]
+    ) -> None:
+        """Tidy up and add to gallery after the timelapse.
+
+        This runs even if there is an error. It is run in a finally block so must
+        never error!
+
+        :param name: The name of the timelapse directory.
+        :param all_captures: Al captures recorded during the run.
+        """
+        try:
+            if len(all_captures) > 0:
+                # Add to gallery once complete.
+                self.gallery_db_engine.add(name)
+            else:
+                shutil.rmtree(self.gallery_db_engine.normpath_to_fullpath(name))
+        except BaseException as e:
+            # As this method is called from a finally block it must not be allowed to
+            # error.
+            self.logger.exception(e)
+
+    def _run_timelapse(
+        self, name: str, all_captures: list[TimelapseCaptureData]
+    ) -> None:
         """Run the internal main loop of the timelapse.
 
         :param name: The name of the timelapse directory.
+        :param all_captures: An empty list to add each capture object to during the run.
         """
         # Start in 0.5 second. This gives everything time to set up, preventing
         # the first frame from being late.
@@ -344,7 +375,6 @@ class Timelapse(OFMThing):
         # stop the last capture
         end_time = start_time + self.duration + 0.05
         next_capture = start_time
-        all_captures: list[TimelapseCaptureData] = []
 
         while next_capture <= end_time:
             wait = next_capture - time.time()
