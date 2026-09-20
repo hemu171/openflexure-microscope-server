@@ -4,12 +4,14 @@ import json
 import logging
 import os
 import time
+import zipfile
 from dataclasses import dataclass
 from typing import Literal, Optional
 
 import pytest
 
-from labthings_fastapi.exceptions import InvocationCancelledError
+import labthings_fastapi as lt
+from labthings_fastapi.exceptions import InvocationCancelledError, InvocationError
 from labthings_fastapi.testing import create_thing_without_server
 
 from openflexure_microscope_server.gallery_db import GalleryEntry, ImageViewerData
@@ -387,3 +389,181 @@ def test_delete_timelapses(timelapse_thing):
     timelapse_thing.delete_all_gallery_items()
     all_paths = get_all_timelapses(timelapse_thing)
     assert len(all_paths) == 0
+
+
+@dataclass
+class DownloadZipTestCase:
+    """Describes download_zip behaviour."""
+
+    testcase_id: str
+    gallery_entry: Optional[GalleryEntry]
+    existing_files: list[str]
+    expected_exception: Optional[type[Exception]]
+    expected_logs: list[dict[str, str | int]]
+    expected_zip_contents: list[str]
+
+
+def make_gallery_entry(captures: list[str]) -> GalleryEntry:
+    """Create a gallery DB entry for a timelapse test."""
+    all_captures = [
+        TimelapseCaptureData(name=name, time=i) for i, name in enumerate(captures)
+    ]
+    info = TimelapseGalleryInfo(
+        duration_set=123,
+        dt=456,
+        duration=789,
+        number_of_images=len(all_captures),
+        captures=all_captures,
+        settings={
+            "autofocus_dz": 987,
+            "autofocus_enabled": False,
+        },
+    )
+    return GalleryEntry(
+        path="test-timelapse",
+        hash="test-hash",
+        created=0,
+        modified=0,
+        gallery_info=info.model_dump(),
+        thumbnail_source=None,
+        gallery_added_data={},
+        # Add any OFMGalleryBase-required fields here if necessary.
+    )
+
+
+DOWNLOAD_ZIP_TEST_CASES = [
+    DownloadZipTestCase(
+        testcase_id="No timelapse found",
+        gallery_entry=None,
+        existing_files=(),
+        expected_exception=InvocationError,
+        expected_logs=[],
+        expected_zip_contents=(),
+    ),
+    DownloadZipTestCase(
+        testcase_id="Zip created as expected",
+        gallery_entry=make_gallery_entry(
+            captures=["capture-1.jpg", "capture-2.jpg"],
+        ),
+        existing_files=[
+            TIMELAPSE_DATA_FILENAME,
+            "capture-1.jpg",
+            "capture-2.jpg",
+        ],
+        expected_exception=None,
+        expected_logs=[
+            {
+                "message": "Creating zip of data for test-timelapse",
+                "level": logging.INFO,
+            },
+            {
+                "message": "Zip created",
+                "level": logging.INFO,
+            },
+        ],
+        expected_zip_contents=[
+            TIMELAPSE_DATA_FILENAME,
+            "capture-1.jpg",
+            "capture-2.jpg",
+        ],
+    ),
+    DownloadZipTestCase(
+        testcase_id="Zip created but a capture is missing",
+        gallery_entry=make_gallery_entry(
+            captures=["capture-1.jpg", "missing.jpg"],
+        ),
+        existing_files=[
+            TIMELAPSE_DATA_FILENAME,
+            "capture-1.jpg",
+        ],
+        expected_exception=None,
+        expected_logs=[
+            {
+                "message": "Creating zip of data for test-timelapse",
+                "level": logging.INFO,
+            },
+            {
+                "message": "File image_00001.jpeg not found",
+                "level": logging.WARNING,
+            },
+            {
+                "message": "Zip created",
+                "level": logging.INFO,
+            },
+        ],
+        expected_zip_contents=[
+            TIMELAPSE_DATA_FILENAME,
+            "capture-1.jpg",
+        ],
+    ),
+    DownloadZipTestCase(
+        testcase_id="Zip was already created",
+        gallery_entry=make_gallery_entry(
+            captures=["capture-1.jpg"],
+        ),
+        existing_files=["test-timelapse.zip"],
+        expected_exception=None,
+        expected_logs=[
+            {
+                "message": "Zip of data for test-timelapse already exists",
+                "level": logging.INFO,
+            },
+        ],
+        expected_zip_contents=["existing.txt"],
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "testcase",
+    DOWNLOAD_ZIP_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
+def test_download_zip(testcase, timelapse_thing, mocker, caplog):
+    """Check that the expected zip is created and returned for each testcase."""
+    name = "test-timelapse"
+    directory = os.path.join(timelapse_thing.data_dir, name)
+    expected_zip_path = os.path.join(directory, f"{name}.zip")
+
+    mocker.patch.object(
+        timelapse_thing.gallery_db_engine,
+        "get",
+        return_value=testcase.gallery_entry,
+    )
+
+    if testcase.gallery_entry is not None:
+        os.makedirs(directory)
+
+        # Create any existing files
+        for filename in testcase.existing_files:
+            path = os.path.join(directory, filename)
+
+            # For a zip just add a single placeholder file
+            if filename == f"{name}.zip":
+                with zipfile.ZipFile(path, mode="w") as zip_obj:
+                    zip_obj.writestr("existing.txt", b"existing")
+            else:
+                with open(path, "wb") as file_obj:
+                    file_obj.write(filename.encode())
+
+    # Run timelapse
+    if testcase.gallery_entry is None:
+        with pytest.raises(
+            testcase.expected_exception,
+            match=f"Timelapse: {name} was not found.",
+        ):
+            timelapse_thing.download_zip(name)
+        # If it errors do no further testing!
+        return
+
+    with caplog.at_level(logging.INFO):
+        blob = timelapse_thing.download_zip(name)
+
+    # It returned a labthing blob pointing to the zipfile
+    assert isinstance(blob, lt.blob.Blob)
+    assert blob.media_type == "application/zip"
+    assert blob._data._file_path == expected_zip_path
+
+    # Check the zipfile contains the expected files.
+    with zipfile.ZipFile(blob._data._file_path) as zip_obj:
+        assert set(zip_obj.namelist()) == set(testcase.expected_zip_contents)
