@@ -2,8 +2,9 @@
 
 import tempfile
 import time
+from collections.abc import Mapping
 from types import TracebackType
-from typing import Any, Mapping, Optional, Self, TypeVar
+from typing import Any, Optional, Self, TypeVar
 
 import requests
 from fastapi.testclient import TestClient

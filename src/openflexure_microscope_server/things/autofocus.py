@@ -10,9 +10,10 @@ See repository root for licensing information.
 import enum
 import logging
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import TracebackType
-from typing import Literal, Mapping, Optional, Self, Sequence
+from typing import Literal, Optional, Self
 
 import numpy as np
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator

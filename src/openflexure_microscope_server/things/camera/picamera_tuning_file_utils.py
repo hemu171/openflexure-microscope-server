@@ -56,7 +56,7 @@ def load_default_tuning(sensor_model: str) -> dict:
     try:
         with open(tuning_path, "r", encoding="utf-8") as file_obj:
             return json.load(file_obj)
-    except (json.decoder.JSONDecodeError, IOError) as e:
+    except (OSError, json.decoder.JSONDecodeError) as e:
         raise TuningFileError(f"Could not load tuning from {tuning_path}.") from e
 
 

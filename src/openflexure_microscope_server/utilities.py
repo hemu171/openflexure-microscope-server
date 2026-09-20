@@ -7,16 +7,15 @@ import re
 import shutil
 import sys
 import tomllib
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from functools import wraps
 from importlib.metadata import version
 from pathlib import PurePath
 from typing import (
     Any,
-    Callable,
     Concatenate,
     Literal,
-    Mapping,
     Optional,
     ParamSpec,
     TypeAlias,
@@ -349,7 +348,7 @@ def _get_hash_from_git_dir(git_dir_path: str) -> str:
     try:
         with open(head_path, "r", encoding="utf-8") as head_file:
             head = head_file.read()
-    except IOError:
+    except OSError:
         LOGGER.error("Problem opening .git/HEAD")
         return "Undefined"
     # The file HEAD should either be a reference or commit ID.
@@ -375,7 +374,7 @@ def _get_hash_from_git_ref(git_ref_path: str) -> str:
     try:
         with open(git_ref_path, "r", encoding="utf-8") as ref_file:
             ref = ref_file.read()
-    except IOError:
+    except OSError:
         LOGGER.error("Problem opening Git branch reference.")
         return "Undefined"
     if ref_match := COMMIT_REGEX.match(ref):
@@ -396,7 +395,7 @@ def _get_version_from_toml(toml_path: str) -> str:
         with open(toml_path, "rb") as toml_file:
             toml_dict = tomllib.load(toml_file)
         return toml_dict["project"]["version"]
-    except (IOError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError):
         LOGGER.error("Problem opening pyproject.toml")
         return "Undefined"
 
@@ -486,7 +485,7 @@ def load_patched_config(config_path: str) -> dict:
     try:
         with open(config_path, "r", encoding="utf-8") as f:
             config = json.load(f)
-    except IOError as e:
+    except OSError as e:
         raise type(e)(f"Couldn't load configuration file {config_path}") from e
     except json.JSONDecodeError as e:
         raise json.JSONDecodeError(
@@ -506,7 +505,7 @@ def load_patched_config(config_path: str) -> dict:
     try:
         with open(base_conf_path, "r", encoding="utf-8") as f:
             base_config = json.load(f)
-    except IOError as e:
+    except OSError as e:
         raise type(e)(f"Couldn't load base configuration file {base_conf_path}") from e
     except json.JSONDecodeError as e:
         raise json.JSONDecodeError(

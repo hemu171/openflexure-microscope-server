@@ -5,9 +5,9 @@ from __future__ import annotations
 import queue
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from types import TracebackType
-from typing import Any, Mapping, Optional, Self
+from typing import Any, Optional, Self
 
 import labthings_fastapi as lt
 

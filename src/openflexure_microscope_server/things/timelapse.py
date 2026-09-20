@@ -248,7 +248,7 @@ class Timelapse(OFMThing):
         try:
             shutil.rmtree(fullpath)
             self.gallery_db_engine.delete(name)
-        except IOError as e:
+        except OSError as e:
             self.logger.warning(f"Failed to delete {name}.")
             raise HTTPException(
                 400, "Couldn't delete capture, check log for details"
