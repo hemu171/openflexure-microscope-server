@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import threading
 import time
 import zipfile
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from openflexure_microscope_server.gallery_db import GalleryEntry, ImageViewerDa
 from openflexure_microscope_server.things import RelativeDataPath
 from openflexure_microscope_server.things.timelapse import (
     TIMELAPSE_DATA_FILENAME,
+    SaveQueueData,
     Timelapse,
     TimelapseCaptureData,
     TimelapseGalleryInfo,
@@ -241,20 +243,42 @@ def test_run_timelapse(timelapse_thing, mocker):
     assert all(abs(real_dt - timelapse_thing.dt) < 0.05 for real_dt in real_dts)
 
 
-@pytest.mark.parametrize("autofocus_enabled", [True, False])
-def test_capture(timelapse_thing, autofocus_enabled):
-    """Test capture performs as expected."""
-    os.makedirs(os.path.join(timelapse_thing._data_dir, "fake_name"))
+@pytest.fixture
+def timelapse_thing_w_save_thread_running(timelapse_thing):
+    """Yield a timelapse thing with the save thread running."""
+    # Create a thread for saving
+    save_thread = threading.Thread(target=timelapse_thing._save_thread_loop)
+    save_thread.start()
 
+    yield timelapse_thing
+
+    # Close thread
+    if save_thread.is_alive():
+        timelapse_thing._save_queue.put(None)
+    save_thread.join()
+
+
+@pytest.mark.parametrize("autofocus_enabled", [True, False])
+def test_capture(timelapse_thing_w_save_thread_running, autofocus_enabled, mocker):
+    """Test capture performs as expected."""
+    timelapse_thing = timelapse_thing_w_save_thread_running
+    # spy on the queue.
+    queue_spy = mocker.spy(timelapse_thing._save_queue, "put")
+
+    os.makedirs(os.path.join(timelapse_thing._data_dir, "fake_name"))
     timelapse_thing.autofocus_enabled = autofocus_enabled
+
+    timelapse_thing._cam.capture_to_memory.return_value = 123
+
+    # Run capture
     timelapse_thing._capture("fake_name", [], time.time())
+    # Give everything time to save in the thread
+    time.sleep(0.2)
 
     # Check it saved and with the expected path (linked to the correct Thing)
-    assert timelapse_thing._cam.capture_and_save_to_path.call_count == 1
-    save_arg = timelapse_thing._cam.capture_and_save_to_path.call_args.args[0]
-    assert isinstance(save_arg, RelativeDataPath)
-    assert save_arg.root == "fake_name/image_00000.jpeg"
-    assert save_arg._saving_thing is timelapse_thing
+    assert timelapse_thing._cam.capture_to_memory.call_count == 1
+    capture_kwargs = timelapse_thing._cam.capture_to_memory.call_args.kwargs
+    assert capture_kwargs["buffer_max"] == 8
 
     if autofocus_enabled:
         assert timelapse_thing._autofocus.fast_autofocus.call_count == 1
@@ -268,6 +292,17 @@ def test_capture(timelapse_thing, autofocus_enabled):
 
     # Check the correct image count is reported.
     assert info.number_of_images == 1
+
+    # Check the capture was queued correctly
+    assert queue_spy.call_count == 1
+    queued_item = queue_spy.call_args.args[0]
+    assert queued_item.buffer_id == 123
+    assert isinstance(queued_item, SaveQueueData)
+    assert isinstance(queued_item.save_path, RelativeDataPath)
+    assert queued_item.save_path.root == "fake_name/image_00000.jpeg"
+    assert queued_item.save_path._saving_thing is timelapse_thing
+    assert queued_item.data_path == data_path
+    assert queued_item.info == info
 
 
 def make_fake_timelapse(
