@@ -323,7 +323,7 @@ class Timelapse(OFMThing):
             ],
         )
 
-    dt: float = lt.setting(default=2.0, ge=0.1)
+    dt: float = lt.setting(default=2.0, ge=0.2)
     """Time interval between captures in seconds."""
 
     duration: int = lt.setting(default=10, ge=1)
