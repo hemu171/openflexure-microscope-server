@@ -1,12 +1,15 @@
 """File contains unit tests for timelapse."""
 
 import json
+import logging
 import os
 import time
-from typing import Optional
+from dataclasses import dataclass
+from typing import Literal, Optional
 
 import pytest
 
+from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
 from openflexure_microscope_server.gallery_db import GalleryEntry, ImageViewerData
@@ -61,36 +64,177 @@ def test_timelapse_tab_description_and_ui_endpoint(timelapse_thing):
     assert tab_ui[4].submit_label == "Capture Timelapse"
 
 
-def test_capture_timelapse(timelapse_thing, mocker):
+@dataclass
+class CaptureTimelapseTestCase:
+    """Describes capture_timelapse behaviour (with _run_timelapse mocked).
+
+    This same testcase is used for both the test_capture_timelapse and
+    test_completion_routine.
+    """
+
+    testcase_id: str
+    image_count: int
+    run_exception: Optional[type[Exception]]
+    completion_action: Literal["add", "rmtree"]
+    completion_action_exception: Optional[type[Exception]]
+
+
+CAPTURE_TIMELAPSE_TEST_CASES = [
+    CaptureTimelapseTestCase(
+        testcase_id="Run completes successfully",
+        image_count=10,
+        run_exception=None,
+        completion_action="add",
+        completion_action_exception=None,
+    ),
+    CaptureTimelapseTestCase(
+        testcase_id="Run cancelled after taking images",
+        image_count=10,
+        run_exception=InvocationCancelledError,
+        completion_action="add",
+        completion_action_exception=None,
+    ),
+    CaptureTimelapseTestCase(
+        testcase_id="Run exits with error after taking images",
+        image_count=10,
+        run_exception=RuntimeError,
+        completion_action="add",
+        completion_action_exception=None,
+    ),
+    CaptureTimelapseTestCase(
+        testcase_id="Run cancelled before taking images",
+        image_count=0,
+        run_exception=InvocationCancelledError,
+        completion_action="rmtree",  # Empty directory removed
+        completion_action_exception=None,
+    ),
+    CaptureTimelapseTestCase(
+        testcase_id="Run exits with error before taking images",
+        image_count=0,
+        run_exception=RuntimeError,
+        completion_action="rmtree",  # Empty directory removed
+        completion_action_exception=None,
+    ),
+    CaptureTimelapseTestCase(
+        testcase_id="Error adding to database",
+        image_count=10,
+        run_exception=None,
+        completion_action="add",
+        completion_action_exception=IOError,
+    ),
+    CaptureTimelapseTestCase(
+        testcase_id="Error deleting directory",
+        image_count=0,
+        run_exception=None,
+        completion_action="rmtree",
+        completion_action_exception=IOError,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "testcase",
+    CAPTURE_TIMELAPSE_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
+def test_capture_timelapse(testcase, timelapse_thing, mocker):
     """Check running timelapse calls the loop and adds the result to the gallery."""
-    timelapse_thing._run_timelapse = mocker.Mock()
-    mock_add = mocker.patch.object(timelapse_thing.gallery_db_engine, "add")
 
-    timelapse_thing.capture_timelapse()
+    # Set up a mock for the run loop behaviour
+    def mock_run_func(_name, all_captures):
+        """Append the time rather than a whole capture object to the capture list."""
+        for i in range(testcase.image_count):
+            all_captures.append(i)
+        if testcase.run_exception is not None:
+            raise testcase.run_exception
 
-    # We expect the timelapse loop and gallery add to be called once each
+    timelapse_thing._run_timelapse = mocker.Mock(side_effect=mock_run_func)
+    mocker.patch.object(timelapse_thing, "_completion_routine")
+
+    # Run the action
+    if testcase.run_exception is None:
+        timelapse_thing.capture_timelapse()
+    else:
+        with pytest.raises(testcase.run_exception):
+            timelapse_thing.capture_timelapse()
+
+    # We expect the timelapse loop and completion routine to always be called once each
     assert timelapse_thing._run_timelapse.call_count == 1
-    assert mock_add.call_count == 1
+    assert timelapse_thing._completion_routine.call_count == 1
+
+    # The name and capture list are passed to the completion routine
+    completion_args = timelapse_thing._completion_routine.call_args.args
+    assert completion_args[0].startswith("Timelapse")
+    assert completion_args[1] == list(range(testcase.image_count))
+
+    # The camera mode should be switched to full res and back.
+    assert timelapse_thing._cam.change_streaming_mode.call_count == 2
+    mode_calls = timelapse_thing._cam.change_streaming_mode.call_args_list
+    modes_set = [call.kwargs["mode"] for call in mode_calls]
+    assert modes_set == ["full_resolution", "default"]
+
+
+@pytest.mark.parametrize(
+    "testcase",
+    CAPTURE_TIMELAPSE_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
+def test_completion_routine(testcase, timelapse_thing, mocker, caplog):
+    """Check completion routine adds to gallery or tidies up empty dirs."""
+    rmtree_mock = mocker.patch(
+        "openflexure_microscope_server.things.timelapse.shutil.rmtree",
+        side_effect=testcase.completion_action_exception,
+    )
+    mocker.patch.object(
+        timelapse_thing.gallery_db_engine,
+        "add",
+        side_effect=testcase.completion_action_exception,
+    )
+
+    # This should never error even if there is an error in the completion action
+    # instead it should log
+    with caplog.at_level(logging.WARNING):
+        timelapse_thing._completion_routine(
+            "Timelapse-name", list(range(testcase.image_count))
+        )
+
+    if testcase.completion_action_exception is None:
+        assert len(caplog.records) == 0
+    else:
+        assert len(caplog.records) == 1
+        assert caplog.records[0].levelno == logging.ERROR
+
+    if testcase.completion_action == "add":
+        assert timelapse_thing.gallery_db_engine.add.call_count == 1
+        assert rmtree_mock.call_count == 0
+    else:
+        assert timelapse_thing.gallery_db_engine.add.call_count == 0
+        assert rmtree_mock.call_count == 1
+        path = timelapse_thing.gallery_db_engine.normpath_to_fullpath("Timelapse-name")
+        assert rmtree_mock.call_args.args[0] == path
 
 
 def test_run_timelapse(timelapse_thing, mocker):
     """Test the logic for main timelapse loop."""
-    times = []
 
-    def append_time(*_args, **_kwargs):
-        """Append time as a mock side effect when capture is called."""
-        times.append(time.time())
+    def append_time(_dir_name, all_captures, _start_time):
+        """Append the time rather than a whole capture object to the capture list."""
+        all_captures.append(time.time())
 
     timelapse_thing._capture = mocker.Mock(side_effect=append_time)
     timelapse_thing.dt = 0.2
     timelapse_thing.duration = 1
 
-    timelapse_thing._run_timelapse("foobar")
+    all_captures = []
+    timelapse_thing._run_timelapse("foobar", all_captures)
 
-    # We expect 6 captures
+    # We expect 6 captures and them to have been appended to the list passed to
+    # _run_timelapse
     assert timelapse_thing._capture.call_count == 6
+    assert len(all_captures) == 6
 
     # And all measured dts to be very close to the expected one
+    times = all_captures  # the mocked capture method records times not capture objects
     real_dts = [times[i + 1] - times[i] for i in range(5)]
     assert all(abs(real_dt - timelapse_thing.dt) < 0.05 for real_dt in real_dts)
 
