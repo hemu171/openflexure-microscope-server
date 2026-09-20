@@ -6,8 +6,9 @@ import logging
 import os
 import re
 import zipfile
+from collections.abc import Mapping
 from datetime import datetime, timedelta
-from typing import Any, Mapping, Optional, Self
+from typing import Any, Optional, Self
 
 from pydantic import (
     BaseModel,
@@ -185,7 +186,7 @@ class BaseScanData(BaseModel):
         total_secs = value.total_seconds()
         hrs = int(total_secs // 3600)
         mins = int((total_secs % 3600) // 60)
-        secs = int((total_secs % 60))
+        secs = int(total_secs % 60)
         return f"{hrs}:{mins:02}:{secs:02}"
 
     @field_validator("scan_result", "completion_reason", mode="before")
@@ -615,7 +616,7 @@ class ScanDirectory:
         try:
             with open(self.scan_data_path, "r", encoding="utf-8") as data_file:
                 return json.load(data_file)
-        except (json.decoder.JSONDecodeError, IOError):
+        except (OSError, json.decoder.JSONDecodeError):
             LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
 

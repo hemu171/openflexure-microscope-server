@@ -262,7 +262,7 @@ class SangaboardThing(BaseStage):
         with self._hardware_lock:
             return_value = self._sangaboard.query(f"{led_command}?")
             if not return_value.startswith("CC LED:"):
-                raise IOError("The sangaboard does not support LED control")
+                raise OSError("The sangaboard does not support LED control")
 
             # Reading and setting LED brightness suffers from repeated reads and writes
             # decreasing the value. Rather than use the value the code warns that the value
