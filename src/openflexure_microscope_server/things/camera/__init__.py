@@ -832,7 +832,7 @@ class BaseCamera(OFMThing, ABC):
             image, ofm_metadata, capture_mode, buffer_max=buffer_max
         )
 
-    @lt.action
+    @lt.action(use_global_lock=False)
     def save_from_memory(
         self,
         path: RelativeDataPath,
@@ -840,8 +840,8 @@ class BaseCamera(OFMThing, ABC):
     ) -> None:
         """Save an image that has been captured to memory.
 
-        Note this is not exposed as an action as it allows arbitrary paths on disk to
-        be written to.
+        This doesn't require the global lock so that saving can happen from another
+        thread.
 
         :param path: The path to save the file to
         :param buffer_id: The buffer id of the image to save, this was returned by
