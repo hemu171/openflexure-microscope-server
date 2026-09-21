@@ -3,7 +3,9 @@
 import hashlib
 import json
 import os
+import queue
 import shutil
+import threading
 import time
 import zipfile
 from datetime import datetime
@@ -183,6 +185,19 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
         return os.path.join(self.normpath_to_fullpath(path), TIMELAPSE_DATA_FILENAME)
 
 
+class SaveQueueData(BaseModel):
+    """The data to queue for saving captures."""
+
+    buffer_id: int
+    """Camera memory buffer ID."""
+    save_path: RelativeDataPath
+    """The path to save the image."""
+    data_path: str
+    """The path to save the JSON data."""
+    info: TimelapseGalleryInfo
+    """The data to save as a JSON."""
+
+
 class Timelapse(OFMThing):
     """A thing for creating timelapses."""
 
@@ -190,6 +205,12 @@ class Timelapse(OFMThing):
 
     _cam: BaseCamera = lt.thing_slot()
     _autofocus: AutofocusThing = lt.thing_slot()
+
+    def __init__(self, thing_server_interface: lt.ThingServerInterface) -> None:
+        """Initialise the thing by creating a save queue."""
+        super().__init__(thing_server_interface)
+
+        self._save_queue: queue.Queue[Optional[SaveQueueData]] = queue.Queue()
 
     # Register with gallery.
     _show_data_in_gallery = True
@@ -302,7 +323,7 @@ class Timelapse(OFMThing):
             ],
         )
 
-    dt: float = lt.setting(default=2.0, ge=0.1)
+    dt: float = lt.setting(default=2.0, ge=0.2)
     """Time interval between captures in seconds."""
 
     duration: int = lt.setting(default=10, ge=1)
@@ -327,15 +348,56 @@ class Timelapse(OFMThing):
         name = "Timelapse" if name is None else name
         name += "_" + datetime.now().strftime("%Y-%m-%d-%H%M%S")
 
-        os.makedirs(self.gallery_db_engine.normpath_to_fullpath(name))
-        self._run_timelapse(name)
-        # Add to gallery once complete.
-        self.gallery_db_engine.add(name)
+        timelapse_dir = self.gallery_db_engine.normpath_to_fullpath(name)
+        os.makedirs(timelapse_dir)
 
-    def _run_timelapse(self, name: str) -> None:
+        try:
+            all_captures: list[TimelapseCaptureData] = []
+            # Create a new queue
+            self._save_queue = queue.Queue()
+            save_thread = threading.Thread(target=self._save_thread_loop)
+            save_thread.start()
+            self._cam.change_streaming_mode(mode="full_resolution")
+            self._run_timelapse(name, all_captures)
+        finally:
+            # Add None to the queue to signal the timelapse is done.
+            self._save_queue.put(None)
+            self._cam.change_streaming_mode(mode="default")
+            # Wait for the save queue to complete
+            save_thread.join()
+            self._completion_routine(name, all_captures)
+
+    def _completion_routine(
+        self, name: str, all_captures: list[TimelapseCaptureData]
+    ) -> None:
+        """Tidy up and add to gallery after the timelapse.
+
+        This runs even if there is an error. It is run in a finally block so must
+        never error!
+
+        :param name: The name of the timelapse directory.
+        :param all_captures: All captures recorded during the run.
+        """
+        try:
+            if len(all_captures) > 0:
+                # Add to gallery once complete.
+                self.gallery_db_engine.add(name)
+            else:
+                shutil.rmtree(self.gallery_db_engine.normpath_to_fullpath(name))
+        except BaseException as e:
+            # As this method is called from a finally block it must not be allowed to
+            # error.
+            self.logger.exception(e)
+
+    def _run_timelapse(
+        self,
+        name: str,
+        all_captures: list[TimelapseCaptureData],
+    ) -> None:
         """Run the internal main loop of the timelapse.
 
         :param name: The name of the timelapse directory.
+        :param all_captures: An empty list to add each capture object to during the run.
         """
         # Start in 0.5 second. This gives everything time to set up, preventing
         # the first frame from being late.
@@ -344,7 +406,6 @@ class Timelapse(OFMThing):
         # stop the last capture
         end_time = start_time + self.duration + 0.05
         next_capture = start_time
-        all_captures: list[TimelapseCaptureData] = []
 
         while next_capture <= end_time:
             wait = next_capture - time.time()
@@ -361,7 +422,10 @@ class Timelapse(OFMThing):
             next_capture += self.dt
 
     def _capture(
-        self, dir_name: str, all_captures: list[TimelapseCaptureData], start_time: float
+        self,
+        dir_name: str,
+        all_captures: list[TimelapseCaptureData],
+        start_time: float,
     ) -> None:
         """Capture a single image in the timelapse and update json data.
 
@@ -379,13 +443,21 @@ class Timelapse(OFMThing):
         if self.autofocus_enabled:
             self._autofocus.fast_autofocus(dz=self.autofocus_dz, start="centre")
         capture_time = time.time() - start_time
-        self._cam.capture_and_save_to_path(save_path)
-        all_captures.append(TimelapseCaptureData(name=save_name, time=capture_time))
 
+        buffer_id = self._cam.capture_to_memory(buffer_max=8)
+
+        all_captures.append(TimelapseCaptureData(name=save_name, time=capture_time))
         data_path = self.gallery_db_engine.data_path_for(dir_name)
         info = self._generate_gallery_info(all_captures, start_time)
-        with open(data_path, "w", encoding="utf-8") as file_obj:
-            file_obj.write(info.model_dump_json(indent=4))
+
+        self._save_queue.put(
+            SaveQueueData(
+                buffer_id=buffer_id,
+                save_path=save_path,
+                data_path=data_path,
+                info=info,
+            )
+        )
 
     def _generate_gallery_info(
         self,
@@ -408,6 +480,21 @@ class Timelapse(OFMThing):
                 "autofocus_enabled": self.autofocus_enabled,
             },
         )
+
+    def _save_thread_loop(self) -> None:
+        """Loop and save all queued data. Runs in a separate thread."""
+        while True:
+            item = self._save_queue.get()
+
+            if item is None:
+                break
+
+            try:
+                self._cam.save_from_memory(item.save_path, item.buffer_id)
+                with open(item.data_path, "w", encoding="utf-8") as file_obj:
+                    file_obj.write(item.info.model_dump_json(indent=4))
+            finally:
+                self._save_queue.task_done()
 
     @lt.action(use_global_lock=False)
     def download_zip(
