@@ -9,6 +9,11 @@ def format_duration(duration: float, decimal_places: int = 0) -> str:
 
     :return: The formatted string.
     """
+    zero_threshold = 0.5 * 10 ** (-decimal_places)
+
+    if abs(duration) < zero_threshold:
+        duration = 0
+
     hours, remainder = divmod(duration, 3600)
     minutes, seconds = divmod(remainder, 60)
 
