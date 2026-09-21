@@ -6,20 +6,34 @@ of images (a 'z-stack').
 
 See repository root for licensing information.
 """
-
 import enum
+import hashlib
+import json
 import logging
+import os
+import shutil
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from types import TracebackType
-from typing import Literal, Optional, Self
+from typing import Any, Literal, Mapping, Optional, Self, Sequence
 
 import numpy as np
+from fastapi import HTTPException
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
 import labthings_fastapi as lt
 from labthings_fastapi.types.numpy import NDArray
+
+from openflexure_microscope_server import ui
+from openflexure_microscope_server.gallery_db import (
+    DirectoryViewerData,
+    GalleryEntry,
+    ImageViewerData,
+    OFMGalleryDBEngine,
+)
+from openflexure_microscope_server.things import OFMThing, RelativeDataPath
 
 from .camera import BaseCamera, CaptureParams
 from .stage import BacklashCompensation, BaseStage
@@ -28,6 +42,148 @@ LOGGER = logging.getLogger(__name__)
 MIN_TEST_IMAGE_COUNT = 3
 MAX_TEST_IMAGE_COUNT = 9
 EXTRA_STACK_CAPTURES = 15
+
+
+Z_STACK_DATA_FILENAME = "z_stack_data.json"
+
+
+class ZStackCaptureData(BaseModel):
+    """Data about each captured Z-stack image."""
+
+    name: str
+    """Name of the image."""
+
+    z: int
+    """Absolute Z position of the image."""
+
+    z_offset: int
+    """Z position relative to the stack reference position."""
+
+    index: int
+    """Index of the image in the stack."""
+
+
+class ZStackGalleryInfo(BaseModel):
+    """Summary information for the UI about a Z stack."""
+
+    dz: int
+    """Distance between images in Z steps."""
+
+    number_of_images: int
+    """Number of images in the stack."""
+
+    origin: Literal["start", "centre"]
+    """Whether the stack starts at or is centred on the starting position."""
+
+    autofocus: bool
+    """Whether autofocus was performed before capturing."""
+
+    captures: list[ZStackCaptureData]
+    """Data about each captured image."""
+
+    settings: dict[str, Any]
+    """Other settings used for the stack."""
+
+
+class ZStackGalleryDBEngine(OFMGalleryDBEngine):
+    """The database engine to back gallery interactions for Z stacks."""
+
+    card_type = "Z Stack"
+    gallery_info_model = ZStackGalleryInfo
+
+    def _list_all_items_on_file_system(self) -> list[str]:
+        """List all Z stacks in this Thing's data directory."""
+        dirs = [
+            self.fullpath_to_normpath(item.path)
+            for item in os.scandir(self._data_dir)
+            if item.is_dir()
+        ]
+        return [d for d in dirs if os.path.isfile(self.data_path_for(d))]
+
+    def _hash(self, path: str) -> str:
+        """Create a unique hash for a Z stack by hashing its JSON file."""
+        data_path = self.data_path_for(path)
+
+        h = hashlib.blake2b(digest_size=8)
+        with open(data_path, "rb") as f_obj:
+            h.update(f_obj.read())
+
+        return h.hexdigest()
+
+    def _create_viewer_data(
+        self, entry: GalleryEntry
+    ) -> Optional[DirectoryViewerData]:
+        items = [
+            ImageViewerData(
+                path=self._mounted_path(
+                    f"{entry.path}/{capture['name']}"
+                ),
+                title=f"{capture['z_offset']} steps",
+            )
+            for capture in entry.gallery_info["captures"]
+        ]
+
+        return DirectoryViewerData(
+            items=items,
+            scroll="vertical",
+        )
+
+    def _download_buttons(
+        self, entry: GalleryEntry
+    ) -> list[ui.DownloadButton]:
+        """Create the download button for the Z stack."""
+        return [
+            ui.DownloadButton(
+                api_call=ui.ActionDownloadCall(
+                    thing=self._thing.name,
+                    action="download_z_stack",
+                    submit_data={"name": entry.path},
+                ),
+                button_primary=True,
+                button_label="Download All",
+                filename=f"{entry.path}.zip",
+            ),
+        ]
+
+    def _generate_entry(
+        self,
+        path: str,
+        gallery_added_data: Optional[dict] = None,
+    ) -> GalleryEntry:
+        """Create a GalleryEntry from the Z-stack data on disk."""
+        data_path = self.data_path_for(path)
+        st = os.stat(data_path)
+
+        with open(data_path, "r", encoding="utf-8") as data_file:
+            gallery_info = ZStackGalleryInfo(
+                **json.load(data_file)
+            ).model_dump()
+
+        middle_index = len(gallery_info["captures"]) // 2
+        thumbnail_image = gallery_info["captures"][middle_index]["name"]
+
+        return GalleryEntry(
+            path=path,
+            hash=self._hash(path),
+            created=st.st_ctime,
+            modified=st.st_mtime,
+            gallery_info=gallery_info,
+            thumbnail_source=f"{path}/{thumbnail_image}",
+            gallery_added_data=(
+                {} if gallery_added_data is None else gallery_added_data
+            ),
+        )
+
+    def _delete_endpoint(self, path: str) -> str:
+        """Return the endpoint for deleting a Z stack."""
+        return self._thing.name + "/z-stack/" + path
+
+    def data_path_for(self, path: str) -> str:
+        """Return the full datafile path for a Z stack."""
+        return os.path.join(
+            self.normpath_to_fullpath(path),
+            Z_STACK_DATA_FILENAME,
+        )
 
 
 class NotStreamingError(RuntimeError):
@@ -476,7 +632,7 @@ class JPEGSharpnessMonitor:
         return self.data_to_array().model_dump()
 
 
-class AutofocusThing(lt.Thing):
+class AutofocusThing(OFMThing):
     """The Thing concerned with combinations of z axis movements and the camera.
 
     Actions here involve moving a stage in z, and using the camera to either
@@ -487,6 +643,101 @@ class AutofocusThing(lt.Thing):
     _class_settings = {"validate_properties_on_set": True}
     _cam: BaseCamera = lt.thing_slot()
     _stage: BaseStage = lt.thing_slot()
+
+    z_stack_dz: int = lt.setting(
+        default=200,
+        ge=1,
+    )
+    """Distance between Z-stack images in stage steps."""
+
+    z_stack_images: int = lt.setting(
+        default=5,
+        ge=1,
+    )
+    """Number of images to capture."""
+
+    z_stack_autofocus: bool = lt.setting(
+        default=False,
+    )
+    """Whether to autofocus before capturing the stack."""
+
+    z_stack_origin: Literal["start", "centre"] = lt.setting(
+        default="centre",
+    )
+    """Whether the current position is the first image or stack centre."""
+
+    _show_data_in_gallery = True
+
+    _gallery_db_engine: Optional[ZStackGalleryDBEngine] = None
+
+    @property
+    def gallery_db_engine(self) -> ZStackGalleryDBEngine:
+        if self._gallery_db_engine is None:
+            raise RuntimeError(
+                "Gallery engine has not been created yet. Has the LabThings "
+                "server started?"
+            )
+        return self._gallery_db_engine
+
+    def __enter__(self) -> Self:
+        super().__enter__()
+
+        self._gallery_db_engine = ZStackGalleryDBEngine(
+            self.data_dir,
+            self,
+        )
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_value: Optional[BaseException],
+        traceback: Optional[TracebackType],
+    ) -> None:
+        self.gallery_db_engine.dispose()
+
+    def delete_all_gallery_items(self) -> None:
+        for path in self.gallery_db_engine.get_all_paths():
+            lt.raise_if_cancelled()
+
+            self.logger.info(f"Deleting: {path}")
+
+            fullpath = self.gallery_db_engine.normpath_to_fullpath(path)
+            shutil.rmtree(fullpath)
+
+            self.gallery_db_engine.delete(path)
+
+    def get_gallery_bulk_actions(self) -> list[ui.ActionButton]:
+        return []
+
+    @lt.endpoint(
+        "delete",
+        "z-stack/{name}",
+        responses={
+            200: {"description": "Successfully deleted Z stack"},
+            400: {
+                "description": (
+                    "An error occurred while trying to delete Z stack"
+                )
+            },
+        },
+    )
+    def delete_z_stack(self, name: str) -> None:
+        if self.gallery_db_engine.get(name) is None:
+            self.logger.warning(f"Cannot find a Z stack with name {name}")
+            raise HTTPException(400, "Z Stack not found")
+
+        fullpath = self.gallery_db_engine.normpath_to_fullpath(name)
+
+        try:
+            shutil.rmtree(fullpath)
+            self.gallery_db_engine.delete(name)
+        except IOError as e:
+            self.logger.warning(f"Failed to delete {name}.")
+            raise HTTPException(
+                400,
+                "Couldn't delete Z stack, check log for details",
+            ) from e
 
     @lt.action
     def fast_autofocus(
@@ -932,6 +1183,126 @@ class AutofocusThing(lt.Thing):
                 return "continue", capture_id
 
         return "success", capture_id
+
+    def _capture_z_stack(
+        self,
+        dir_name: str,
+        captures: list[ZStackCaptureData],
+        z_start: int,
+    ) -> None:
+        """Capture one image in the Z stack using the normal camera save path."""
+        image_index = len(captures)
+        save_name = f"image_{image_index:05d}.jpeg"
+
+        save_path = RelativeDataPath(f"{dir_name}/{save_name}")
+        save_path.set_saving_thing(self)
+
+        z_position = self._stage.position["z"]
+
+        # Use the same capture mechanism as Timelapse.
+        self._cam.capture_and_save_to_path(save_path)
+
+        captures.append(
+            ZStackCaptureData(
+                name=save_name,
+                z=z_position,
+                z_offset=z_position - z_start,
+                index=image_index,
+            )
+        )
+
+    @lt.action
+    def capture_z_stack(
+        self,
+        dz: int,
+        images: int,
+        autofocus: bool,
+        origin: Literal["start", "centre"],
+        name: Optional[str] = None,
+    ) -> None:
+        """Capture a Z stack and add it to the gallery."""
+        if images < 1:
+            raise ValueError("Number of images must be at least 1.")
+
+        if dz <= 0:
+            raise ValueError("Z step must be greater than zero.")
+
+        name = "Z Stack" if name is None else name
+        name += "_" + datetime.now().strftime("%Y-%m-%d-%H%M%S")
+
+        os.makedirs(self.gallery_db_engine.normpath_to_fullpath(name))
+
+        # Autofocus first, if requested. The stack is then based around
+        # the resulting autofocus position.
+        if autofocus:
+            self.fast_autofocus(
+                dz=dz,
+                start="centre",
+            )
+
+        initial_z = self._stage.position["z"]
+
+        if origin == "centre":
+            first_offset = -((images - 1) * dz) // 2
+        elif origin == "start":
+            first_offset = 0
+        else:
+            raise ValueError(
+                f"Unknown Z-stack origin: {origin!r}. "
+                "Expected 'start' or 'centre'."
+            )
+
+        try:
+            if first_offset != 0:
+                self._stage.move_relative(
+                    z=first_offset,
+                    backlash_compensation=BacklashCompensation.Z_ONLY,
+                )
+
+            z_start = self._stage.position["z"]
+            captures: list[ZStackCaptureData] = []
+
+            for image_index in range(images):
+                lt.raise_if_cancelled()
+
+                self._capture_z_stack(
+                    name,
+                    captures,
+                    z_start,
+                )
+
+                if image_index < images - 1:
+                    self._stage.move_relative(
+                        z=dz,
+                        backlash_compensation=BacklashCompensation.Z_ONLY,
+                    )
+
+            gallery_info = ZStackGalleryInfo(
+                dz=dz,
+                number_of_images=len(captures),
+                origin=origin,
+                autofocus=autofocus,
+                captures=captures,
+                settings={
+                    "dz": dz,
+                    "images": images,
+                    "autofocus": autofocus,
+                    "origin": origin,
+                },
+            )
+
+            data_path = self.gallery_db_engine.data_path_for(name)
+
+            with open(data_path, "w", encoding="utf-8") as file_obj:
+                file_obj.write(gallery_info.model_dump_json(indent=4))
+
+            self.gallery_db_engine.add(name)
+
+        finally:
+            self._stage.move_absolute(
+                z=initial_z,
+                backlash_compensation=BacklashCompensation.Z_ONLY,
+            )
 
     @lt.action
     def run_basic_stack(
