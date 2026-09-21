@@ -376,7 +376,7 @@ class Timelapse(OFMThing):
         never error!
 
         :param name: The name of the timelapse directory.
-        :param all_captures: Al captures recorded during the run.
+        :param all_captures: All captures recorded during the run.
         """
         try:
             if len(all_captures) > 0:
