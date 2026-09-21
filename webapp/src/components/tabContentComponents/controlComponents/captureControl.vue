@@ -10,13 +10,83 @@
     </select>
 
     <div class="uk-margin">
+      <label>
+        <input
+          v-model="zStackEnabled"
+          class="uk-checkbox"
+          type="checkbox"
+        />
+        Enable Z Stack
+      </label>
+    </div>
+
+    <fieldset :disabled="!zStackEnabled">
+      <div class="uk-margin">
+        <label for="zStackDz">Z step (steps):</label>
+        <input
+          id="zStackDz"
+          v-model.number="zStackDz"
+          class="uk-input"
+          type="number"
+          min="1"
+        />
+      </div>
+
+      <div class="uk-margin">
+        <label for="zStackImages">Number of images:</label>
+        <input
+          id="zStackImages"
+          v-model.number="zStackImages"
+          class="uk-input"
+          type="number"
+          min="1"
+        />
+      </div>
+
+      <div class="uk-margin">
+        <label for="zStackOrigin">Stack position:</label>
+        <select
+          id="zStackOrigin"
+          v-model="zStackOrigin"
+          class="uk-select uk-width-1-1"
+        >
+          <option value="start">Start at current position</option>
+          <option value="centre">Centre on current position</option>
+        </select>
+      </div>
+
+      <div class="uk-margin">
+        <label>
+          <input
+            v-model="zStackAutofocus"
+            class="uk-checkbox"
+            type="checkbox"
+          />
+          Autofocus first
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="uk-margin">
       <action-button
+        v-if="!zStackEnabled"
         thing="camera"
         action="capture"
         :submit-data="submitData"
         submit-label="Capture"
         :submit-on-event="'globalCaptureEvent'"
         @response="handleCaptureResponse"
+        @error="modalError"
+      />
+
+      <action-button
+        v-else
+        thing="autofocus"
+        action="capture_z_stack"
+        :submit-data="zStackSubmitData"
+        submit-label="Capture Z Stack"
+        :button-primary="true"
+        :can-terminate="true"
         @error="modalError"
       />
     </div>
@@ -37,6 +107,12 @@ export default {
   data: function () {
     return {
       saveLocation: "gallery",
+
+      zStackEnabled: false,
+      zStackDz: 100,
+      zStackImages: 5,
+      zStackAutofocus: false,
+      zStackOrigin: "centre",
     };
   },
 
@@ -45,6 +121,15 @@ export default {
       return {
         capture_mode: "standard",
         retain_image: this.saveLocation === "gallery",
+      };
+    },
+
+    zStackSubmitData() {
+      return {
+        dz: this.zStackDz,
+        images: this.zStackImages,
+        autofocus: this.zStackAutofocus,
+        origin: this.zStackOrigin,
       };
     },
   },
