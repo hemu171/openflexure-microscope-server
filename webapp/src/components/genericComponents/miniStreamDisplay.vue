@@ -11,6 +11,7 @@
       class="uk-align-center uk-margin-remove-bottom"
       :src="streamImgUri"
       alt="Stream"
+      :style="{ aspectRatio: aspectRatio }"
     />
   </div>
 </template>
@@ -112,7 +113,6 @@ export default {
 .stream-display img {
   position: absolute;
   width: 100%;
-  height: 100%;
   object-fit: contain;
   border: 1px solid #555;
 }
