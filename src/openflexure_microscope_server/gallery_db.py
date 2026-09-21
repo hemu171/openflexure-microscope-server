@@ -49,6 +49,7 @@ class DirectoryViewerData(BaseModel):
     items: list[ImageViewerData]
     starting_index: int = 0
     data_type: Literal["Directory"] = "Directory"
+    scroll: Literal["Vertical", "Horizontal"] = "Horizontal"
 
 
 ViewerData = ImageViewerData | DZIViewerData | DirectoryViewerData

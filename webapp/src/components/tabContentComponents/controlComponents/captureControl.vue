@@ -11,11 +11,7 @@
 
     <div class="uk-margin">
       <label>
-        <input
-          v-model="zStackEnabled"
-          class="uk-checkbox"
-          type="checkbox"
-        />
+        <input v-model="zStackEnabled" class="uk-checkbox" type="checkbox" />
         Enable Z Stack
       </label>
     </div>
@@ -23,13 +19,7 @@
     <fieldset :disabled="!zStackEnabled">
       <div class="uk-margin">
         <label for="zStackDz">Z step (steps):</label>
-        <input
-          id="zStackDz"
-          v-model.number="zStackDz"
-          class="uk-input"
-          type="number"
-          min="1"
-        />
+        <input id="zStackDz" v-model.number="zStackDz" class="uk-input" type="number" min="1" />
       </div>
 
       <div class="uk-margin">
@@ -45,11 +35,7 @@
 
       <div class="uk-margin">
         <label for="zStackOrigin">Stack position:</label>
-        <select
-          id="zStackOrigin"
-          v-model="zStackOrigin"
-          class="uk-select uk-width-1-1"
-        >
+        <select id="zStackOrigin" v-model="zStackOrigin" class="uk-select uk-width-1-1">
           <option value="start">Start at current position</option>
           <option value="centre">Centre on current position</option>
         </select>
@@ -57,11 +43,7 @@
 
       <div class="uk-margin">
         <label>
-          <input
-            v-model="zStackAutofocus"
-            class="uk-checkbox"
-            type="checkbox"
-          />
+          <input v-model="zStackAutofocus" class="uk-checkbox" type="checkbox" />
           Autofocus first
         </label>
       </div>
