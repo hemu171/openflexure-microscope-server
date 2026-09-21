@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from types import TracebackType
-from typing import Any, Literal, Mapping, Optional, Self, Sequence
+from typing import Any, Callable, Literal, Mapping, Optional, Self, Sequence
 
 import numpy as np
 from fastapi import HTTPException
@@ -1192,14 +1192,134 @@ class AutofocusThing(OFMThing):
 
         return "success", capture_id
 
+    def _run_z_stack(
+        self,
+        stack_dz: int,
+        images: int,
+        origin: StackOrigin,
+        capture: Callable[[int], None],
+    ) -> tuple[int, list[int]]:
+        """Run a Z stack, calling ``capture`` at each Z position.
+
+        The stage is returned to its original position when the stack
+        is complete.
+
+        :param stack_dz: Distance between consecutive images.
+        :param images: Number of images to capture.
+        :param origin: Position from which the stack starts.
+        :param capture: Callback called with the image index at each position.
+
+        :returns:
+            The final Z position and the list of Z positions captured.
+        """
+        if images < 1:
+            raise ValueError("Number of images must be at least 1.")
+
+        if stack_dz <= 0:
+            raise ValueError("Z step must be greater than zero.")
+
+        initial_z = self._stage.position["z"]
+        total_range = stack_dz * (images - 1)
+
+        if origin == StackOrigin.CENTER:
+            first_offset = -total_range // 2
+        elif origin == StackOrigin.END:
+            first_offset = -total_range
+        elif origin == StackOrigin.START:
+            first_offset = 0
+        else:
+            raise ValueError(f"Unknown Z-stack origin: {origin!r}.")
+
+        try:
+            if first_offset != 0:
+                self._stage.move_relative(
+                    z=first_offset,
+                    backlash_compensation=BacklashCompensation.Z_ONLY,
+                )
+
+            z_positions: list[int] = []
+
+            for image_index in range(images):
+                lt.raise_if_cancelled()
+
+                capture(image_index)
+                z_positions.append(self._stage.position["z"])
+
+                if image_index < images - 1:
+                    self._stage.move_relative(
+                        z=stack_dz,
+                        backlash_compensation=BacklashCompensation.Z_ONLY,
+                    )
+
+            return self._stage.position["z"], z_positions
+
+        finally:
+            self._stage.move_absolute(
+                z=initial_z,
+                backlash_compensation=BacklashCompensation.Z_ONLY,
+            )
+
+
+    @lt.action
+    def run_basic_stack(
+        self,
+        stack_parameters: StackParams,
+        capture_parameters: CaptureParams,
+    ) -> tuple[int, list[int]]:
+        """Capture a simple z-stack with no focus testing or fitting.
+
+        This performs a fixed stack of images spaced by ``stack_dz``,
+        saving all images captured. No sharpness testing, restart
+        logic, or autofocus is performed.
+
+        :param stack_parameters: StackParams defining stack spacing
+            and image count.
+        :param capture_parameters: CaptureParams defining save
+            resolution and images directory.
+
+        :returns:
+            - Final z position
+            - List of z positions captured
+        """
+        captures: list[CaptureInfo] = []
+
+        # Disable ruff as image_index is needed by other capture methods
+        def capture(image_index: int) -> None:  # noqa: ARG001
+            time.sleep(stack_parameters.settling_time)
+
+            captures.append(
+                self.capture_stack_image(
+                    buffer_max=stack_parameters.images_to_save,
+                )
+            )
+
+        final_z, z_positions = self._run_z_stack(
+            stack_dz=stack_parameters.stack_dz,
+            images=stack_parameters.images_to_save,
+            origin=stack_parameters.origin,
+            capture=capture,
+        )
+
+        for capture_info in captures:
+            path = capture_parameters.images_dir.join(capture_info.filename)
+            self._cam.save_from_memory(
+                path=path,
+                buffer_id=capture_info.buffer_id,
+            )
+
+        self._cam.clear_buffers()
+
+        return final_z, z_positions
+
+
     def _capture_z_stack(
         self,
         dir_name: str,
         captures: list[ZStackCaptureData],
         z_start: int,
+        image_index: int,
     ) -> None:
         """Capture one image in the Z stack using the normal camera save path."""
-        image_index = len(captures)
         save_name = f"image_{image_index:05d}.jpeg"
 
         save_path = RelativeDataPath(f"{dir_name}/{save_name}")
@@ -1207,7 +1327,6 @@ class AutofocusThing(OFMThing):
 
         z_position = self._stage.position["z"]
 
-        # Use the same capture mechanism as Timelapse.
         self._cam.capture_and_save_to_path(save_path)
 
         captures.append(
@@ -1248,128 +1367,50 @@ class AutofocusThing(OFMThing):
                 start="centre",
             )
 
-        initial_z = self._stage.position["z"]
+        z_start = self._stage.position["z"]
+        captures: list[ZStackCaptureData] = []
 
-        if origin == "centre":
-            first_offset = -((images - 1) * dz) // 2
-        elif origin == "start":
-            first_offset = 0
-        else:
-            raise ValueError(
-                f"Unknown Z-stack origin: {origin!r}. Expected 'start' or 'centre'."
+        def capture(image_index: int) -> None:
+            self._capture_z_stack(
+                name,
+                captures,
+                z_start,
+                image_index,
             )
 
-        try:
-            if first_offset != 0:
-                self._stage.move_relative(
-                    z=first_offset,
-                    backlash_compensation=BacklashCompensation.Z_ONLY,
-                )
+        stack_origin = (
+            StackOrigin.CENTER
+            if origin == "centre"
+            else StackOrigin.START
+        )
 
-            z_start = self._stage.position["z"]
-            captures: list[ZStackCaptureData] = []
+        self._run_z_stack(
+            stack_dz=dz,
+            images=images,
+            origin=stack_origin,
+            capture=capture,
+        )
 
-            for image_index in range(images):
-                lt.raise_if_cancelled()
+        gallery_info = ZStackGalleryInfo(
+            dz=dz,
+            number_of_images=len(captures),
+            origin=origin,
+            autofocus=autofocus,
+            captures=captures,
+            settings={
+                "dz": dz,
+                "images": images,
+                "autofocus": autofocus,
+                "origin": origin,
+            },
+        )
 
-                self._capture_z_stack(
-                    name,
-                    captures,
-                    z_start,
-                )
+        data_path = self.gallery_db_engine.data_path_for(name)
 
-                if image_index < images - 1:
-                    self._stage.move_relative(
-                        z=dz,
-                        backlash_compensation=BacklashCompensation.Z_ONLY,
-                    )
+        with open(data_path, "w", encoding="utf-8") as file_obj:
+            file_obj.write(gallery_info.model_dump_json(indent=4))
 
-            gallery_info = ZStackGalleryInfo(
-                dz=dz,
-                number_of_images=len(captures),
-                origin=origin,
-                autofocus=autofocus,
-                captures=captures,
-                settings={
-                    "dz": dz,
-                    "images": images,
-                    "autofocus": autofocus,
-                    "origin": origin,
-                },
-            )
-
-            data_path = self.gallery_db_engine.data_path_for(name)
-
-            with open(data_path, "w", encoding="utf-8") as file_obj:
-                file_obj.write(gallery_info.model_dump_json(indent=4))
-
-            self.gallery_db_engine.add(name)
-
-        finally:
-            self._stage.move_absolute(
-                z=initial_z,
-                backlash_compensation=BacklashCompensation.Z_ONLY,
-            )
-
-    @lt.action
-    def run_basic_stack(
-        self,
-        stack_parameters: StackParams,
-        capture_parameters: CaptureParams,
-    ) -> tuple[int, list[int]]:
-        """Capture a simple z-stack with no focus testing or fitting.
-
-        This performs a fixed stack of images spaced by `stack_dz`,
-        saving all images captured. No sharpness testing, restart
-        logic, or autofocus is performed.
-
-        :param stack_parameters: StackParams defining stack spacing,
-            and image count.
-        :param capture_parameters: CaptureParams defining save
-            resolution, images directory.
-
-        :returns:
-            - Final z position
-            - List of z positions captured
-        """
-        captures: list[CaptureInfo] = []
-        z_positions: list[int] = []
-
-        total_range = stack_parameters.stack_dz * (stack_parameters.images_to_save - 1)
-
-        # Determine starting offset based on stack origin
-        if stack_parameters.origin == StackOrigin.CENTER:
-            target_offset = -total_range // 2
-        elif stack_parameters.origin == StackOrigin.END:
-            target_offset = -total_range
-        else:
-            target_offset = 0
-        if target_offset != 0:
-            self._stage.move_relative(z=target_offset)
-
-        # Capture images_to_save images
-        for move_count in range(stack_parameters.images_to_save):
-            time.sleep(stack_parameters.settling_time)
-
-            capture = self.capture_stack_image(
-                buffer_max=stack_parameters.images_to_save
-            )
-            captures.append(capture)
-            z_positions.append(capture.position["z"])
-
-            # Only move stage if not on the last image
-            if move_count < stack_parameters.images_to_save - 1:
-                self._stage.move_relative(z=stack_parameters.stack_dz)
-
-        # Save all captures
-        for capture in captures:
-            path = capture_parameters.images_dir.join(capture.filename)
-            self._cam.save_from_memory(path=path, buffer_id=capture.buffer_id)
-
-        self._cam.clear_buffers()
-
-        final_z = self._stage.position["z"]
-        return final_z, z_positions
+        self.gallery_db_engine.add(name)
 
     @lt.action
     def measure_settling_time(
