@@ -62,7 +62,11 @@ export default {
       if (value === false || value === true || value === 0) {
         value = JSON.stringify(value);
       }
-      await axios.put(url, value);
+      await axios.put(url, value, {
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
     },
     async invokeAction(thing, action, data, handleErrors = true) {
       let url = this.thingActionUrl(thing, action);
