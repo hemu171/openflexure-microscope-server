@@ -16,40 +16,11 @@
       </label>
     </div>
 
-    <fieldset :disabled="!zStackEnabled">
-      <div class="uk-margin">
-        <label for="zStackDz">Z step (steps):</label>
-        <input id="zStackDz" v-model.number="zStackDz" class="uk-input" type="number" min="1" />
-      </div>
-
-      <div class="uk-margin">
-        <label for="zStackImages">Number of images:</label>
-        <input
-          id="zStackImages"
-          v-model.number="zStackImages"
-          class="uk-input"
-          type="number"
-          min="1"
-        />
-      </div>
-
-      <div class="uk-margin">
-        <label for="zStackOrigin">Stack position:</label>
-        <select id="zStackOrigin" v-model="zStackOrigin" class="uk-select uk-width-1-1">
-          <option value="start">Start at current position</option>
-          <option value="centre">Centre on current position</option>
-        </select>
-      </div>
-
-      <div class="uk-margin">
-        <label>
-          <input v-model="zStackAutofocus" class="uk-checkbox" type="checkbox" />
-          Autofocus first
-        </label>
-      </div>
-    </fieldset>
+    <!-- Z-stack settings are provided by the server -->
+    <server-specified-interface v-if="zStackEnabled" :elements="zStackSettings" />
 
     <div class="uk-margin">
+      <!-- Normal capture statically defined in Vue -->
       <action-button
         v-if="!zStackEnabled"
         thing="camera"
@@ -61,11 +32,11 @@
         @error="modalError"
       />
 
+      <!-- Z-stack capture action statically defined -->
       <action-button
         v-else
         thing="autofocus"
         action="capture_z_stack"
-        :submit-data="zStackSubmitData"
         submit-label="Capture Z Stack"
         :button-primary="true"
         :can-terminate="true"
@@ -78,23 +49,21 @@
 <script>
 import axios from "axios";
 import ActionButton from "@/components/labThingsComponents/actionButton.vue";
+import ServerSpecifiedInterface from "@/components/labThingsComponents/serverSpecifiedInterface.vue";
 
 export default {
   name: "CaptureControl",
 
   components: {
     ActionButton,
+    ServerSpecifiedInterface,
   },
 
   data: function () {
     return {
       saveLocation: "gallery",
-
       zStackEnabled: false,
-      zStackDz: 100,
-      zStackImages: 5,
-      zStackAutofocus: false,
-      zStackOrigin: "centre",
+      zStackSettings: [],
     };
   },
 
@@ -105,15 +74,10 @@ export default {
         retain_image: this.saveLocation === "gallery",
       };
     },
+  },
 
-    zStackSubmitData() {
-      return {
-        dz: this.zStackDz,
-        images: this.zStackImages,
-        autofocus: this.zStackAutofocus,
-        origin: this.zStackOrigin,
-      };
-    },
+  async created() {
+    this.zStackSettings = (await this.getThingEndpoint("autofocus", "z_stack_settings_ui")) || [];
   },
 
   methods: {
