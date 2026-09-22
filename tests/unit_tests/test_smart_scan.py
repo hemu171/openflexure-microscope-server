@@ -480,7 +480,7 @@ SCAN_SETUP_TEARDOWN_TEST_CASES = [
         uncaught_exception_type=InvocationCancelledError,
     ),
     ScanSetupTeardownTestCase(
-        testcase_id="Normal working scan that was cancelledbefore scan data set",
+        testcase_id="Normal working scan that was cancelled before scan data set",
         workflow_check_exception=None,
         run_scan_exception=InvocationCancelledError,
         scan_data_set_by_run=None,
@@ -527,7 +527,7 @@ def test_scan_setup_and_teardown(
     def check_workflow(*_args, **_kwargs):
         """Replace the workflow check.
 
-        This raises the exception set in the test case if any. But firsts always
+        This raises the exception set in the test case if any. But first always
         checks that the scan is locked.
         """
         assert smart_scan_thing._scan_lock.locked()
@@ -661,7 +661,7 @@ def test_live_scan_details(entered_smart_scan_thing, mocker):
 
 @dataclass
 class FinalDetailsAndDBTestCase:
-    """The information needed to test starting up a scan and cleaning up afterwards."""
+    """The information needed to test final update of live details and adding to the database."""
 
     testcase_id: str
     starting_live_scan_details: Optional[LiveScanDetails]
