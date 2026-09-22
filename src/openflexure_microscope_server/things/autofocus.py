@@ -6,6 +6,7 @@ of images (a 'z-stack').
 
 See repository root for licensing information.
 """
+
 import enum
 import hashlib
 import json
@@ -109,27 +110,24 @@ class ZStackGalleryDBEngine(OFMGalleryDBEngine):
 
         return h.hexdigest()
 
-    def _create_viewer_data(
-        self, entry: GalleryEntry
-    ) -> Optional[DirectoryViewerData]:
+    def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DirectoryViewerData]:
         items = [
             ImageViewerData(
-                path=self._mounted_path(
-                    f"{entry.path}/{capture['name']}"
-                ),
+                path=self._mounted_path(f"{entry.path}/{capture['name']}"),
                 title=f"{capture['z_offset']} steps",
             )
             for capture in entry.gallery_info["captures"]
         ]
 
+        middle_index = len(entry.gallery_info["captures"]) // 2
+
         return DirectoryViewerData(
             items=items,
-            scroll="vertical",
+            starting_index=middle_index,
+            scroll="Vertical",
         )
 
-    def _download_buttons(
-        self, entry: GalleryEntry
-    ) -> list[ui.DownloadButton]:
+    def _download_buttons(self, entry: GalleryEntry) -> list[ui.DownloadButton]:
         """Create the download button for the Z stack."""
         return [
             ui.DownloadButton(
@@ -154,9 +152,7 @@ class ZStackGalleryDBEngine(OFMGalleryDBEngine):
         st = os.stat(data_path)
 
         with open(data_path, "r", encoding="utf-8") as data_file:
-            gallery_info = ZStackGalleryInfo(
-                **json.load(data_file)
-            ).model_dump()
+            gallery_info = ZStackGalleryInfo(**json.load(data_file)).model_dump()
 
         middle_index = len(gallery_info["captures"]) // 2
         thumbnail_image = gallery_info["captures"][middle_index]["name"]
@@ -671,6 +667,7 @@ class AutofocusThing(OFMThing):
 
     @property
     def gallery_db_engine(self) -> ZStackGalleryDBEngine:
+        """The database engine."""
         if self._gallery_db_engine is None:
             raise RuntimeError(
                 "Gallery engine has not been created yet. Has the LabThings "
@@ -679,6 +676,7 @@ class AutofocusThing(OFMThing):
         return self._gallery_db_engine
 
     def __enter__(self) -> Self:
+        """Open database engine when the Thing context manager is opened."""
         super().__enter__()
 
         self._gallery_db_engine = ZStackGalleryDBEngine(
@@ -693,9 +691,14 @@ class AutofocusThing(OFMThing):
         exc_value: Optional[BaseException],
         traceback: Optional[TracebackType],
     ) -> None:
+        """Close database engine when the Thing context manager is closed."""
         self.gallery_db_engine.dispose()
 
     def delete_all_gallery_items(self) -> None:
+        """Delete all the z stacks on the microscope.
+
+        Use with extreme caution.
+        """
         for path in self.gallery_db_engine.get_all_paths():
             lt.raise_if_cancelled()
 
@@ -707,6 +710,10 @@ class AutofocusThing(OFMThing):
             self.gallery_db_engine.delete(path)
 
     def get_gallery_bulk_actions(self) -> list[ui.ActionButton]:
+        """Return the bulk gallery actions for z stacks.
+
+        Currently there are no bulk actions.
+        """
         return []
 
     @lt.endpoint(
@@ -714,14 +721,16 @@ class AutofocusThing(OFMThing):
         "z-stack/{name}",
         responses={
             200: {"description": "Successfully deleted Z stack"},
-            400: {
-                "description": (
-                    "An error occurred while trying to delete Z stack"
-                )
-            },
+            400: {"description": ("An error occurred while trying to delete Z stack")},
         },
     )
     def delete_z_stack(self, name: str) -> None:
+        """Delete the specified z stack.
+
+        This endpoint allows z stacks to be deleted from disk.
+
+        :param name: The name of the z stack to delete
+        """
         if self.gallery_db_engine.get(name) is None:
             self.logger.warning(f"Cannot find a Z stack with name {name}")
             raise HTTPException(400, "Z Stack not found")
@@ -1247,8 +1256,7 @@ class AutofocusThing(OFMThing):
             first_offset = 0
         else:
             raise ValueError(
-                f"Unknown Z-stack origin: {origin!r}. "
-                "Expected 'start' or 'centre'."
+                f"Unknown Z-stack origin: {origin!r}. Expected 'start' or 'centre'."
             )
 
         try:
