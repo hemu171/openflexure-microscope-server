@@ -10,13 +10,36 @@
     </select>
 
     <div class="uk-margin">
+      <label>
+        <input v-model="zStackEnabled" class="uk-checkbox" type="checkbox" />
+        Enable Z Stack
+      </label>
+    </div>
+
+    <!-- Z-stack settings are provided by the server -->
+    <server-specified-interface v-if="zStackEnabled" :elements="zStackSettings" />
+
+    <div class="uk-margin">
+      <!-- Normal capture statically defined in Vue -->
       <action-button
+        v-if="!zStackEnabled"
         thing="camera"
         action="capture"
         :submit-data="submitData"
         submit-label="Capture"
         :submit-on-event="'globalCaptureEvent'"
         @response="handleCaptureResponse"
+        @error="modalError"
+      />
+
+      <!-- Z-stack capture action statically defined -->
+      <action-button
+        v-else
+        thing="autofocus"
+        action="capture_z_stack"
+        submit-label="Capture Z Stack"
+        :button-primary="true"
+        :can-terminate="true"
         @error="modalError"
       />
     </div>
@@ -26,17 +49,21 @@
 <script>
 import axios from "axios";
 import ActionButton from "@/components/labThingsComponents/actionButton.vue";
+import ServerSpecifiedInterface from "@/components/labThingsComponents/serverSpecifiedInterface.vue";
 
 export default {
   name: "CaptureControl",
 
   components: {
     ActionButton,
+    ServerSpecifiedInterface,
   },
 
   data: function () {
     return {
       saveLocation: "gallery",
+      zStackEnabled: false,
+      zStackSettings: [],
     };
   },
 
@@ -47,6 +74,10 @@ export default {
         retain_image: this.saveLocation === "gallery",
       };
     },
+  },
+
+  async created() {
+    this.zStackSettings = (await this.getThingEndpoint("autofocus", "z_stack_settings_ui")) || [];
   },
 
   methods: {
