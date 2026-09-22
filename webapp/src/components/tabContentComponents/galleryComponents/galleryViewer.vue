@@ -31,37 +31,53 @@
 
       <!-- Viewer -->
       <div v-if="imageSource" id="viewer_container" class="viewer_container">
-        <OpenSeadragonViewer
-          id="openseadragon"
-          ref="openseadragon"
-          :src="imageSource"
-          :source-index="sourceIndex"
-          :brightness="brightness"
-          :contrast="contrast"
-          :saturation="saturation"
-          @entering-fullscreen="enteringFullscreen = true"
-        />
+        <!-- Image viewer -->
+        <div class="viewer-image">
+          <OpenSeadragonViewer
+            id="openseadragon"
+            ref="openseadragon"
+            :src="imageSource"
+            :source-index="sourceIndex"
+            :brightness="brightness"
+            :contrast="contrast"
+            :saturation="saturation"
+            @entering-fullscreen="enteringFullscreen = true"
+          />
 
-        <!-- Image navigation -->
-        <template v-if="isDirectory">
-          <button
-            class="image-navigation image-navigation-left"
-            type="button"
-            :disabled="isFirstImage"
-            @click="previousImage"
-          >
-            <span class="material-symbols-outlined">chevron_left</span>
-          </button>
+          <!-- Image navigation -->
+          <template v-if="isDirectory">
+            <button
+              class="image-navigation image-navigation-left"
+              type="button"
+              :disabled="isFirstImage"
+              @click="previousImage"
+            >
+              <span class="material-symbols-outlined">chevron_left</span>
+            </button>
 
-          <button
-            class="image-navigation image-navigation-right"
-            type="button"
-            :disabled="isLastImage"
-            @click="nextImage"
-          >
-            <span class="material-symbols-outlined">chevron_right</span>
-          </button>
-        </template>
+            <button
+              class="image-navigation image-navigation-right"
+              type="button"
+              :disabled="isLastImage"
+              @click="nextImage"
+            >
+              <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+          </template>
+        </div>
+
+        <!-- Vertical Z-stack slider -->
+        <div v-if="isDirectory && isVerticalScroll" class="image-slider-vertical">
+          <input
+            id="image-index-vertical"
+            v-model.number="sourceIndex"
+            type="range"
+            min="0"
+            :max="sourceIndexMax"
+            step="1"
+            @input="updateSourceIndex"
+          />
+        </div>
       </div>
 
       <!-- Image position / navigation -->
@@ -97,8 +113,8 @@
         </button>
       </div>
 
-      <!-- Image position slider -->
-      <div v-if="isDirectory" class="viewer-controls image-slider">
+      <!-- Horizontal image slider for timelapse directories -->
+      <div v-if="isDirectory && !isVerticalScroll" class="viewer-controls image-slider">
         <input
           id="image-index"
           v-model.number="sourceIndex"
@@ -145,15 +161,18 @@ import { formatDuration } from "@/js_utils/formatter.mjs";
 
 export default {
   name: "GalleryModal",
+
   components: {
     OpenSeadragonViewer,
   },
+
   props: {
     selectedItem: {
       type: Object,
       default: null,
     },
   },
+
   data() {
     return {
       brightness: 1,
@@ -167,6 +186,7 @@ export default {
       currentImageNumberInput: null,
     };
   },
+
   computed: {
     isDirectory() {
       return this.selectedItem?.viewer_data?.data_type === "Directory";
@@ -186,6 +206,18 @@ export default {
       }
 
       return this.sourceIndex + 1;
+    },
+
+    scrollDirection() {
+      if (!this.isDirectory) {
+        return "horizontal";
+      }
+
+      return this.selectedItem.viewer_data.scroll ?? "horizontal";
+    },
+
+    isVerticalScroll() {
+      return this.scrollDirection.toLowerCase() === "vertical";
     },
 
     isFirstImage() {
@@ -218,58 +250,98 @@ export default {
       return item?.title ?? null;
     },
   },
+
   watch: {
     selectedItem: {
       deep: true,
+
       handler() {
         let item = this.selectedItem;
+
+        if (!item?.viewer_data) {
+          this.sourceIndex = null;
+          this.imageSource = null;
+          this.currentImageNumberInput = null;
+          return;
+        }
+
         if (item.viewer_data.data_type === "Image") {
           this.sourceIndex = null;
+          this.currentImageNumberInput = null;
+
           this.imageSource = {
             type: "image",
             url: `${this.baseUri}/data/${item.viewer_data.path}`,
           };
         } else if (item.viewer_data.data_type === "DZI") {
           this.sourceIndex = null;
+          this.currentImageNumberInput = null;
+
           this.imageSource = `${this.baseUri}/data/${item.viewer_data.path}`;
         } else if (item.viewer_data.data_type === "Directory") {
-          this.sourceIndex = item.viewer_data.starting_index;
-          this.currentImageNumberInput = this.sourceIndex + 1;
-          this.imageSource = item.viewer_data.items.map((image) => ({
+          const items = item.viewer_data.items;
+
+          if (!items || items.length === 0) {
+            this.sourceIndex = null;
+            this.currentImageNumberInput = null;
+            this.imageSource = null;
+            return;
+          }
+
+          let startingIndex = item.viewer_data.starting_index;
+
+          if (startingIndex === undefined || startingIndex === null) {
+            startingIndex = 0;
+          }
+
+          startingIndex = Math.max(0, Math.min(startingIndex, items.length - 1));
+
+          this.sourceIndex = startingIndex;
+          this.currentImageNumberInput = startingIndex + 1;
+
+          this.imageSource = items.map((image) => ({
             type: "image",
             url: `${this.baseUri}/data/${image.path}`,
           }));
         } else {
           this.sourceIndex = null;
+          this.currentImageNumberInput = null;
           this.imageSource = null;
         }
       },
     },
   },
+
   mounted() {
     this.modalEl = this.$refs.viewerModal;
+
     this.beforeHideHandler = (event) => {
       if (this.enteringFullscreen) {
         event.preventDefault();
         this.enteringFullscreen = false;
       }
     };
+
     this.modalEl.addEventListener("beforehide", this.beforeHideHandler);
   },
+
   beforeUnmount() {
     if (this.modalEl && this.beforeHideHandler) {
       this.modalEl.removeEventListener("beforehide", this.beforeHideHandler);
     }
   },
+
   methods: {
     formatDuration,
 
     show() {
       UIkit.modal(this.$refs.viewerModal).show();
     },
+
     hide() {
       UIkit.modal(this.$refs.viewerModal).hide();
     },
+
     goFullscreen() {
       this.$refs.openseadragon.openFullscreen();
     },
@@ -370,6 +442,22 @@ input[type="range"] {
   gap: 0.5rem;
 }
 
+.viewer_container {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+.viewer-image {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .image-navigation {
   position: absolute;
   top: 0;
@@ -414,6 +502,25 @@ input[type="range"] {
 .image-navigation .material-symbols-outlined {
   font-size: 3rem;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.image-slider-vertical {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 15px 8px;
+}
+
+.image-slider-vertical input[type="range"] {
+  width: 20px;
+  height: 80%;
+  margin: 0;
+  writing-mode: vertical-lr;
+  direction: rtl;
 }
 
 .image-navigation-controls {
@@ -465,12 +572,6 @@ input[type="range"] {
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
-}
-
-.viewer_container {
-  flex: 1 1 auto;
-  position: relative;
-  overflow: hidden;
 }
 
 .reset-button {
