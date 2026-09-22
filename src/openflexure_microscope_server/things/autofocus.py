@@ -72,7 +72,7 @@ class ZStackGalleryInfo(BaseModel):
     number_of_images: int
     """Number of images in the stack."""
 
-    origin: Literal["start", "centre"]
+    origin: str
     """Whether the stack starts at or is centred on the starting position."""
 
     autofocus: bool
@@ -656,10 +656,44 @@ class AutofocusThing(OFMThing):
     )
     """Whether to autofocus before capturing the stack."""
 
-    z_stack_origin: Literal["start", "centre"] = lt.setting(
+    z_stack_origin: str = lt.setting(
         default="centre",
     )
     """Whether the current position is the first image or stack centre."""
+
+    @lt.endpoint("get", "z_stack_settings_ui", responses=ui.UI_ELEMENT_RESPONSE)
+    def z_stack_settings_ui(self) -> ui.UIElementList:
+        """Return the UI for Z-stack capture settings."""
+        return ui.UIElementList(
+            [
+                ui.property_control_for(
+                    self,
+                    "z_stack_dz",
+                    label="Z step (steps)",
+                    step=1,
+                ),
+                ui.property_control_for(
+                    self,
+                    "z_stack_images",
+                    label="Number of images",
+                    step=1,
+                ),
+                ui.property_control_for(
+                    self,
+                    "z_stack_origin",
+                    label="Stack position",
+                    options={
+                        "Start": "start",
+                        "Centre": "centre",
+                    },
+                ),
+                ui.property_control_for(
+                    self,
+                    "z_stack_autofocus",
+                    label="Autofocus first",
+                ),
+            ]
+        )
 
     _show_data_in_gallery = True
 
@@ -1259,7 +1293,6 @@ class AutofocusThing(OFMThing):
                 backlash_compensation=BacklashCompensation.Z_ONLY,
             )
 
-
     @lt.action
     def run_basic_stack(
         self,
@@ -1311,7 +1344,6 @@ class AutofocusThing(OFMThing):
 
         return final_z, z_positions
 
-
     def _capture_z_stack(
         self,
         dir_name: str,
@@ -1341,13 +1373,19 @@ class AutofocusThing(OFMThing):
     @lt.action
     def capture_z_stack(
         self,
-        dz: int,
-        images: int,
-        autofocus: bool,
-        origin: Literal["start", "centre"],
         name: Optional[str] = None,
     ) -> None:
         """Capture a Z stack and add it to the gallery."""
+        dz = self.z_stack_dz
+        images = self.z_stack_images
+        autofocus = self.z_stack_autofocus
+        origin = self.z_stack_origin
+
+        if origin not in ("start", "centre"):
+            raise ValueError(f"Invalid Z-stack origin: {origin!r}")
+
+        stack_origin = StackOrigin.CENTER if origin == "centre" else StackOrigin.START
+
         if images < 1:
             raise ValueError("Number of images must be at least 1.")
 
@@ -1378,11 +1416,7 @@ class AutofocusThing(OFMThing):
                 image_index,
             )
 
-        stack_origin = (
-            StackOrigin.CENTER
-            if origin == "centre"
-            else StackOrigin.START
-        )
+        stack_origin = StackOrigin.CENTER if origin == "centre" else StackOrigin.START
 
         self._run_z_stack(
             stack_dz=dz,
