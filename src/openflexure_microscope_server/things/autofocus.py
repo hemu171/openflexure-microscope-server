@@ -73,7 +73,7 @@ class ZStackGalleryInfo(BaseModel):
     number_of_images: int
     """Number of images in the stack."""
 
-    origin: str
+    origin: Literal["start", "centre"]
     """Whether the stack starts at or is centred on the starting position."""
 
     autofocus: bool
@@ -657,7 +657,7 @@ class AutofocusThing(OFMThing):
     )
     """Whether to autofocus before capturing the stack."""
 
-    z_stack_origin: str = lt.setting(
+    z_stack_origin: Literal["start", "centre"] = lt.setting(
         default="centre",
     )
     """Whether the current position is the first image or stack centre."""
