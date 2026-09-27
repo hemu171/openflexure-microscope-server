@@ -1,8 +1,9 @@
 """Tests that captures have the expected metadata."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Optional
 from unittest import mock
 
 import pytest

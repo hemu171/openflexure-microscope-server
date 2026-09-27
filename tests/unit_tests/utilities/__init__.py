@@ -4,8 +4,8 @@ At the top level are some basic testing functions. More specific testing utiliti
 provided by modules inside the package.
 """
 
-from collections.abc import Hashable
-from typing import Iterable, Protocol
+from collections.abc import Hashable, Iterable
+from typing import Protocol
 
 
 class SizedIterableHashable(Iterable[Hashable], Protocol):

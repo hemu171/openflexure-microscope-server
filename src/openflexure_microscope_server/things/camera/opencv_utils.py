@@ -2,7 +2,8 @@
 
 import logging
 import sys
-from typing import Callable, Optional
+from collections.abc import Callable
+from typing import Optional
 
 import cv2
 
@@ -68,7 +69,7 @@ def identify_cameras(camera_ids: list[int]) -> dict[str, int]:
                 path = f"/sys/class/video4linux/video{camera_id}/name"
                 with open(path, "r") as f_obj:
                     name_dict[camera_id] = f_obj.read().strip()
-            except IOError:
+            except OSError:
                 pass
     else:
         LOGGER.warning(
