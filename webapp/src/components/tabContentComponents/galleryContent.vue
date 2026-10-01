@@ -57,6 +57,7 @@
     >
       <!-- Gallery capture cards -->
       <main class="gallery-main">
+        <p>Showing {{ paginatedItems.length }} of {{ filtered_items.length }}</p>
         <div class="gallery-grid uk-grid-match" uk-grid>
           <div v-if="noItems">
             <h2>Nothing to show</h2>
