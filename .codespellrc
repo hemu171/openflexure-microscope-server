@@ -16,7 +16,6 @@ skip = node_modules,
        ./src/openflexure_microscope_server/static,
        .venv,
        *.egg-info,
-       src/tests/unit,
        ./webapp/coverage/*,
        *.svg,
 
