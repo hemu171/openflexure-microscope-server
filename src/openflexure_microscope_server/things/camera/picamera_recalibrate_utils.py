@@ -45,7 +45,6 @@ from __future__ import annotations
 import gc
 import logging
 import time
-from typing import List, Tuple
 
 import numpy as np
 import picamera2
@@ -294,9 +293,9 @@ def _check_convergence(test: _ExposureTest, target: int, tolerance: float) -> bo
 
 def _channels_from_bayer_array(bayer_array: np.ndarray) -> np.ndarray:
     """Given the 'array' from a PiBayerArray, return the 4 channels."""
-    bayer_pattern: List[Tuple[int, int]] = [(0, 0), (0, 1), (1, 0), (1, 1)]
+    bayer_pattern: list[tuple[int, int]] = [(0, 0), (0, 1), (1, 0), (1, 1)]
     bayer_array = bayer_array.view(np.uint16)
-    channels_shape: Tuple[int, int, int] = (
+    channels_shape: tuple[int, int, int] = (
         4,
         bayer_array.shape[0] // 2,
         bayer_array.shape[1] // 2,

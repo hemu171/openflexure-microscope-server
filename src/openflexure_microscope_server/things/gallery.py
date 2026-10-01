@@ -5,7 +5,8 @@ the Things that capture the Data. This thing just provides a unified way for the
 front end to access the data.
 """
 
-from typing import Mapping, Optional, Protocol, Self, cast, runtime_checkable
+from collections.abc import Mapping
+from typing import Optional, Protocol, Self, cast, runtime_checkable
 
 import labthings_fastapi as lt
 

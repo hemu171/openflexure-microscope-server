@@ -4,10 +4,10 @@ This module contains the base ``ScanWorkflow`` class that all workflows should s
 as well as specific workflows.
 """
 
+from collections.abc import Mapping
 from typing import (
     Generic,
     Literal,
-    Mapping,
     Optional,
     Protocol,
     TypeVar,

@@ -23,6 +23,7 @@ import os
 import tempfile
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from threading import RLock
@@ -30,9 +31,7 @@ from types import TracebackType
 from typing import (
     TYPE_CHECKING,
     Any,
-    Iterator,
     Literal,
-    Mapping,
     Optional,
     Self,
 )

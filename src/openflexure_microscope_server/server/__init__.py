@@ -5,10 +5,11 @@ from __future__ import annotations
 import logging
 import os
 from argparse import Namespace
+from collections.abc import Callable
 from copy import copy
 from functools import wraps
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Optional
 
 import uvicorn
 from fastapi.middleware.cors import CORSMiddleware
