@@ -115,7 +115,7 @@ def retrieve_log_from_file() -> PlainTextResponse:
         with open(OFM_LOG_FILE, "r", encoding="utf-8") as logfile:
             full_log = logfile.read()
         return PlainTextResponse(full_log)
-    except IOError as e:
+    except OSError as e:
         raise HTTPException(
             500, "An error occurred while trying to access the log file."
         ) from e

@@ -14,10 +14,11 @@ import json
 import os
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from copy import deepcopy
 from datetime import datetime
 from types import TracebackType
-from typing import Any, Literal, Mapping, Optional, Self
+from typing import Any, Literal, Optional, Self
 
 import numpy as np
 import piexif
@@ -425,7 +426,7 @@ class BaseCamera(OFMThing, ABC):
         try:
             os.remove(full_path)
             self.gallery_db_engine.delete(name)
-        except IOError as e:
+        except OSError as e:
             self.logger.warning(f"Failed to delete {name}.")
             raise HTTPException(
                 400, "Couldn't delete capture, check log for details"
@@ -881,7 +882,7 @@ class BaseCamera(OFMThing, ABC):
                 # might not be added. We warn rather than log the error.
                 self.logger.exception(f"Failed to add metadata to {resolved_path}")
         except Exception as e:
-            raise IOError(f"An error occurred while saving {resolved_path}") from e
+            raise OSError(f"An error occurred while saving {resolved_path}") from e
 
     @abstractmethod
     def _capture_image(self, capture_mode: str = "standard") -> Image.Image:
