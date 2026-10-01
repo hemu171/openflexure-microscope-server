@@ -4,6 +4,9 @@
 def format_duration(duration: float, decimal_places: int = 0) -> str:
     """Format duration in seconds into hrs mins seconds.
 
+    If close to 0, rounds to 0 seconds. If negative, returns 'unknown' to prevent
+    misleading the user, as negative duration should be fixed upstream.
+
     :param duration: The duration in seconds
     :param decimal_places: The number of decimal places to format seconds to.
 
@@ -13,6 +16,9 @@ def format_duration(duration: float, decimal_places: int = 0) -> str:
 
     if abs(duration) < zero_threshold:
         duration = 0
+
+    if duration < 0:
+        return "unknown"
 
     hours, remainder = divmod(duration, 3600)
     minutes, seconds = divmod(remainder, 60)
