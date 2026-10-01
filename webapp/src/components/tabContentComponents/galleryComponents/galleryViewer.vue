@@ -70,12 +70,11 @@
         <div v-if="isDirectory && isVerticalScroll" class="image-slider-vertical">
           <input
             id="image-index-vertical"
-            v-model.number="sourceIndex"
+            v-model.number="currentImageNumber"
             type="range"
-            min="0"
-            :max="sourceIndexMax"
+            min="1"
+            :max="imageCount"
             step="1"
-            @input="updateSourceIndex"
           />
         </div>
       </div>
@@ -93,7 +92,7 @@
 
         <div class="image-position">
           <input
-            v-model.number="currentImageNumberInput"
+            v-model.number="currentImageNumber"
             class="image-number-input"
             type="number"
             min="1"
@@ -117,12 +116,11 @@
       <div v-if="isDirectory && !isVerticalScroll" class="viewer-controls image-slider">
         <input
           id="image-index"
-          v-model.number="sourceIndex"
+          v-model.number="currentImageNumber"
           type="range"
-          min="0"
-          :max="sourceIndexMax"
+          min="1"
+          :max="imageCount"
           step="1"
-          @input="updateSourceIndex"
         />
       </div>
       <!-- Controls -->
@@ -181,9 +179,8 @@ export default {
       enteringFullscreen: false,
       modalEl: null,
       beforeHideHandler: null,
-      sourceIndex: null,
       imageSource: null,
-      currentImageNumberInput: null,
+      currentImageNumber: null,
     };
   },
 
@@ -200,12 +197,20 @@ export default {
       return this.selectedItem.viewer_data.items.length;
     },
 
-    currentImageNumber() {
-      if (!this.isDirectory || this.sourceIndex === null) {
+    sourceIndex() {
+      if (!this.isDirectory || this.currentImageNumber === null) {
         return null;
       }
 
-      return this.sourceIndex + 1;
+      return this.currentImageNumber - 1;
+    },
+
+    sourceIndexMax() {
+      if (!this.isDirectory) {
+        return null;
+      }
+
+      return this.imageCount - 1;
     },
 
     scrollDirection() {
@@ -226,14 +231,6 @@ export default {
 
     isLastImage() {
       return !this.isDirectory || this.sourceIndex >= this.imageCount - 1;
-    },
-
-    sourceIndexMax() {
-      if (!this.isDirectory) {
-        return null;
-      }
-
-      return this.imageCount - 1;
     },
 
     title() {
@@ -259,31 +256,27 @@ export default {
         let item = this.selectedItem;
 
         if (!item?.viewer_data) {
-          this.sourceIndex = null;
           this.imageSource = null;
-          this.currentImageNumberInput = null;
+          this.currentImageNumber = null;
           return;
         }
 
         if (item.viewer_data.data_type === "Image") {
-          this.sourceIndex = null;
-          this.currentImageNumberInput = null;
+          this.currentImageNumber = null;
 
           this.imageSource = {
             type: "image",
             url: `${this.baseUri}/data/${item.viewer_data.path}`,
           };
         } else if (item.viewer_data.data_type === "DZI") {
-          this.sourceIndex = null;
-          this.currentImageNumberInput = null;
+          this.currentImageNumber = null;
 
           this.imageSource = `${this.baseUri}/data/${item.viewer_data.path}`;
         } else if (item.viewer_data.data_type === "Directory") {
           const items = item.viewer_data.items;
 
           if (!items || items.length === 0) {
-            this.sourceIndex = null;
-            this.currentImageNumberInput = null;
+            this.currentImageNumber = null;
             this.imageSource = null;
             return;
           }
@@ -296,16 +289,14 @@ export default {
 
           startingIndex = Math.max(0, Math.min(startingIndex, items.length - 1));
 
-          this.sourceIndex = startingIndex;
-          this.currentImageNumberInput = startingIndex + 1;
+          this.currentImageNumber = startingIndex + 1;
 
           this.imageSource = items.map((image) => ({
             type: "image",
             url: `${this.baseUri}/data/${image.path}`,
           }));
         } else {
-          this.sourceIndex = null;
-          this.currentImageNumberInput = null;
+          this.currentImageNumber = null;
           this.imageSource = null;
         }
       },
@@ -346,25 +337,14 @@ export default {
       this.$refs.openseadragon.openFullscreen();
     },
 
-    updateSourceIndex() {
-      if (!this.isDirectory || this.sourceIndex === null) {
-        return;
-      }
-
-      this.sourceIndex = Math.max(0, Math.min(this.sourceIndex, this.sourceIndexMax));
-
-      this.currentImageNumberInput = this.sourceIndex + 1;
-    },
-
     updateImageNumber() {
-      if (!this.isDirectory || this.currentImageNumberInput === null) {
+      if (!this.isDirectory || this.currentImageNumber === null) {
         return;
       }
 
-      const imageNumber = Math.max(1, Math.min(this.currentImageNumberInput, this.imageCount));
+      const imageNumber = Math.max(1, Math.min(this.currentImageNumber, this.imageCount));
 
-      this.currentImageNumberInput = imageNumber;
-      this.sourceIndex = imageNumber - 1;
+      this.currentImageNumber = imageNumber;
     },
 
     previousImage() {
@@ -372,8 +352,7 @@ export default {
         return;
       }
 
-      this.sourceIndex -= 1;
-      this.currentImageNumberInput = this.sourceIndex + 1;
+      this.currentImageNumber -= 1;
     },
 
     nextImage() {
@@ -381,8 +360,7 @@ export default {
         return;
       }
 
-      this.sourceIndex += 1;
-      this.currentImageNumberInput = this.sourceIndex + 1;
+      this.currentImageNumber += 1;
     },
 
     resetFilters() {
