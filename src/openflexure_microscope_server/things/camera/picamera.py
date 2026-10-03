@@ -724,7 +724,7 @@ class StreamingPiCamera2(BaseCamera, ABC):
         self,
         value: tuple[float, float, float, float, float, float, float, float, float],
     ) -> None:
-        self.tuning = tf_utils.set_ccm(self.tuning, value)
+        self.tuning = tf_utils.set_ccm(self.tuning, list(value))
 
         if self._picamera is not None:
             with self._streaming_picamera(pause_stream=True):
