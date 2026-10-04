@@ -15,9 +15,10 @@ be tested for matching signatures with dynamically generated clients.
 
 import logging
 import os
-import shutil
+import re
 import tempfile
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
@@ -30,25 +31,20 @@ from pydantic import BaseModel, ValidationError
 from labthings_fastapi.exceptions import InvocationCancelledError
 from labthings_fastapi.testing import create_thing_without_server
 
-from openflexure_microscope_server.scan_directories import ScanGalleryDBEngine
+from openflexure_microscope_server import ui
+from openflexure_microscope_server.scan_directories import (
+    ScanDirectory,
+    ScanGalleryDBEngine,
+)
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
 from openflexure_microscope_server.things.smart_scan import (
     ActiveScanData,
+    LiveScanDetails,
     ScanNotRunningError,
     SmartScanThing,
 )
 from openflexure_microscope_server.utilities import NotEnoughFreeSpaceError
-
-# Use our own dir in the root temp dir not a dynamically generated one so we
-# have some control of when it is deleted
-SCAN_DIR = os.path.join(tempfile.gettempdir(), "smartscanthing")
-
-
-def _clear_scan_dir() -> None:
-    """Delete the scan dir."""
-    if os.path.exists(SCAN_DIR):
-        shutil.rmtree(SCAN_DIR)
 
 
 @pytest.fixture
@@ -57,7 +53,6 @@ def entered_smart_scan_thing(smart_scan_thing):
 
     This will make a scan directory manager. This fixture also clears the scan dir
     """
-    _clear_scan_dir()
     with smart_scan_thing:
         yield smart_scan_thing
 
@@ -93,13 +88,13 @@ def test_initial_properties(entered_smart_scan_thing):
     """
     smart_scan_thing = entered_smart_scan_thing
     assert isinstance(smart_scan_thing._gallery_db_engine, ScanGalleryDBEngine)
-    assert smart_scan_thing._gallery_db_engine._data_dir == SCAN_DIR
+    assert smart_scan_thing._gallery_db_engine._data_dir == smart_scan_thing.data_dir
     assert smart_scan_thing.latest_scan_live_details is None
 
 
 @dataclass
 class WorkflowSelectorTestCase:
-    """The information from a capture in a smart_z_stack."""
+    """The information needed to test the workflow selector."""
 
     workflows: dict[str, mock.MagicMock]
     default_wf: str
@@ -220,6 +215,31 @@ def test_setting_workflows(caplog, mocker):
         assert smart_scan_thing._workflow is workflows["bar"]
 
 
+def test_gallery_db_error_if_unstarted(smart_scan_thing):
+    """Check error raised if accessing gallery engine before server starts."""
+    # Errors if unstarted:
+    with pytest.raises(RuntimeError, match="Gallery engine has not been created yet."):
+        smart_scan_thing.gallery_db_engine
+    # Enter the thing, simulating the server starting:
+    with smart_scan_thing:
+        assert isinstance(smart_scan_thing.gallery_db_engine, ScanGalleryDBEngine)
+
+
+def test_gallery_bulk_actions(smart_scan_thing):
+    """Check the only gallery bulk action is stitch all scans."""
+    action_buttons = smart_scan_thing.get_gallery_bulk_actions()
+    assert len(action_buttons) == 1
+    button = action_buttons[0]
+    assert isinstance(button, ui.ActionButton)
+    assert button.thing == smart_scan_thing.name
+    assert button.action == "stitch_all_scans"
+    assert button.submit_label == "Stitch All Unstitched Scans"
+    assert button.can_terminate
+    assert not button.button_primary
+    assert button.modal_progress
+    assert button.requires_confirmation
+
+
 def test_inaccessible_scan_methods(smart_scan_thing):
     """Test that method with @_scan_running decorator is inaccessible.
 
@@ -241,9 +261,10 @@ def test_inaccessible_scan_methods(smart_scan_thing):
 def test_private_delete_scan(entered_smart_scan_thing, caplog):
     """Test the private _delete_scan method deletes directories or warns if it can't."""
     smart_scan_thing = entered_smart_scan_thing
+    scan_dir = smart_scan_thing.data_dir
     with caplog.at_level(logging.INFO):
         fake_scan_name = "fake_scan_0001"
-        fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
+        fake_scan_path = os.path.join(scan_dir, fake_scan_name)
 
         # Attempt to delete the fake scan. Expect it to fail and provide a warning
         deleted = smart_scan_thing._delete_scan(fake_scan_name)
@@ -267,9 +288,10 @@ def test_private_delete_scan(entered_smart_scan_thing, caplog):
 def test_public_delete_scan(entered_smart_scan_thing, caplog):
     """Test the delete_scan API call deletes directories or warns if it can't."""
     smart_scan_thing = entered_smart_scan_thing
+    scan_dir = smart_scan_thing.data_dir
     with caplog.at_level(logging.INFO):
         fake_scan_name = "fake_scan_0001"
-        fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
+        fake_scan_path = os.path.join(scan_dir, fake_scan_name)
 
         # Attempt to delete the fake scan. Expect it to fail
     with pytest.raises(HTTPException) as exc_info:
@@ -299,6 +321,7 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
         "openflexure_microscope_server.things.smart_scan.lt.raise_if_cancelled",
     )
     smart_scan_thing = entered_smart_scan_thing
+    scan_dir = smart_scan_thing.data_dir
     with caplog.at_level(logging.INFO):
         fake_scan_names = [
             "fake_scan_0001",
@@ -307,7 +330,7 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
             "fake_scan_0004",
         ]
         for fake_scan_name in fake_scan_names:
-            fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
+            fake_scan_path = os.path.join(scan_dir, fake_scan_name)
             os.makedirs(fake_scan_path)
             assert os.path.exists(fake_scan_path)
 
@@ -317,7 +340,7 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
         # Now delete them all
         smart_scan_thing.delete_all_gallery_items()
         for fake_scan_name in fake_scan_names:
-            fake_scan_path = os.path.join(SCAN_DIR, fake_scan_name)
+            fake_scan_path = os.path.join(scan_dir, fake_scan_name)
             assert not os.path.exists(fake_scan_path)
         # One log generated per scan deleted
         assert len(caplog.records) == 4
@@ -328,77 +351,40 @@ def test_delete_all_scans(entered_smart_scan_thing, caplog, mocker):
         assert mock_raise_if_cancelled.call_count == 4
 
 
-def _run_only_outer_scan(
-    smart_scan_thing, mocker, adjust_initial_state: Optional[Callable] = None
-):
-    """Create a subclass of SmartScanThing to mock _run_scan and run sample_scan.
+def test_get_scan_dir(entered_smart_scan_thing):
+    """Check getting the scan dir returns a ScanDirectory only if the dir exists."""
+    smart_scan_thing = entered_smart_scan_thing
 
-    This should do all the set up for a scan, move into the mocked
-    _run_scan method where this can be tested. Once this is done
-    the final scan behaviour can be tested too.
+    # Error raised if the directory doesn't exist.
+    with pytest.raises(FileNotFoundError):
+        smart_scan_thing._get_scan_dir("foo")
 
-    adjust_initial_state is a callable which accepts the mocked smart scan thing
-    as the only variable. It can be used to adjust the initial state of the test
-
-
-    This seems hard to do with a fixture so it is being done with a private
-    function
-    """
-
-    def check_locked(*_args, **_kwargs):
-        """Check the scan is locked."""
-        assert smart_scan_thing._scan_lock.locked()
-
-    mocker.patch.object(smart_scan_thing, "_run_scan", side_effect=check_locked)
-    mock_save_logs = mocker.patch(
-        "openflexure_microscope_server.scan_directories.save_invocation_logs"
-    )
-
-    if adjust_initial_state is not None:
-        adjust_initial_state(smart_scan_thing)
-
-    exec_info = None
-    try:
-        smart_scan_thing.sample_scan(scan_name="FooBar")
-
-    except Exception as e:
-        exec_info = e
-
-    assert not smart_scan_thing._scan_lock.locked()
-    assert mock_save_logs.call_count >= 1
-
-    # Return the mock thing for further state testing, and the
-    # exec_info of any uncaught exceptions that were raised
-    return smart_scan_thing, exec_info
+    # Make a directory in the smart scan data dir
+    os.makedirs(os.path.join(smart_scan_thing.data_dir, "foo"))
+    # Now _get_scan_dir doesn't error
+    scan_dir = smart_scan_thing._get_scan_dir("foo")
+    assert isinstance(scan_dir, ScanDirectory)
+    assert scan_dir.name == "foo"
 
 
-def test_outer_scan(entered_smart_scan_thing, mocker):
-    """Test setup and teardown of the scan."""
-    mock_ss_thing, exec_info = _run_only_outer_scan(entered_smart_scan_thing, mocker)
-    assert exec_info is None
-    # Checked the mocked _run_scan was run exactly once
-    assert mock_ss_thing._run_scan.call_count == 1
+def test_workflows_found(simulation_test_env):
+    """Check all workflow in the simulation test env are found."""
+    env = simulation_test_env
+    thing = env.get_thing_by_type(SmartScanThing)
+    assert thing.all_workflow_names == [
+        "histo_scan_workflow",
+        "snake_workflow",
+        "raster_workflow",
+    ]
+    assert thing.workflow_display_names == {
+        "histo_scan_workflow": "Histo Scan",
+        "snake_workflow": "Snake Scan",
+        "raster_workflow": "Raster Scan",
+    }
 
 
-def test_outer_scan_wo_sample_skip(entered_smart_scan_thing, mocker):
-    """Test setup and teardown of the scan."""
-
-    def _set_skip_background(mock_ss_thing):
-        # As the Thing is not connected to a server we set the setting via the internal
-        # __dict__ to avoid triggering property emits that require a server
-        mock_ss_thing.__dict__["skip_background"] = False
-
-    mock_ss_thing, exec_info = _run_only_outer_scan(
-        entered_smart_scan_thing, mocker, _set_skip_background
-    )
-
-    assert exec_info is None
-    # Checked the mocked _run_scan was run exactly once
-    assert mock_ss_thing._run_scan.call_count == 1
-
-
-MOCK_SCAN_NAME = "test_name_0001"
-MOCK_SCAN_DIR = "scans/test_name_0001/images/"
+MOCK_SCAN_NAME = "testcase_id_0001"
+MOCK_SCAN_DIR = "scans/testcase_id_0001/images/"
 MOCK_START_POS = {"x": 123, "y": 456, "z": 789}
 
 
@@ -411,7 +397,7 @@ class MockWorkflowSettingModel(BaseModel):
     dy: int = 456
 
 
-def _expected_scan_data():
+def _expected_scan_data(image_count=0):
     """Return the expected ActiveScanData object for a SmartScan with default properties."""
     expected_dict = {
         "scan_name": MOCK_SCAN_NAME,
@@ -425,7 +411,356 @@ def _expected_scan_data():
         "workflow": "Mock",
         "workflow_settings": MockWorkflowSettingModel(),
     }
-    return ActiveScanData(start_time=datetime.now(), **expected_dict)
+    return ActiveScanData(
+        start_time=datetime.now(), image_count=image_count, **expected_dict
+    )
+
+
+def test_scan_will_not_start_if_locked(entered_smart_scan_thing):
+    """Test the scan lock."""
+    # It isn't an R lock so no need for a thread.
+    entered_smart_scan_thing._scan_lock.acquire()
+    with pytest.raises(
+        RuntimeError, match="Trying to run scan while scan is already running!"
+    ):
+        entered_smart_scan_thing.sample_scan()
+    entered_smart_scan_thing._scan_lock.release()
+
+
+@dataclass
+class ScanSetupTeardownTestCase:
+    """The information needed to test starting up a scan and cleaning up afterwards."""
+
+    testcase_id: str
+    workflow_check_exception: Optional[Exception]
+    run_scan_exception: Optional[Exception]
+    workflow_check_exception: Optional[type[Exception]]
+    run_scan_exception: Optional[type[Exception]]
+    scan_data_set_by_run: Optional[ActiveScanData]
+    expected_final_scan_data: Optional[ActiveScanData]
+    scan_log_writes: int
+    uncaught_exception_type: Optional[type[Exception]]
+    return_to_start_called: bool = False
+    """If return to centre is called by the outer action code not the main run_scan.
+
+    This only happens if there is an exception, which is not a cancelled exception.
+    """
+
+
+EXAMPLE_SCAN_DATA = _expected_scan_data()
+EXAMPLE_SCAN_DATA_W_1_IMG = _expected_scan_data(image_count=1)
+EXAMPLE_SCAN_DATA_W_10_IMGS = _expected_scan_data(image_count=10)
+
+SCAN_SETUP_TEARDOWN_TEST_CASES = [
+    ScanSetupTeardownTestCase(
+        testcase_id="Failed to setup scan, no log is written.",
+        workflow_check_exception=RuntimeError,
+        run_scan_exception=None,
+        scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
+        expected_final_scan_data=None,  # Scan never ran, so no scan data
+        scan_log_writes=0,  # No directory created, so no log written
+        uncaught_exception_type=RuntimeError,
+    ),
+    ScanSetupTeardownTestCase(
+        testcase_id="Normal working scan",
+        workflow_check_exception=None,
+        run_scan_exception=None,
+        scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
+        expected_final_scan_data=deepcopy(EXAMPLE_SCAN_DATA),
+        scan_log_writes=1,  # Once at end, all others would be in run_scan
+        uncaught_exception_type=None,
+    ),
+    ScanSetupTeardownTestCase(
+        testcase_id="Normal working scan that was cancelled during running",
+        workflow_check_exception=None,
+        run_scan_exception=InvocationCancelledError,
+        scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
+        expected_final_scan_data=deepcopy(EXAMPLE_SCAN_DATA),
+        scan_log_writes=1,  # Once at end, all others would be in run_scan
+        uncaught_exception_type=InvocationCancelledError,
+    ),
+    ScanSetupTeardownTestCase(
+        testcase_id="Normal working scan that was cancelled before scan data set",
+        workflow_check_exception=None,
+        run_scan_exception=InvocationCancelledError,
+        scan_data_set_by_run=None,
+        expected_final_scan_data=None,
+        scan_log_writes=1,  # Once error handling, all others in log_scan
+        uncaught_exception_type=InvocationCancelledError,
+    ),
+    ScanSetupTeardownTestCase(
+        testcase_id="Scan has runtime error after scan data is created",
+        workflow_check_exception=None,
+        run_scan_exception=RuntimeError,
+        scan_data_set_by_run=deepcopy(EXAMPLE_SCAN_DATA),
+        expected_final_scan_data=deepcopy(EXAMPLE_SCAN_DATA),
+        scan_log_writes=1,  # Once error handling, all others in log_scan
+        uncaught_exception_type=RuntimeError,
+        return_to_start_called=True,  # The only time this is true
+    ),
+    ScanSetupTeardownTestCase(
+        testcase_id="Scan has runtime error before scan data is created",
+        workflow_check_exception=None,
+        run_scan_exception=RuntimeError,
+        scan_data_set_by_run=None,
+        expected_final_scan_data=None,
+        scan_log_writes=1,  # Once error handling, all others in log_scan
+        uncaught_exception_type=RuntimeError,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "testcase",
+    SCAN_SETUP_TEARDOWN_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
+def test_scan_setup_and_teardown(
+    testcase,
+    entered_smart_scan_thing,
+    mocker,
+):
+    """Run the sample scan action mocking run_scan to test scan setup and teardown."""
+    smart_scan_thing = entered_smart_scan_thing
+
+    # Functions for mocks to call:
+    def check_workflow(*_args, **_kwargs):
+        """Replace the workflow check.
+
+        This raises the exception set in the test case if any. But first always
+        checks that the scan is locked.
+        """
+        assert smart_scan_thing._scan_lock.locked()
+        if testcase.workflow_check_exception is not None:
+            raise testcase.workflow_check_exception
+
+    def check_data(*_args, **_kwargs):
+        assert smart_scan_thing._scan_data == testcase.expected_final_scan_data
+
+    def mocked_run(*_args, **_kwargs):
+        """Set scan_data and raise exception if requested."""
+        smart_scan_thing._scan_data = testcase.scan_data_set_by_run
+        if testcase.run_scan_exception is not None:
+            raise testcase.run_scan_exception
+
+    # Set up a lot of mocks!!
+    smart_scan_thing._workflow.check_before_start.side_effect = check_workflow
+
+    mocker.patch.object(
+        smart_scan_thing.gallery_db_engine,
+        "unique_scan_name",
+        return_value=MOCK_SCAN_NAME,
+    )
+    ongoing_scan_mock = mocker.Mock()
+    ongoing_scan_mock.name = MOCK_SCAN_NAME
+
+    mocker.patch(
+        "openflexure_microscope_server.scan_directories.ScanDirectory.new_scan_dir",
+        return_value=ongoing_scan_mock,
+    )
+    mocker.patch.object(smart_scan_thing, "_run_scan", side_effect=mocked_run)
+    # This is used to check the scan data that reaches the finally
+    mocker.patch.object(
+        smart_scan_thing, "_set_final_details_add_to_db", side_effect=check_data
+    )
+    mocker.patch.object(smart_scan_thing, "purge_empty_scans")
+    mocker.patch.object(smart_scan_thing, "_return_to_starting_position")
+
+    # Run the action
+    if testcase.uncaught_exception_type is None:
+        smart_scan_thing.sample_scan(scan_name="FooBar")
+    else:
+        with pytest.raises(testcase.uncaught_exception_type):
+            smart_scan_thing.sample_scan(scan_name="FooBar")
+
+    # Perform testcase checks
+    assert ongoing_scan_mock.save_scan_log.call_count == testcase.scan_log_writes
+
+    assert smart_scan_thing._return_to_starting_position.call_count == int(
+        testcase.return_to_start_called
+    )
+
+    # Check the things that are released in the finally block are always released.
+    assert not smart_scan_thing._scan_lock.locked()
+    assert smart_scan_thing._ongoing_scan is None
+    assert smart_scan_thing._scan_data is None
+    assert smart_scan_thing._preview_stitcher is None
+
+    # check the two functions that always run:
+    assert smart_scan_thing._set_final_details_add_to_db.call_count == 1
+    assert smart_scan_thing.purge_empty_scans.call_count == 1
+
+
+def test_live_scan_details(entered_smart_scan_thing, mocker):
+    """Check the expected live scan details are returned."""
+    smart_scan_thing = entered_smart_scan_thing
+    # Starts as None
+    assert smart_scan_thing.latest_scan_live_details is None
+
+    # Create a LiveScanDetails object
+    details = LiveScanDetails(name=MOCK_SCAN_NAME)
+
+    # check that the 3 attrs we expect to change start as expected
+    assert details.image_count == 0
+    assert details.duration_seconds is None
+    assert details.stitch_timestamp is None
+
+    # Make an unchanging copy
+    original_details = deepcopy(details)
+
+    # And set to private attr
+    smart_scan_thing._latest_scan_live_details = details
+    # It should be returned unchanged if there is no scan data
+    details_read = smart_scan_thing.latest_scan_live_details
+    assert details_read is details
+    assert details_read == original_details
+
+    # Set some scan data
+    smart_scan_thing._scan_data = _expected_scan_data()
+    # And set an image count
+    smart_scan_thing._scan_data.image_count = 12
+
+    # Read details again
+    details_read = smart_scan_thing.latest_scan_live_details
+
+    # Check that the image count is set as expected
+    assert details_read.image_count == 12
+    # check there is a time that is greater than 0s
+    assert details_read.duration_seconds > 0
+    # Check nothing else changed by only setting the values we know
+    current_details = deepcopy(original_details)
+    current_details.image_count = 12
+    current_details.duration_seconds = details_read.duration_seconds
+    assert details_read == current_details
+
+    # Finally mock the preview stitch time for the last parameter that can change
+    mocker.patch.object(
+        type(smart_scan_thing),
+        "latest_preview_stitch_time",
+        mocker.PropertyMock(return_value=123),
+        create=True,
+    )
+    # And increase the image count
+    smart_scan_thing._scan_data.image_count = 14
+
+    # Read details one last time
+    details_read = smart_scan_thing.latest_scan_live_details
+
+    assert details_read.image_count == 14
+    # check the time increased
+    assert details_read.duration_seconds > current_details.duration_seconds
+    # The timestamp is the mocked value
+    assert details_read.stitch_timestamp == 123
+    # Again, check that nothing else changed by only setting the values we know
+    current_details = deepcopy(original_details)
+    current_details.image_count = 14
+    current_details.duration_seconds = details_read.duration_seconds
+    current_details.stitch_timestamp = 123
+    assert details_read == current_details
+
+
+@dataclass
+class FinalDetailsAndDBTestCase:
+    """The information needed to test final update of live details and adding to the database."""
+
+    testcase_id: str
+    starting_live_scan_details: Optional[LiveScanDetails]
+    scan_data: Optional[ActiveScanData]
+    preview_stitcher_created: bool
+    final_live_scan_details: Optional[LiveScanDetails]
+    """Note duration is always mocked to 123 on the final update in the test."""
+    final_duration_set: bool
+    added_to_db: bool
+
+
+FINAL_DETAILS_AND_DB_TEST_CASES = [
+    # A scan that stopped before anything was set
+    FinalDetailsAndDBTestCase(
+        testcase_id="A scan that stopped before anything was set",
+        starting_live_scan_details=None,
+        scan_data=None,
+        preview_stitcher_created=False,
+        final_live_scan_details=None,
+        final_duration_set=False,
+        added_to_db=False,
+    ),
+    FinalDetailsAndDBTestCase(
+        testcase_id="A scan that stopped after 1 image",
+        starting_live_scan_details=LiveScanDetails(name="foo"),
+        scan_data=deepcopy(EXAMPLE_SCAN_DATA_W_1_IMG),
+        preview_stitcher_created=False,
+        final_live_scan_details=LiveScanDetails(
+            name="foo", image_count=1, scan_phase="Complete", duration_seconds=123
+        ),
+        final_duration_set=True,
+        added_to_db=True,
+    ),
+    FinalDetailsAndDBTestCase(
+        testcase_id="A scan that stopped after 10 images",
+        starting_live_scan_details=LiveScanDetails(name="foo"),
+        scan_data=deepcopy(EXAMPLE_SCAN_DATA_W_10_IMGS),
+        preview_stitcher_created=True,
+        final_live_scan_details=LiveScanDetails(
+            name="foo",
+            image_count=10,
+            scan_phase="Complete",
+            duration_seconds=123,
+            stitch_timestamp=456,
+        ),
+        final_duration_set=True,
+        added_to_db=True,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "testcase",
+    FINAL_DETAILS_AND_DB_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
+def test_final_details_and_add_to_db(testcase, entered_smart_scan_thing, mocker):
+    """Check adding final details and adding to database logic matches each testcase."""
+    smart_scan_thing = entered_smart_scan_thing
+
+    # Set initial values
+    smart_scan_thing._latest_scan_live_details = testcase.starting_live_scan_details
+    smart_scan_thing._scan_data = testcase.scan_data
+    smart_scan_thing._preview_stitcher = (
+        mocker.Mock() if testcase.preview_stitcher_created else None
+    )
+
+    # And mock the duration update so it can be tested if it runs easily.
+    def mock_update_duration(self, _start_time):
+        """Mock the duration update."""
+        self.duration_seconds = 123
+
+    duration_mock = mocker.patch.object(
+        LiveScanDetails,
+        "update_duration",
+        side_effect=mock_update_duration,
+        autospec=True,
+    )
+    # And mock the preview stitch time
+    mocker.patch.object(
+        type(smart_scan_thing),
+        "latest_preview_stitch_time",
+        mocker.PropertyMock(return_value=456),
+        create=True,
+    )
+
+    # Also mock adding to the database
+    add_mock = mocker.patch.object(smart_scan_thing.gallery_db_engine, "add")
+
+    smart_scan_thing._set_final_details_add_to_db()
+
+    assert duration_mock.call_count == int(testcase.final_duration_set)
+    assert add_mock.call_count == int(testcase.added_to_db)
+
+    expected_details = deepcopy(testcase.final_live_scan_details)
+    if testcase.final_duration_set:
+        assert smart_scan_thing._latest_scan_live_details.duration_seconds == 123
+
+    assert smart_scan_thing._latest_scan_live_details == expected_details
 
 
 @pytest.fixture
@@ -491,129 +826,120 @@ def scan_thing_mocked_for_run_scan(scan_thing_mocked_for_scan_data, mocker):
     mocker.patch.object(scan_thing, "_main_scan_loop")
     mocker.patch.object(scan_thing, "_return_to_starting_position")
     mocker.patch.object(scan_thing, "_perform_final_stitch")
+    scan_thing._latest_scan_live_details = LiveScanDetails(
+        name=scan_thing.ongoing_scan.name
+    )
 
     return scan_thing
 
 
-def check_run_scan(scan_thing, caplog, expected_exception=None):
-    """Run _run_scan with a mocked scan_thing, capture logs and call counts.
+@dataclass
+class RunScanTestCase:
+    """The expected behaviour when running run scan with main loop mocked."""
 
-    This can be used to check how run_scan executes in different exit modes.
-    A separate tests is above for scan completing with no exception.
+    testcase_id: str
+    expected_exception: Optional[type[Exception]]
+    expected_scan_result: str
+    expected_log_levels: list[int]
+    cam_change_streaming_mode_calls: int
+    main_scan_loop_calls: int
+    return_to_start_calls: int
+    perform_final_stitch_calls: int
+    save_scan_data_calls: int
 
-    :returns: a tuple of:
 
-        * The final result as reported in scan_data
-        * The logging records
-        * a dictionary of call counts
-    """
-    if expected_exception is None:
-        with caplog.at_level(logging.WARNING):
+RUN_SCAN_TEST_CASES = [
+    RunScanTestCase(
+        testcase_id="scan completes successfully",
+        expected_exception=None,
+        expected_scan_result=r"^success$",
+        expected_log_levels=[],
+        cam_change_streaming_mode_calls=2,
+        main_scan_loop_calls=1,
+        return_to_start_calls=1,
+        perform_final_stitch_calls=1,
+        save_scan_data_calls=2,
+    ),
+    RunScanTestCase(
+        testcase_id="main loop raises FileNotFoundError",
+        expected_exception=FileNotFoundError,
+        expected_scan_result=r"^FileNotFoundError: .*$",
+        expected_log_levels=[logging.ERROR],
+        cam_change_streaming_mode_calls=2,
+        main_scan_loop_calls=1,
+        return_to_start_calls=0,
+        perform_final_stitch_calls=0,
+        save_scan_data_calls=2,
+    ),
+    RunScanTestCase(
+        testcase_id="scan is cancelled",
+        expected_exception=InvocationCancelledError,
+        expected_scan_result=r"^cancelled by user$",
+        expected_log_levels=[],
+        cam_change_streaming_mode_calls=2,
+        main_scan_loop_calls=1,
+        return_to_start_calls=1,
+        perform_final_stitch_calls=0,
+        save_scan_data_calls=2,
+    ),
+    RunScanTestCase(
+        testcase_id="disk fills up",
+        expected_exception=NotEnoughFreeSpaceError,
+        expected_scan_result=r"^NotEnoughFreeSpaceError: .*$",
+        expected_log_levels=[logging.ERROR],
+        cam_change_streaming_mode_calls=2,
+        main_scan_loop_calls=1,
+        return_to_start_calls=0,
+        perform_final_stitch_calls=0,
+        save_scan_data_calls=2,
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "testcase",
+    RUN_SCAN_TEST_CASES,
+    ids=lambda testcase: testcase.testcase_id,
+)
+def test_run_scan(testcase, scan_thing_mocked_for_run_scan, caplog, mocker):
+    """Check _run_scan behaviour against each testcase."""
+    scan_thing = scan_thing_mocked_for_run_scan
+
+    if testcase.expected_exception is not None:
+        mocker.patch.object(
+            scan_thing,
+            "_main_scan_loop",
+            side_effect=testcase.expected_exception("mocked"),
+        )
+
+    with caplog.at_level(logging.WARNING):
+        if testcase.expected_exception is None:
             scan_thing._scan_data = scan_thing._run_scan(scan_thing._workflow)
-    else:
-        with pytest.raises(expected_exception), caplog.at_level(logging.WARNING):
-            scan_thing._scan_data = scan_thing._run_scan(scan_thing._workflow)
-    # The preview stitcher object should still exist. And images dir should be set.
+        else:
+            with pytest.raises(testcase.expected_exception):
+                scan_thing._scan_data = scan_thing._run_scan(scan_thing._workflow)
+
+    # The preview stitcher object should still exist and the images dir should be set.
     assert scan_thing._preview_stitcher.images_dir == MOCK_SCAN_DIR
 
     final_scan_data = scan_thing._ongoing_scan.save_scan_data.call_args[0][0]
-    calls = {
-        "cam_change_streaming_mode_calls": scan_thing._cam.change_streaming_mode.call_count,
-        "main_scan_loop_calls": scan_thing._main_scan_loop.call_count,
-        "return_to_start_calls": scan_thing._return_to_starting_position.call_count,
-        "perform_final_stitch_calls": scan_thing._perform_final_stitch.call_count,
-        "save_scan_data_calls": scan_thing._ongoing_scan.save_scan_data.call_count,
-    }
-    return final_scan_data.scan_result, caplog.records, calls
 
+    assert re.fullmatch(testcase.expected_scan_result, final_scan_data.scan_result)
 
-def test_run_scan(scan_thing_mocked_for_run_scan, caplog):
-    """Run _save_final_scan_data, check save is called with final results in ActiveScanData."""
-    result, logs, calls = check_run_scan(scan_thing_mocked_for_run_scan, caplog)
+    # Use strict = True so an error is raised if the number of logs is wrong.
+    for record, level in zip(caplog.records, testcase.expected_log_levels, strict=True):
+        assert record.levelno == level
 
-    assert result == "success"
-    assert len(logs) == 0
-
-    expected_calls_numbers = {
-        "cam_change_streaming_mode_calls": 2,
-        "main_scan_loop_calls": 1,
-        "return_to_start_calls": 1,
-        "perform_final_stitch_calls": 1,
-        "save_scan_data_calls": 2,
-    }
-    assert calls == expected_calls_numbers
-
-
-def test_run_scan_err_in_main_loop(scan_thing_mocked_for_run_scan, caplog, mocker):
-    """Check correct methods called if main_loop errors."""
-    scan_thing = scan_thing_mocked_for_run_scan
-    mocker.patch.object(
-        scan_thing, "_main_scan_loop", side_effect=FileNotFoundError("mocked")
+    assert scan_thing._cam.change_streaming_mode.call_count == (
+        testcase.cam_change_streaming_mode_calls
     )
-
-    result, logs, calls = check_run_scan(scan_thing, caplog, FileNotFoundError)
-
-    assert result.startswith("FileNotFoundError:")
-    assert len(logs) == 1
-    assert logs[0].levelno == logging.ERROR
-
-    # Main loop not run, nor are return to start, final stitch, or purging of empty
-    # scans. Save scan data is still called twice
-    expected_calls_numbers = {
-        "cam_change_streaming_mode_calls": 2,
-        "main_scan_loop_calls": 1,
-        "return_to_start_calls": 0,
-        "perform_final_stitch_calls": 0,
-        "save_scan_data_calls": 2,
-    }
-    assert calls == expected_calls_numbers
-
-
-def test_run_scan_cancelled(scan_thing_mocked_for_run_scan, caplog, mocker):
-    """Check correct methods called scan is cancelled."""
-    scan_thing = scan_thing_mocked_for_run_scan
-    mocker.patch.object(
-        scan_thing, "_main_scan_loop", side_effect=InvocationCancelledError()
+    assert scan_thing._main_scan_loop.call_count == testcase.main_scan_loop_calls
+    assert scan_thing._return_to_starting_position.call_count == (
+        testcase.return_to_start_calls
     )
-
-    result, logs, calls = check_run_scan(scan_thing, caplog, InvocationCancelledError)
-
-    assert result == "cancelled by user"
-    # No logs at warning level.
-    assert len(logs) == 0
-
-    # Main loop not run, nor are return to start, final stitch, or purging of empty
-    # scans. Save scan data is still called twice
-    expected_calls_numbers = {
-        "cam_change_streaming_mode_calls": 2,
-        "main_scan_loop_calls": 1,
-        "return_to_start_calls": 1,
-        "perform_final_stitch_calls": 0,
-        "save_scan_data_calls": 2,
-    }
-    assert calls == expected_calls_numbers
-
-
-def test_run_scan_fill_disk(scan_thing_mocked_for_run_scan, caplog, mocker):
-    """Check correct methods called if disk fills up."""
-    scan_thing = scan_thing_mocked_for_run_scan
-    mocker.patch.object(
-        scan_thing, "_main_scan_loop", side_effect=NotEnoughFreeSpaceError()
+    assert scan_thing._perform_final_stitch.call_count == (
+        testcase.perform_final_stitch_calls
     )
-
-    result, logs, calls = check_run_scan(scan_thing, caplog, NotEnoughFreeSpaceError)
-
-    assert result.startswith("NotEnoughFreeSpaceError:")
-    assert len(logs) == 1
-    assert logs[0].levelno == logging.ERROR
-
-    # Main loop not run, nor are return to start, final stitch, or purging of empty
-    # scans. Save scan data is still called twice
-    expected_calls_numbers = {
-        "cam_change_streaming_mode_calls": 2,
-        "main_scan_loop_calls": 1,
-        "return_to_start_calls": 0,
-        "perform_final_stitch_calls": 0,
-        "save_scan_data_calls": 2,
-    }
-    assert calls == expected_calls_numbers
+    assert scan_thing._ongoing_scan.save_scan_data.call_count == (
+        testcase.save_scan_data_calls
+    )
