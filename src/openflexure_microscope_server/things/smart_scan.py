@@ -757,6 +757,11 @@ class SmartScanThing(OFMThing):
 
     def _delete_scan(self, scan_name: str) -> bool:
         """Delete a scan."""
+        # Check that the scan exists in the database before deleting. This is essential
+        # to stop arbitrary deletion of directories.
+        if self.gallery_db_engine.get(scan_name) is None:
+            self.logger.error(f"{scan_name} is not a scan.")
+            return False
         if self._ongoing_scan is not None and scan_name == self.ongoing_scan.name:
             self.logger.error("Attempted to delete ongoing scan.")
             return False
