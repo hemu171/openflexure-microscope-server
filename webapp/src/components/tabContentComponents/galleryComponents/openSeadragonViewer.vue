@@ -139,16 +139,6 @@ export default {
         this.osdViewer.drawer.setContextRecoveryEnabled(true);
       }
 
-      this.osdViewer.addHandler("open", () => {
-        this.osdViewer.forceResize();
-      });
-
-      this.$nextTick(() => {
-        if (this.osdViewer) {
-          this.osdViewer.forceResize();
-        }
-      });
-
       this.updateFilter();
     },
     /**
@@ -247,20 +237,9 @@ export default {
 </script>
 
 <style lang="less" scoped>
-.osd-viewer-container {
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  position: relative;
-  overflow: hidden;
-}
-
 #openseadragon {
   width: 100%;
   height: 100%;
-  min-width: 0;
-  min-height: 0;
   background-color: black;
   z-index: 1;
 }
