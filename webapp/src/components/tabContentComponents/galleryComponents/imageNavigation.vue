@@ -1,36 +1,62 @@
 <template>
-  <div class="image-navigation-controls">
-    <button
-      type="button"
-      class="uk-button uk-button-default navigation-button"
-      :disabled="isFirst"
-      @click="$emit('previous')"
-    >
-      <span class="material-symbols-outlined"> chevron_left </span>
-    </button>
+  <div class="image-navigation">
+    <div class="image-navigation-controls">
+      <button
+        type="button"
+        class="uk-button uk-button-default navigation-button"
+        :disabled="isFirst"
+        @click="previousImage"
+      >
+        <span class="material-symbols-outlined"> chevron_left </span>
+      </button>
 
-    <div class="image-position">
-      <input
-        v-model.number="imageNumber"
-        class="image-number-input"
-        type="number"
-        min="1"
-        :max="imageCount"
-        @change="jumpToImage"
-        @keyup.enter="jumpToImage"
-      />
+      <div class="image-position">
+        <input
+          v-model.number="imageNumber"
+          class="image-number-input"
+          type="number"
+          min="1"
+          :max="imageCount"
+          @change="jumpToImage"
+          @keyup.enter="jumpToImage"
+        />
 
-      <span> / {{ imageCount }} images </span>
+        <span> / {{ imageCount }} images </span>
+      </div>
+
+      <button
+        type="button"
+        class="uk-button uk-button-default navigation-button"
+        :disabled="isLast"
+        @click="nextImage"
+      >
+        <span class="material-symbols-outlined"> chevron_right </span>
+      </button>
     </div>
 
-    <button
-      type="button"
-      class="uk-button uk-button-default navigation-button"
-      :disabled="isLast"
-      @click="$emit('next')"
-    >
-      <span class="material-symbols-outlined"> chevron_right </span>
-    </button>
+    <!-- Vertical Z-stack slider -->
+    <div v-if="isVerticalScroll" class="image-slider-vertical">
+      <input
+        id="image-index-vertical"
+        v-model.number="imageNumber"
+        type="range"
+        min="1"
+        :max="imageCount"
+        step="1"
+      />
+    </div>
+
+    <!-- Horizontal image slider for timelapse directories -->
+    <div v-if="!isVerticalScroll" class="image-slider">
+      <input
+        id="image-index"
+        v-model.number="imageNumber"
+        type="range"
+        min="1"
+        :max="imageCount"
+        step="1"
+      />
+    </div>
   </div>
 </template>
 
@@ -49,18 +75,13 @@ export default {
       required: true,
     },
 
-    isFirst: {
-      type: Boolean,
-      default: false,
-    },
-
-    isLast: {
-      type: Boolean,
-      default: false,
+    scrollDirection: {
+      type: String,
+      default: "horizontal",
     },
   },
 
-  emits: ["previous", "next", "jump"],
+  emits: ["change"],
 
   computed: {
     imageNumber: {
@@ -69,20 +90,52 @@ export default {
       },
 
       set(value) {
-        this.$emit("jump", value);
+        this.$emit("change", this.clampImageNumber(value));
       },
+    },
+
+    isVerticalScroll() {
+      return this.scrollDirection?.toLowerCase() === "vertical";
+    },
+
+    isFirst() {
+      return this.currentImage <= 1;
+    },
+
+    isLast() {
+      return this.currentImage >= this.imageCount;
     },
   },
 
   methods: {
+    clampImageNumber(value) {
+      return Math.max(1, Math.min(Number(value), this.imageCount));
+    },
+
     jumpToImage() {
-      this.$emit("jump", this.imageNumber);
+      this.$emit("change", this.clampImageNumber(this.imageNumber));
+    },
+
+    previousImage() {
+      if (!this.isFirst) {
+        this.$emit("change", this.currentImage - 1);
+      }
+    },
+
+    nextImage() {
+      if (!this.isLast) {
+        this.$emit("change", this.currentImage + 1);
+      }
     },
   },
 };
 </script>
 
 <style scoped>
+.image-navigation {
+  flex: 0 0 auto;
+}
+
 .image-navigation-controls {
   width: 100%;
   box-sizing: border-box;
@@ -120,5 +173,33 @@ export default {
 
 .navigation-button .material-symbols-outlined {
   font-size: 1.8rem;
+}
+
+.image-slider-vertical {
+  height: 100%;
+  width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 15px 8px;
+}
+
+.image-slider-vertical input[type="range"] {
+  width: 20px;
+  height: 80%;
+  margin: 0;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.image-slider {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.image-slider input[type="range"] {
+  width: min(700px, 80%);
 }
 </style>
