@@ -43,27 +43,6 @@
             :saturation="saturation"
             @entering-fullscreen="enteringFullscreen = true"
           />
-
-          <!-- Image navigation -->
-          <template v-if="isDirectory">
-            <button
-              class="image-navigation image-navigation-left"
-              type="button"
-              :disabled="isFirstImage"
-              @click="previousImage"
-            >
-              <span class="material-symbols-outlined">chevron_left</span>
-            </button>
-
-            <button
-              class="image-navigation image-navigation-right"
-              type="button"
-              :disabled="isLastImage"
-              @click="nextImage"
-            >
-              <span class="material-symbols-outlined">chevron_right</span>
-            </button>
-          </template>
         </div>
 
         <!-- Vertical Z-stack slider -->
@@ -80,37 +59,16 @@
       </div>
 
       <!-- Image position / navigation -->
-      <div v-if="isDirectory" class="image-navigation-controls">
-        <button
-          type="button"
-          class="uk-button uk-button-default navigation-button"
-          :disabled="isFirstImage"
-          @click="previousImage"
-        >
-          <span class="material-symbols-outlined">chevron_left</span>
-        </button>
-
-        <div class="image-position">
-          <input
-            v-model.number="currentImageNumber"
-            class="image-number-input"
-            type="number"
-            min="1"
-            :max="imageCount"
-            @change="updateImageNumber"
-          />
-          / {{ imageCount }} images
-        </div>
-
-        <button
-          type="button"
-          class="uk-button uk-button-default navigation-button"
-          :disabled="isLastImage"
-          @click="nextImage"
-        >
-          <span class="material-symbols-outlined">chevron_right</span>
-        </button>
-      </div>
+      <ImageNavigation
+        v-if="isDirectory"
+        :current-image="currentImageNumber"
+        :image-count="imageCount"
+        :is-first="isFirstImage"
+        :is-last="isLastImage"
+        @previous="previousImage"
+        @next="nextImage"
+        @jump="updateImageNumber"
+      />
 
       <!-- Horizontal image slider for timelapse directories -->
       <div v-if="isDirectory && !isVerticalScroll" class="viewer-controls image-slider">
@@ -155,6 +113,7 @@
 <script>
 import UIkit from "uikit";
 import OpenSeadragonViewer from "./openSeadragonViewer.vue";
+import ImageNavigation from "./imageNavigation.vue";
 import { formatDuration } from "@/js_utils/formatter.mjs";
 
 export default {
@@ -162,6 +121,7 @@ export default {
 
   components: {
     OpenSeadragonViewer,
+    ImageNavigation,
   },
 
   props: {
@@ -373,11 +333,6 @@ export default {
 </script>
 
 <style scoped>
-input[type="range"] {
-  pointer-events: auto;
-  z-index: 1001;
-}
-
 #viewer-modal {
   padding: 10px;
 }
@@ -436,52 +391,6 @@ input[type="range"] {
   overflow: hidden;
 }
 
-.image-navigation {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 15%;
-  min-width: 60px;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  color: white;
-  opacity: 0;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  z-index: 1002;
-  transition: opacity 0.15s ease;
-}
-
-.image-navigation:disabled {
-  cursor: default;
-}
-
-.image-navigation:hover:not(:disabled),
-.image-navigation:focus-visible:not(:disabled) {
-  opacity: 1;
-  background: rgba(0, 0, 0, 0.15);
-}
-
-.image-navigation-left {
-  left: 0;
-  justify-content: flex-start;
-  padding-left: 1rem;
-}
-
-.image-navigation-right {
-  right: 0;
-  justify-content: flex-end;
-  padding-right: 1rem;
-}
-
-.image-navigation .material-symbols-outlined {
-  font-size: 3rem;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
-}
-
 .image-slider-vertical {
   flex: 0 0 40px;
   width: 40px;
@@ -499,35 +408,6 @@ input[type="range"] {
   margin: 0;
   writing-mode: vertical-lr;
   direction: rtl;
-}
-
-.image-navigation-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 0.5rem;
-}
-
-.image-position {
-  min-width: 160px;
-  text-align: center;
-  font-weight: 500;
-}
-
-.image-number-input {
-  width: 60px;
-  margin-right: 0.25rem;
-  text-align: center;
-}
-
-.navigation-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 36px;
-  padding: 0;
 }
 
 .image-slider {
