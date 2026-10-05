@@ -57,6 +57,9 @@
     >
       <!-- Gallery capture cards -->
       <main class="gallery-main">
+        <p v-if="!noItems">
+          Showing {{ startNumber }}-{{ endNumber }} of {{ filtered_items.length }}
+        </p>
         <div class="gallery-grid uk-grid-match" uk-grid>
           <div v-if="noItems">
             <h2>Nothing to show</h2>
@@ -179,6 +182,12 @@ export default {
     paginatedItems() {
       const start = (this.currentPage - 1) * this.itemsPerPage;
       return (this.filtered_items || []).slice(start, start + this.itemsPerPage);
+    },
+    startNumber() {
+      return (this.currentPage - 1) * this.itemsPerPage + 1;
+    },
+    endNumber() {
+      return this.startNumber + this.paginatedItems.length - 1;
     },
     deleteAllConfirmationMessage() {
       return `
