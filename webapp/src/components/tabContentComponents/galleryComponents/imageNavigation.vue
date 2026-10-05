@@ -35,8 +35,9 @@
     </div>
 
     <!-- Vertical Z-stack slider -->
-    <div v-if="isVerticalScroll" class="image-slider-vertical">
+    <div class="image-slider-vertical">
       <input
+        v-if="isVerticalScroll"
         id="image-index-vertical"
         v-model.number="imageNumber"
         type="range"
@@ -47,8 +48,9 @@
     </div>
 
     <!-- Horizontal image slider for timelapse directories -->
-    <div v-if="!isVerticalScroll" class="image-slider">
+    <div class="image-slider">
       <input
+        v-if="!isVerticalScroll"
         id="image-index"
         v-model.number="imageNumber"
         type="range"
@@ -133,10 +135,12 @@ export default {
 
 <style scoped>
 .image-navigation {
-  flex: 0 0 auto;
+  display: contents;
 }
 
 .image-navigation-controls {
+  grid-column: 1 / 3;
+  grid-row: 2;
   width: 100%;
   box-sizing: border-box;
   display: flex;
@@ -176,7 +180,8 @@ export default {
 }
 
 .image-slider-vertical {
-  height: 100%;
+  grid-column: 2;
+  grid-row: 1;
   width: 40px;
   display: flex;
   align-items: center;
@@ -194,6 +199,8 @@ export default {
 }
 
 .image-slider {
+  grid-column: 1 / 3;
+  grid-row: 3;
   width: 100%;
   display: flex;
   justify-content: center;

@@ -286,14 +286,16 @@ export default {
 .viewer_container {
   flex: 1 1 auto;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   overflow: hidden;
 }
 
 .viewer-image {
   position: relative;
-  flex: 1 1 auto;
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
