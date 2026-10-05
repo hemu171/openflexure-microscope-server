@@ -34,7 +34,6 @@
         <!-- Image viewer -->
         <div class="viewer-image">
           <OpenSeadragonViewer
-            id="openseadragon"
             ref="openseadragon"
             :src="imageSource"
             :source-index="sourceIndex"
@@ -45,40 +44,13 @@
           />
         </div>
 
-        <!-- Vertical Z-stack slider -->
-        <div v-if="isDirectory && isVerticalScroll" class="image-slider-vertical">
-          <input
-            id="image-index-vertical"
-            v-model.number="currentImageNumber"
-            type="range"
-            min="1"
-            :max="imageCount"
-            step="1"
-          />
-        </div>
-      </div>
-
-      <!-- Image position / navigation -->
-      <ImageNavigation
-        v-if="isDirectory"
-        :current-image="currentImageNumber"
-        :image-count="imageCount"
-        :is-first="isFirstImage"
-        :is-last="isLastImage"
-        @previous="previousImage"
-        @next="nextImage"
-        @jump="updateImageNumber"
-      />
-
-      <!-- Horizontal image slider for timelapse directories -->
-      <div v-if="isDirectory && !isVerticalScroll" class="viewer-controls image-slider">
-        <input
-          id="image-index"
-          v-model.number="currentImageNumber"
-          type="range"
-          min="1"
-          :max="imageCount"
-          step="1"
+        <!-- Image navigation -->
+        <ImageNavigation
+          v-if="isDirectory"
+          :current-image="currentImageNumber"
+          :image-count="imageCount"
+          :scroll-direction="selectedItem.viewer_data.scroll"
+          @change="currentImageNumber = $event"
         />
       </div>
       <!-- Controls -->
@@ -165,34 +137,6 @@ export default {
       return this.currentImageNumber - 1;
     },
 
-    sourceIndexMax() {
-      if (!this.isDirectory) {
-        return null;
-      }
-
-      return this.imageCount - 1;
-    },
-
-    scrollDirection() {
-      if (!this.isDirectory) {
-        return "horizontal";
-      }
-
-      return this.selectedItem.viewer_data.scroll ?? "horizontal";
-    },
-
-    isVerticalScroll() {
-      return this.scrollDirection.toLowerCase() === "vertical";
-    },
-
-    isFirstImage() {
-      return !this.isDirectory || this.sourceIndex <= 0;
-    },
-
-    isLastImage() {
-      return !this.isDirectory || this.sourceIndex >= this.imageCount - 1;
-    },
-
     title() {
       if (!this.selectedItem?.viewer_data) {
         return null;
@@ -211,7 +155,6 @@ export default {
   watch: {
     selectedItem: {
       deep: true,
-
       handler() {
         let item = this.selectedItem;
 
@@ -262,67 +205,32 @@ export default {
       },
     },
   },
-
   mounted() {
     this.modalEl = this.$refs.viewerModal;
-
     this.beforeHideHandler = (event) => {
       if (this.enteringFullscreen) {
         event.preventDefault();
         this.enteringFullscreen = false;
       }
     };
-
     this.modalEl.addEventListener("beforehide", this.beforeHideHandler);
   },
-
   beforeUnmount() {
     if (this.modalEl && this.beforeHideHandler) {
       this.modalEl.removeEventListener("beforehide", this.beforeHideHandler);
     }
   },
-
   methods: {
     formatDuration,
-
     show() {
       UIkit.modal(this.$refs.viewerModal).show();
     },
-
     hide() {
       UIkit.modal(this.$refs.viewerModal).hide();
     },
-
     goFullscreen() {
       this.$refs.openseadragon.openFullscreen();
     },
-
-    updateImageNumber() {
-      if (!this.isDirectory || this.currentImageNumber === null) {
-        return;
-      }
-
-      const imageNumber = Math.max(1, Math.min(this.currentImageNumber, this.imageCount));
-
-      this.currentImageNumber = imageNumber;
-    },
-
-    previousImage() {
-      if (!this.isDirectory || this.isFirstImage) {
-        return;
-      }
-
-      this.currentImageNumber -= 1;
-    },
-
-    nextImage() {
-      if (!this.isDirectory || this.isLastImage) {
-        return;
-      }
-
-      this.currentImageNumber += 1;
-    },
-
     resetFilters() {
       this.brightness = 1;
       this.contrast = 1;
@@ -379,7 +287,7 @@ export default {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   overflow: hidden;
 }
 
@@ -389,33 +297,6 @@ export default {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-}
-
-.image-slider-vertical {
-  flex: 0 0 40px;
-  width: 40px;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  padding: 15px 8px;
-}
-
-.image-slider-vertical input[type="range"] {
-  width: 20px;
-  height: 80%;
-  margin: 0;
-  writing-mode: vertical-lr;
-  direction: rtl;
-}
-
-.image-slider {
-  width: 100%;
-}
-
-.image-slider input[type="range"] {
-  width: min(700px, 80%);
 }
 
 .controlsContainer {
