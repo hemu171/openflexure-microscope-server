@@ -313,6 +313,11 @@ class SmartScanThing(OFMThing):
         return self._ongoing_scan
 
     def _get_scan_dir(self, scan_name: str) -> ScanDirectory:
+        """Get the directory of a scan that already exists."""
+        # Check the scan is in the directory to stop attempts at abiitrary path
+        # traversal.
+        if self.gallery_db_engine.get(scan_name) is None:
+            raise RuntimeError(f"{scan_name} is not a scan.")
         return ScanDirectory(scan_name, self.data_dir)
 
     @lt.property
