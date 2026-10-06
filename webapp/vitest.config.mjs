@@ -8,6 +8,10 @@ export default defineConfig({
   plugins: [
     vue({
       template: {
+        transformAssetUrls: {
+          // Keep root-relative public assets as URLs instead of converting them to imports.
+          includeAbsolute: false,
+        },
         compilerOptions: {
           // This configuration is set to avoid vue warns about missing refs.
           // Forces the test to render all html as dynamic, and avoid hoisting.
