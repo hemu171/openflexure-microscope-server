@@ -7,7 +7,7 @@
       <li>Ensure your illumination LED is on.</li>
       <li>Remove any slides from the microscope.</li>
     </ul>
-    <img src="/calibration_images/remove-slide.svg" alt="Remove Slide" />
+    <img :src="'/calibration_images/remove-slide.svg'" alt="Remove Slide" />
   </div>
 </template>
 

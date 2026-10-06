@@ -9,7 +9,7 @@
         @click.stop.prevent="confirmClose"
       ></button>
       <template v-if="onWelcomePage">
-        <img src="/logo_colour_curves.svg" alt="OpenFlexure Microscope" />
+        <img :src="'/logo_colour_curves.svg'" alt="OpenFlexure Microscope" />
         <h1>Welcome to your microscope</h1>
       </template>
       <h2 v-else class="uk-modal-title">Microscope Calibration</h2>
