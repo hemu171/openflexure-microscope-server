@@ -21,7 +21,7 @@
       <!-- Anti-clockwise column -->
       <div class="uk-width-1-2 dir-option">
         <img
-          src="/calibration_images/direction_AC.png"
+          :src="'/calibration_images/direction_AC.png'"
           alt="Anti-clockwise"
           class="dir-image clickable"
           @click="reportDirection('anti-clockwise')"
@@ -39,7 +39,7 @@
       <!-- Clockwise column -->
       <div class="uk-width-1-2 dir-option">
         <img
-          src="/calibration_images/direction_CW.png"
+          :src="'/calibration_images/direction_CW.png'"
           alt="Clockwise"
           class="dir-image clickable"
           @click="reportDirection('clockwise')"
