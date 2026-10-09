@@ -347,13 +347,12 @@ class JPEGSharpnessMonitor:
         """Start monitoring sharpness metrics."""
         self.running = True
         while self.running:
-            i = await self.camera.lores_mjpeg_stream.next_frame()
-            entry = await self.camera.lores_mjpeg_stream.ringbuffer_entry(i)
-            self._jpeg_times.append(entry.timestamp.timestamp())
+            frame = await self.camera.lores_mjpeg_stream.grab_frame_with_metadata()
+            self._jpeg_times.append(frame.timestamp.timestamp())
 
             # JPEG sharpness metric
             if self.record & SharpnessMethod.JPEG:
-                self._jpeg_sizes.append(len(entry.frame))
+                self._jpeg_sizes.append(len(frame.frame))
 
             # FocusFoM metric
             if self.record & SharpnessMethod.FOCUS_FOM:
