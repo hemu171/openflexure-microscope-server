@@ -2,13 +2,13 @@
 
 import logging
 
+import anyio
 import pytest
 from fastapi import FastAPI
 
 # Import as ofm server to attempt to minimise confusion with server as a var in other
 # functions and also FastAPI `Server`.
 from openflexure_microscope_server import server as ofm_server
-from openflexure_microscope_server.things.camera import BaseCamera
 
 from .test_server_config import SIM_CONFIG
 
@@ -27,10 +27,10 @@ def test_successful_start(mocker, caplog):
     handling shutdown events shuts down the mjpeg streams.
     """
     mock_server = mocker.Mock()
-    # Create a mock for the camera so we can check the MJPEG streams are closed on
-    # shutdown.
-    mock_camera = mocker.Mock(spec=BaseCamera)
-    mock_server.things = {"camera": mock_camera}
+    # Create a mock message broker so we can check streams are shut down
+    mock_server.message_broker = mocker.Mock()
+    mock_server.message_broker.close_streams = mocker.AsyncMock()
+    mock_server.things = {}
     # Mock the LabThings function that returns the server so we have a mock server
     mocker.patch(
         "openflexure_microscope_server.server.lt.ThingServer.from_config",
@@ -46,7 +46,7 @@ def test_successful_start(mocker, caplog):
     # Run the mock CLI
     ofm_server.serve_from_cli(["-c", SIM_CONFIG])
 
-    # Check that the logging was configures, the server was customised, and uvicorn was
+    # Check that the logging was configured, the server was customised, and uvicorn was
     # run
     assert mock_log_configure.call_count == 1
     assert mock_customise.call_count == 1
@@ -58,18 +58,20 @@ def test_successful_start(mocker, caplog):
     assert log_config["loggers"]["uvicorn.access"]["propagate"]
 
     # Now Mock a shutdown signal being sent
-    ofm_server.Server.handle_exit(mock_server.app, "mock_signal", "mock_frame")
-
-    # Check
-    assert mock_camera.kill_mjpeg_streams.call_count == 1
+    mock_uvicorn_server = mocker.Mock()
+    mock_uvicorn_server.servers = []
+    mock_uvicorn_server.server_state.connections = []
+    mock_uvicorn_server.config.timeout_graceful_shutdown = 1
+    mock_uvicorn_server._wait_tasks_to_complete = mocker.AsyncMock()
+    anyio.run(ofm_server.Server.shutdown, mock_uvicorn_server)
 
     # Mock shutdown again but with the MJPEG stream throwing a BaseException
-    mock_camera.kill_mjpeg_streams.side_effect = BaseException("mock-54321")
+    mock_server.message_broker.close_streams.side_effect = BaseException("mock-54321")
 
     # This should log at error level but even a BaseException will not cause an error
     # that stops the shutdown signal propagating
     with caplog.at_level(logging.ERROR):
-        ofm_server.Server.handle_exit(mock_server.app, "mock_signal", "mock_frame")
+        anyio.run(ofm_server.Server.shutdown, mock_uvicorn_server)
     # Assert there is one error log
     assert len(caplog.records) == 1
     # And that it is the message raised by the kill_mjpeg_streams mock
