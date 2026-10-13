@@ -346,8 +346,7 @@ class JPEGSharpnessMonitor:
     async def monitor_sharpness(self) -> None:
         """Start monitoring sharpness metrics."""
         self.running = True
-        while self.running:
-            frame = await self.camera.lores_mjpeg_stream.grab_frame_with_metadata()
+        async for frame in self.camera.lores_mjpeg_stream.frames():
             self._jpeg_times.append(frame.timestamp.timestamp())
 
             # JPEG sharpness metric
