@@ -12,7 +12,7 @@
     >
       <!-- Left side controls -->
       <div
-        id="logging-filter-container"
+        id="logging-navbar-left"
         class="uk-navbar-left uk-padding-remove-top uk-padding-remove-bottom"
       >
         <select id="logging-filter-level" v-model="filterLevel" class="uk-select">
