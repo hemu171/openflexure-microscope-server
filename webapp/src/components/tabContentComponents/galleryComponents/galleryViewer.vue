@@ -11,6 +11,10 @@
           <span v-if="title">
             {{ title }}
           </span>
+          <br>
+          <span v-if="title">
+            {{ currentFilename }}
+          </span>
 
           <span v-if="isDirectory" class="image-count">
             {{ currentImageNumber }} / {{ imageCount }} images
@@ -149,6 +153,18 @@ export default {
       const item = this.selectedItem.viewer_data.items[this.sourceIndex];
 
       return item?.title ?? null;
+    },
+
+    currentFilename() {
+      const source = Array.isArray(this.imageSource)
+        ? this.imageSource[this.sourceIndex ?? 0]
+        : this.imageSource;
+
+      const url = typeof source === "string"
+        ? source
+        : source?.url;
+
+      return url ? decodeURIComponent(url.split("/").pop().split("?")[0]) : "";
     },
   },
 
