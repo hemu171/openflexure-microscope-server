@@ -1,6 +1,7 @@
 <template>
   <div id="app" class="uk-height-1-1 uk-margin-remove uk-padding-remove" :class="handleTheme">
     <portraitWarning />
+    <TourControl />
 
     <!-- this stops the app loading until setConnected is committed in the store,
          this means other components will not load until we have Thing Descriptions. -->
@@ -29,6 +30,9 @@
 import appContent from "./components/appContent.vue";
 import loadingContent from "./components/loadingContent.vue";
 import Mousetrap from "mousetrap";
+
+import TourControl  from "./components/tourComponents/TourControl.vue";
+
 import { eventBus } from "./eventBus.js";
 import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
@@ -65,6 +69,7 @@ export default {
     appContent,
     loadingContent,
     portraitWarning,
+    TourControl ,
   },
 
   data: function () {

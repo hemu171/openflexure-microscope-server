@@ -24,6 +24,7 @@
   "dependencies": {
     "@vueuse/core": "^14.3.0",
     "axios": "^1.16.1",
+    "driver.js": "^1.10.2",
     "material-symbols": "^0.44.9",
     "mitt": "^3.0.1",
     "mousetrap": "^1.6.5",
