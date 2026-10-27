@@ -1,7 +1,7 @@
 <template>
   <div>
     <p class="menu-subheading">Autofocus</p>
-    <div class="uk-margin" id="autofocus">
+    <div id="autofocus" class="uk-margin">
       <action-button
         id="autofocus-button"
         thing="autofocus"

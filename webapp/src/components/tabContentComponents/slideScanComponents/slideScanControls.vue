@@ -1,9 +1,10 @@
 <template>
   <!-- Workflow Selection Dropdown -->
-  <div ref="slideScanControls" class="uk-margin">
-    <label class="uk-form-label">Workflow</label>
+  <div id="slide-scan-workflow-controls" ref="slideScanControls" class="uk-margin">
+    <label class="uk-form-label" for="slide-scan-workflow-select">Workflow</label>
 
     <select
+      id="slide-scan-workflow-select"
       class="uk-select uk-form-small"
       :value="workflowName"
       @change="setWorkflow($event.target.value)"
@@ -13,18 +14,24 @@
       </option>
     </select>
   </div>
-  <server-specified-interface :elements="workflowSettings" @request-update="readSettings" />
-  <ul uk-accordion="multiple: true">
+  <server-specified-interface
+    id="slide-scan-workflow-settings"
+    :elements="workflowSettings"
+    @request-update="readSettings"
+  />
+  <ul id="slide-scan-accordion" uk-accordion="multiple: true">
     <li class="uk-open">
       <a
+        id="slide-scan-stitching-settings-toggle"
         class="uk-accordion-title"
         :class="{ 'ofm-highlighted-title': stitchingSettingsChanged }"
         href="#"
         >Stitching Settings</a
       >
-      <div class="uk-accordion-content">
+      <div id="slide-scan-stitching-settings" class="uk-accordion-content">
         <div class="uk-margin">
           <propertyControl
+            id="slide-scan-stitch-automatically"
             thing-name="smart_scan"
             property-name="stitch_automatically"
             label="Automatically Stitch Images Together"
@@ -34,6 +41,7 @@
         <div class="uk-margin">
           <propertyControl
             v-if="thingAvailable('smart_scan')"
+            id="slide-scan-stitch-tiff"
             thing-name="smart_scan"
             property-name="stitch_tiff"
             label="When Stitching, Produce a Pyramidal TIFF"

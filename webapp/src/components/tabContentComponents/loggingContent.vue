@@ -1,19 +1,31 @@
 <template>
-  <div ref="loggingDisplay" class="uk-padding uk-padding-remove-top logging-content">
+  <div
+    id="logging-display"
+    ref="loggingDisplay"
+    class="uk-padding uk-padding-remove-top logging-content"
+  >
     <!-- Logging nav bar -->
-    <nav class="logging-navbar uk-navbar-container uk-navbar-transparent" uk-navbar="mode: click">
+    <nav
+      id="logging-navbar"
+      class="logging-navbar uk-navbar-container uk-navbar-transparent"
+      uk-navbar="mode: click"
+    >
       <!-- Left side controls -->
-      <div class="uk-navbar-left uk-padding-remove-top uk-padding-remove-bottom">
-        <select v-model="filterLevel" class="uk-select">
+      <div
+        id="logging-filter-container"
+        class="uk-navbar-left uk-padding-remove-top uk-padding-remove-bottom"
+      >
+        <select id="logging-filter-level" v-model="filterLevel" class="uk-select">
           <option v-for="level in allLevels" :key="level">{{ level }}</option>
         </select>
       </div>
 
       <!-- Right side buttons -->
-      <div class="uk-navbar-right">
-        <div class="uk-grid">
+      <div id="logging-navbar-right" class="uk-navbar-right">
+        <div id="logging-navbar-actions" class="uk-grid">
           <div>
             <button
+              id="logging-refresh"
               class="uk-button uk-button-default uk-width-1-1"
               type="button"
               data-test-id="update-btn"
@@ -24,6 +36,7 @@
           </div>
           <div>
             <EndpointButton
+              id="logging-download"
               class="uk-button uk-width-1-1"
               :url="logFileURI"
               button-label="Download Log File"
@@ -36,8 +49,13 @@
     </nav>
 
     <!-- Logging items -->
-    <div class="uk-align-center" style="width: 90%">
-      <div v-if="filteredGroups.length === 0" class="logging-entry logging-entry-empty" uk-alert>
+    <div id="logging-entries" class="uk-align-center" style="width: 90%">
+      <div
+        v-if="filteredGroups.length === 0"
+        id="logging-empty-state"
+        class="logging-entry logging-entry-empty"
+        uk-alert
+      >
         <div class="logging-entry-body">
           <p v-if="groups.length === 0">No log entries have been recorded yet.</p>
           <p v-else>
@@ -63,6 +81,7 @@
     <!-- Hidden entirely when there are no groups at all, rather than showing an empty pager -->
     <PaginateLinks
       v-if="filteredGroups.length > 0"
+      id="logging-pagination"
       :total-pages="totalPages"
       :current-page="currentPage"
       @change-page="changePage"

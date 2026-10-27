@@ -1,12 +1,12 @@
 <template>
   <!-- Grid managing tab content -->
-  <div uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
-    <div class="settings-nav">
-      <ul class="uk-nav uk-nav-default">
-        <li class="uk-nav-header">Application Settings</li>
+  <div id="settings-grid" uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
+    <div id="settings-navigation" class="settings-nav">
+      <ul id="settings-navigation-list" class="uk-nav uk-nav-default">
+        <li id="application-settings-header" class="uk-nav-header">Application Settings</li>
         <li v-for="item in appTabs" :key="'setting-' + item.id + '-tab-content'">
           <tabIcon
-            :id="'setting-' + item.id + '-tab-content'"
+            :id="'setting-' + item.id + '-tab-icon'"
             :tab-i-d="item.id"
             :show-title="false"
             :show-tooltip="false"
@@ -17,16 +17,17 @@
             {{ item.title }}
           </tabIcon>
         </li>
-        <li class="uk-nav-header">Microscope Settings</li>
-        <button
-          id="launch-calibration-wizard"
-          submit-label="Launch Calibration Wizard"
-          type="button"
-          class="uk-button uk-button-default uk-width-1-1"
-          @click="$emit('startCalModal')"
-        >
-          Launch Calibration Wizard
-        </button>
+        <li id="microscope-settings-header" class="uk-nav-header">Microscope Settings</li>
+        <li id="calibration-wizard-list-item">
+          <button
+            id="launch-calibration-wizard"
+            type="button"
+            class="uk-button uk-button-default uk-width-1-1"
+            @click="$emit('startCalModal')"
+          >
+            Launch Calibration Wizard
+          </button>
+        </li>
         <li v-for="item in calibrationTabs" :key="'setting-' + item.id + '-tab-icon'">
           <tabIcon
             :id="'setting-' + item.id + '-tab-icon'"
@@ -42,7 +43,7 @@
         </li>
       </ul>
     </div>
-    <div class="view-component uk-width-expand uk-padding-small">
+    <div id="settings-view" class="view-component uk-width-expand uk-padding-small">
       <tabContent
         v-for="item in allTabs"
         :id="'setting-' + item.id + '-tab-content'"

@@ -9,32 +9,22 @@ and zero position buttons. It also includes the d-pad.
   <div id="stage-controls">
     <ul uk-accordion="multiple: true">
       <li class="uk-closed">
-        <a
-          id="stage-position-accordion"
-          class="uk-accordion-title"
-          href="#"
-        >
-          Position
-        </a>
+        <a id="stage-position-accordion" class="uk-accordion-title" href="#"> Position </a>
 
         <div class="uk-accordion-content">
           <!-- Text boxes to set and view position -->
           <div class="input-and-buttons-container">
             <input
               v-for="(_v, key) in setPosition"
-              :key="`setPosition_${key}`"
               :id="`stage-position-${key}`"
+              :key="`setPosition_${key}`"
               v-model="setPosition[key]"
               class="uk-form-small numeric-setting-line-input"
               type="number"
               @keyup.enter="startMoveTask"
             />
 
-            <icon-button
-              id="stage-position-refresh"
-              icon="sync_alt"
-              @click="updatePosition"
-            />
+            <icon-button id="stage-position-refresh" icon="sync_alt" @click="updatePosition" />
           </div>
 
           <action-button
