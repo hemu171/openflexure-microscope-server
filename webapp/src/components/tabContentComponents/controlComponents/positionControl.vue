@@ -6,24 +6,39 @@ This component shows the motor positions in a closed accordion along with the mo
 and zero position buttons. It also includes the d-pad.
 -->
 <template>
-  <div>
+  <div id="stage-controls">
     <ul uk-accordion="multiple: true">
       <li class="uk-closed">
-        <a class="uk-accordion-title" href="#">Position</a>
+        <a
+          id="stage-position-accordion"
+          class="uk-accordion-title"
+          href="#"
+        >
+          Position
+        </a>
+
         <div class="uk-accordion-content">
           <!-- Text boxes to set and view position -->
           <div class="input-and-buttons-container">
             <input
               v-for="(_v, key) in setPosition"
               :key="`setPosition_${key}`"
+              :id="`stage-position-${key}`"
               v-model="setPosition[key]"
               class="uk-form-small numeric-setting-line-input"
               type="number"
               @keyup.enter="startMoveTask"
             />
-            <icon-button icon="sync_alt" @click="updatePosition" />
+
+            <icon-button
+              id="stage-position-refresh"
+              icon="sync_alt"
+              @click="updatePosition"
+            />
           </div>
+
           <action-button
+            id="stage-move-absolute"
             ref="moveButton"
             class="uk-margin"
             thing="stage"
@@ -36,6 +51,7 @@ and zero position buttons. It also includes the d-pad.
             @error="modalError"
           />
           <action-button
+            id="stage-set-home"
             class="uk-margin"
             thing="stage"
             action="set_zero_position"
@@ -46,6 +62,7 @@ and zero position buttons. It also includes the d-pad.
             @error="modalError"
           />
           <action-button
+            id="stage-move-home"
             class="uk-margin"
             thing="stage"
             action="move_to_origin"
@@ -65,7 +82,7 @@ and zero position buttons. It also includes the d-pad.
       </li>
     </ul>
 
-    <stageControlButtons />
+    <stageControlButtons id="stage-direction-controls" />
   </div>
 </template>
 

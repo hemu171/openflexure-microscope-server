@@ -1,8 +1,9 @@
 <template>
   <div>
     <p class="menu-subheading">Autofocus</p>
-    <div class="uk-margin">
+    <div class="uk-margin" id="autofocus">
       <action-button
+        id="autofocus-button"
         thing="autofocus"
         action="fast_autofocus"
         :submit-data="{ dz: 2000 }"

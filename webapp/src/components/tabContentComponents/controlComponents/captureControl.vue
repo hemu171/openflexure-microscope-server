@@ -1,16 +1,17 @@
 <template>
   <div id="captureControl">
-    <p class="menu-subheading">Image Capture</p>
+      <p class="menu-subheading">Image Capture</p>
 
-    <label for="saveLocation">On capture:</label>
+      <label for="saveLocation">On capture:</label>
 
-    <select id="saveLocation" v-model="saveLocation" class="uk-select uk-width-1-1">
-      <option value="gallery">Save to gallery</option>
-      <option value="download">Download</option>
-    </select>
+      <select id="saveLocation" v-model="saveLocation" class="uk-select uk-width-1-1">
+        <option value="gallery">Save to gallery</option>
+        <option value="download">Download</option>
+      </select>
 
     <div class="uk-margin">
       <action-button
+        id="capture-button"
         thing="camera"
         action="capture"
         :submit-data="submitData"

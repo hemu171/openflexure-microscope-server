@@ -19,6 +19,7 @@
         </li>
         <li class="uk-nav-header">Microscope Settings</li>
         <button
+          id="launch-calibration-wizard"
           submit-label="Launch Calibration Wizard"
           type="button"
           class="uk-button uk-button-default uk-width-1-1"
