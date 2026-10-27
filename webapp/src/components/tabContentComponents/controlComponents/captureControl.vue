@@ -11,6 +11,7 @@
 
     <div class="uk-margin">
       <action-button
+        id="capture-button"
         thing="camera"
         action="capture"
         :submit-data="submitData"
