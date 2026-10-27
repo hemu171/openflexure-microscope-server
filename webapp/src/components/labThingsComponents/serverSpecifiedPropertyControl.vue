@@ -1,5 +1,6 @@
 <template>
   <property-control
+    :id="`property-control-${propertyData.thing}-${propertyData.property_name}`"
     :thing="propertyData.thing"
     :property-name="propertyData.property_name"
     :thing-name="propertyData.thing"

@@ -1,5 +1,6 @@
 <template>
   <download-button
+    :id="`download-button-${buttonData.buttonLabel}`"
     :api-call="buttonData.api_call"
     :button-primary="buttonData.button_primary"
     :is-disabled="buttonData.disabled"

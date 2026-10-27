@@ -1,5 +1,6 @@
 <template>
   <action-button
+    :id="`action-button-${actionData.thing}-${actionData.action}`"
     :thing="actionData.thing"
     :action="actionData.action"
     :submit-data="actionData.submit_data"

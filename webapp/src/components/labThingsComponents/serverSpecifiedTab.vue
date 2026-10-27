@@ -1,7 +1,7 @@
 <template>
-  <div uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
-    <div class="control-component">
-      <server-specified-interface :elements="elements" />
+  <div :id="`server-specified-tab-${thing}`" uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
+    <div :id="`server-specified-tab-${thing}-controls`" class="control-component">
+      <server-specified-interface :id="`server-specified-interface-${thing}`" :elements="elements" />
     </div>
     <div class="view-component uk-width-expand">
       <streamDisplay :stream-id="setStreamId" />
