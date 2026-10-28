@@ -1,6 +1,6 @@
 <template>
   <!-- Grid managing tab content -->
-  <div class="container">
+  <div id="power-container" class="container">
     <h1 id="power-title">Power</h1>
     <div v-if="isRaspberrypi" id="power-msg">
       <p>It's essential to turn off your OpenFlexure Microscope here before unplugging it.</p>
@@ -9,9 +9,10 @@
     <div v-else id="power-msg">
       <p>Shutdown the microscope server.</p>
     </div>
-    <div class="buttons-container">
+    <div id="power-buttons" class="buttons-container">
       <button
         v-show="shutdownAvailable"
+        id="power-shutdown-button"
         class="uk-button uk-button-primary uk-width-1-3 shutdown-button"
         @click="systemRequest('shutdown')"
       >
@@ -19,6 +20,7 @@
       </button>
       <button
         v-if="isRaspberrypi"
+        id="power-restart-button"
         class="uk-button uk-button-primary uk-width-1-3 shutdown-button"
         @click="systemRequest('reboot')"
       >

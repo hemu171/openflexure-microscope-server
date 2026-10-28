@@ -1,19 +1,20 @@
 <template>
-  <div class="host-input">
+  <div id="status-pane" class="host-input">
     <div v-if="ready">
       <div>
-        <div class="uk-margin-small-bottom">
+        <div id="status-microscope-hostname" class="uk-margin-small-bottom">
           <b>Microscope Hostname:</b>
           <br />
           {{ microscopeHostname }}
         </div>
-        <div class="uk-margin-small-bottom">
+        <div id="status-api-origin" class="uk-margin-small-bottom">
           <b>API Origin:</b>
           <br />
           {{ baseUri }}
         </div>
         <action-button
           v-if="illuminationType"
+          id="status-flash-illumination"
           thing="illumination"
           action="flash"
           submit-label="Flash Illumination"
@@ -24,7 +25,7 @@
 
       <template v-if="isRaspberrypi">
         <hr />
-        <div>
+        <div id="status-hardware-identifiers">
           <b>Microscope ID:</b> <br />
           {{ microscopeId }}<br />
           <b>Hardware ID:</b> <br />
@@ -34,7 +35,7 @@
 
       <hr />
 
-      <div>
+      <div id="status-server-version">
         <b>Server Version:</b> <br />
         {{ version }}<br />
         ({{ version_source }})
@@ -42,21 +43,21 @@
 
       <hr />
 
-      <div class="uk-margin-small-bottom">
+      <div id="status-camera" class="uk-margin-small-bottom">
         <b>Camera:</b>
         <br />
         <div>
           {{ cameraType }}
         </div>
       </div>
-      <div v-if="stageType">
+      <div v-if="stageType" id="status-stage">
         <b>Stage:</b>
         <br />
         <div>
           {{ stageType }}
         </div>
       </div>
-      <div v-if="illuminationType">
+      <div v-if="illuminationType" id="status-illumination">
         <b>Illumination:</b>
         <br />
         <div>
@@ -66,9 +67,9 @@
 
       <hr />
     </div>
-    <div v-else-if="waiting">Loading...</div>
-    <div v-else-if="error"><b>Error:</b> {{ error }}</div>
-    <div v-else>No active connection</div>
+    <div v-else-if="waiting" id="status-loading">Loading...</div>
+    <div v-else-if="error" id="status-error"><b>Error:</b> {{ error }}</div>
+    <div v-else id="status-no-connection">No active connection</div>
   </div>
 </template>
 
