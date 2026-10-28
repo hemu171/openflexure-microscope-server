@@ -181,9 +181,6 @@ def test_round_trip_finalised():
 
     scan_data_dict = json.loads(scan_data.model_dump_json())
 
-    # start_monotonic is not part of historic data, as it's only needed during scanning
-    scan_data_dict.pop("start_monotonic", None)
-
     scan_data_reloaded = HistoricScanData(**scan_data_dict)
 
     # Start time and duration lose precision during serialisation.

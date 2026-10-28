@@ -214,6 +214,15 @@ class HistoricScanData(BaseScanData):
 
     @model_validator(mode="before")
     @classmethod
+    def remove_active_only_fields(cls, data: dict) -> dict:
+        """Remove fields that are only used while a scan is active."""
+        if isinstance(data, dict):
+            data = data.copy()
+            data.pop("start_monotonic", None)
+        return data
+
+    @model_validator(mode="before")
+    @classmethod
     def coerce_legacy(cls, data: dict) -> dict:
         """Coerce any scan data from before version 2 into the version 2 format."""
         # Before the current version no schema_version was set
