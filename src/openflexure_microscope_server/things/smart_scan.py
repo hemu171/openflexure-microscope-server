@@ -113,6 +113,9 @@ class ActiveScanData(BaseScanData):
     ``workflow_settings`` into a dictionary.
     """
 
+    start_monotonic: float
+    """The time when starting according to the monotonic clock, for durations."""
+
     workflow_settings: AnyModel
     """The settings for the ongoing workflow."""
 

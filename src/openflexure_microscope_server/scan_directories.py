@@ -103,9 +103,6 @@ class BaseScanData(BaseModel):
     start_time: datetime
     """The time the scan started."""
 
-    start_monotonic: float
-    """The time when starting according to the monotonic clock, for durations."""
-
     stitch_automatically: bool
     """Whether the scan is set to automatically stitch when complete."""
 

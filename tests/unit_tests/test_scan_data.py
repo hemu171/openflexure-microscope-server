@@ -100,6 +100,9 @@ def assert_active_and_historic_data_equivalent(active_data, historic_data):
     # time as they are not saved
     active_data.start_time = active_data.start_time.replace(microsecond=0)
     for key in active_data.model_fields:
+        # start_monotonic is only in active scan, not saved data
+        if key == "start_monotonic":
+            continue
         if key == "workflow_settings":
             # For workflow_settings check the base model serialises to the historic
             # data.
@@ -177,6 +180,10 @@ def test_round_trip_finalised():
     scan_data.set_final_data(result="Success")
 
     scan_data_dict = json.loads(scan_data.model_dump_json())
+
+    # start_monotonic is not part of historic data, as it's only needed during scanning
+    scan_data_dict.pop("start_monotonic", None)
+
     scan_data_reloaded = HistoricScanData(**scan_data_dict)
 
     # Start time and duration lose precision during serialisation.
