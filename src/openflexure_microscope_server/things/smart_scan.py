@@ -101,7 +101,11 @@ class LiveScanDetails(BaseModel):
         self.scan_phase = "Scanning"
 
     def update_duration(self, start_monotonic: float) -> None:
-        """Update the duration using a monotonic clock."""
+        """Update the duration using a monotonic clock.
+
+        :param start_monotonic: The time the scan started according to
+            the monotonic clock.
+        """
         self.duration_seconds = time.monotonic() - start_monotonic
 
 

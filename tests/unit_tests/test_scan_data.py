@@ -172,18 +172,24 @@ def test_custom_serialisation():
     assert scan_data_dict["scan_result"] == "Success"
 
 
+def test_round_trip_not_finalised():
+    """Check that ActiveScanData without final data can be serialised and deserialised."""
+    scan_data = fake_active_scan_data()
+    scan_data_dict = json.loads(scan_data.model_dump_json())
+    scan_data_reloaded = HistoricScanData(**scan_data_dict)
+
+    assert_active_and_historic_data_equivalent(scan_data, scan_data_reloaded)
+
+
 def test_round_trip_finalised():
     """Check that finalised HistoricScanData can be serialised and deserialised."""
     scan_data = fake_active_scan_data()
 
+    # Finalise the data.
     scan_data.image_count += 123
     scan_data.set_final_data(result="Success")
 
     scan_data_dict = json.loads(scan_data.model_dump_json())
-
-    # start_monotonic is not part of historic data, as it's only needed during scanning
-    scan_data_dict.pop("start_monotonic", None)
-
     scan_data_reloaded = HistoricScanData(**scan_data_dict)
 
     # Start time and duration lose precision during serialisation.
