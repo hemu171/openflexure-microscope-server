@@ -1,11 +1,19 @@
 <template>
   <div id="scan-settings-modal" ref="modalEl" uk-modal>
-    <div class="uk-modal-dialog uk-modal-body modal-settings">
-      <button class="uk-modal-close-default" type="button" uk-close></button>
-      <h2 class="uk-modal-title uk-margin-small-bottom">Current Scan Settings</h2>
+    <div id="scan-settings-modal-dialog" class="uk-modal-dialog uk-modal-body modal-settings">
+      <button
+        id="scan-settings-modal-close"
+        class="uk-modal-close-default"
+        type="button"
+        uk-close
+      ></button>
+      <h2 id="scan-settings-modal-title" class="uk-modal-title uk-margin-small-bottom">
+        Current Scan Settings
+      </h2>
 
       <p
         v-if="scanDetails && scanDetails.workflow"
+        id="scan-settings-workflow"
         class="uk-text-meta uk-margin-remove-top uk-margin-bottom"
       >
         Workflow: <strong>{{ scanDetails.workflow }}</strong>
@@ -14,10 +22,13 @@
       <div v-if="formattedSettings" class="settings-grid">
         <section
           v-for="(group, groupKey) in formattedSettings"
+          :id="`scan-settings-group-${groupKey}`"
           :key="groupKey"
           class="settings-card"
         >
-          <h4 class="card-title">{{ group.title }}</h4>
+          <h4 :id="`scan-settings-group-title-${groupKey}`" class="card-title">
+            {{ group.title }}
+          </h4>
           <dl class="settings-list">
             <div v-for="(val, label) in group.items" :key="label" class="settings-item">
               <dt>{{ label }}</dt>
@@ -27,7 +38,9 @@
         </section>
       </div>
 
-      <p v-else class="uk-text-muted uk-margin-top">Scan settings aren't available yet.</p>
+      <p v-else id="scan-settings-unavailable" class="uk-text-muted uk-margin-top">
+        Scan settings aren't available yet.
+      </p>
     </div>
   </div>
 </template>

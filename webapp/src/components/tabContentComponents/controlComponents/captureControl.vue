@@ -9,8 +9,9 @@
       <option value="download">Download</option>
     </select>
 
-    <div class="uk-margin">
+    <div id="capture-container" class="uk-margin">
       <action-button
+        id="capture-button"
         thing="camera"
         action="capture"
         :submit-data="submitData"
