@@ -1,12 +1,18 @@
 <template>
-  <div ref="galleryDisplay" class="gallery-display">
+  <div id="gallery-display" ref="galleryDisplay" class="gallery-display">
     <!-- Gallery nav bar -->
-    <nav class="ofm-tab-navbar">
+    <nav id="gallery-navbar" class="ofm-tab-navbar">
       <!-- Right side buttons -->
-      <div class="uk-navbar-right">
-        <mini-menu v-slot="{ close }" icon="mobile_layout" :with-button="true">
+      <div id="gallery-navbar-right" class="uk-navbar-right">
+        <mini-menu
+          id="gallery-display-options-menu"
+          v-slot="{ close }"
+          icon="mobile_layout"
+          :with-button="true"
+        >
           <p>
             <icon-button
+              id="gallery-detailed-cards"
               icon="tile_small"
               :show-label="true"
               label="Detailed cards"
@@ -18,6 +24,7 @@
           </p>
           <p>
             <icon-button
+              id="gallery-thumbnails-only"
               icon="view_compact"
               :show-label="true"
               label="Thumbnail only"
@@ -29,6 +36,7 @@
           </p>
         </mini-menu>
         <button
+          id="gallery-refresh"
           class="uk-button uk-button-default ofm-top-nav-button"
           type="button"
           @click="refreshGallery()"
@@ -37,31 +45,44 @@
         </button>
 
         <button
+          id="gallery-sidebar-toggle"
           class="ofm-top-nav-square-button uk-button uk-button-default"
           type="button"
           @click="sidebarOpen = !sidebarOpen"
         >
-          <div class="sidebar-toggle-text" :class="{ open: sidebarOpen }">❮</div>
+          <div
+            id="gallery-sidebar-toggle-icon"
+            class="sidebar-toggle-text"
+            :class="{ open: sidebarOpen }"
+          >
+            ❮
+          </div>
         </button>
       </div>
     </nav>
 
-    <gallery-modal ref="viewerModal" :selected-item="selectedItem" :base-uri="baseUri" />
+    <gallery-modal
+      id="gallery-viewer-modal"
+      ref="viewerModal"
+      :selected-item="selectedItem"
+      :base-uri="baseUri"
+    />
 
     <!-- Gallery -->
     <div
       v-if="ready"
+      id="gallery-content"
       class="ofm-container-with-sidebar"
       :class="{ 'sidebar-open': sidebarOpen }"
       uk-lightbox="toggle: .lightbox-link"
     >
       <!-- Gallery capture cards -->
-      <main class="gallery-main">
-        <p v-if="!noItems">
+      <main id="gallery-main" class="gallery-main">
+        <p v-if="!noItems" id="gallery-item-count">
           Showing {{ startNumber }}-{{ endNumber }} of {{ filtered_items.length }}
         </p>
-        <div class="gallery-grid uk-grid-match" uk-grid>
-          <div v-if="noItems">
+        <div id="gallery-grid" class="gallery-grid uk-grid-match" uk-grid>
+          <div v-if="noItems" id="gallery-empty-state">
             <h2>Nothing to show</h2>
             <p>There is no captured data to show.</p>
           </div>
@@ -75,13 +96,14 @@
           </div>
         </div>
         <PaginateLinks
+          id="gallery-pagination"
           :total-pages="totalPages"
           :current-page="currentPage"
           @change-page="changePage"
         />
       </main>
       <aside id="sidebar" class="ofm-sidebar" :class="{ open: sidebarOpen }">
-        <div class="gallery-button">
+        <div id="gallery-filter" class="gallery-button">
           <multi-select-dropdown
             v-model="selectedCardTypes"
             :options="allCardTypes"
@@ -100,8 +122,9 @@
             @action-modal-closed="onActionModalClosed(bulkAction)"
           />
         </div>
-        <div class="gallery-button">
+        <div id="gallery-delete-all-container" class="gallery-button">
           <action-button
+            id="gallery-delete-all"
             class="uk-width-1-1"
             thing="gallery"
             action="delete_all_data"
