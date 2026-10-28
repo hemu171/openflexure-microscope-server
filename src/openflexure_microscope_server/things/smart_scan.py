@@ -11,15 +11,14 @@ import os
 import shutil
 import threading
 import time
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from types import TracebackType
 from typing import (
     Annotated,
     Any,
-    Callable,
     Concatenate,
     Literal,
-    Mapping,
     Optional,
     ParamSpec,
     Self,
@@ -84,6 +83,29 @@ class LiveScanDetails(BaseModel):
     settings: Optional[dict[str, Any]] = None
     stitching_settings: Optional[dict[str, Any]] = None
     save_resolution: Optional[tuple[int, int]] = None
+
+    def update_as_run_starts(self, scan_data: "ActiveScanData") -> None:
+        """Update the live details as the scan starts.
+
+        :param scan_data: The ActiveScanData for the scan that is starting.
+        """
+        stitching_settings = (
+            None
+            if scan_data.stitching_settings is None
+            else scan_data.stitching_settings.model_dump(mode="json")
+        )
+        self.workflow = scan_data.workflow
+        self.settings = scan_data.workflow_settings.model_dump(mode="json")
+        self.stitching_settings = stitching_settings
+        self.save_resolution = scan_data.save_resolution
+        self.scan_phase = "Scanning"
+
+    def update_duration(self, start_time: datetime) -> None:
+        """Update the duration.
+
+        :param start_time: The time the scan started.
+        """
+        self.duration_seconds = (datetime.now() - start_time).total_seconds()
 
 
 class ActiveScanData(BaseScanData):
@@ -316,9 +338,7 @@ class SmartScanThing(OFMThing):
             self._latest_scan_live_details.image_count = self._scan_data.image_count
 
             # Keep duration live while scan is running.
-            self._latest_scan_live_details.duration_seconds = (
-                datetime.now() - self._scan_data.start_time
-            ).total_seconds()
+            self._latest_scan_live_details.update_duration(self._scan_data.start_time)
 
         # Use walrus operator to not need to read filesystem timestamp twice
         if (stitch_time := self.latest_preview_stitch_time) is not None:
@@ -397,8 +417,9 @@ class SmartScanThing(OFMThing):
 
             if self._scan_data is not None:
                 self._latest_scan_live_details.image_count = self._scan_data.image_count
-                duration = (datetime.now() - self._scan_data.start_time).total_seconds()
-                self._latest_scan_live_details.duration_seconds = duration
+                self._latest_scan_live_details.update_duration(
+                    self._scan_data.start_time
+                )
 
             if self._preview_stitcher is not None:
                 self._latest_scan_live_details.stitch_timestamp = (
@@ -516,22 +537,10 @@ class SmartScanThing(OFMThing):
                     "Couldn't run scan, images directory was not created."
                 )
 
-            # Populate static workflow & stitching settings at start
-            if self._latest_scan_live_details is not None:
-                self._latest_scan_live_details.workflow = self._scan_data.workflow
-                self._latest_scan_live_details.settings = (
-                    self._scan_data.workflow_settings.model_dump(mode="json")
-                )
-                self._latest_scan_live_details.stitching_settings = (
-                    self._scan_data.stitching_settings.model_dump(mode="json")
-                    if self._scan_data.stitching_settings is not None
-                    else None
-                )
-                self._latest_scan_live_details.save_resolution = (
-                    self._scan_data.save_resolution
-                )
-                self._latest_scan_live_details.scan_phase = "Scanning"
+            if self._latest_scan_live_details is None:
+                raise RuntimeError("Live scan data was never created.")
 
+            self._latest_scan_live_details.update_as_run_starts(self._scan_data)
             self.ongoing_scan.save_scan_data(self._scan_data)
             workflow.pre_scan_routine(self._scan_data.workflow_settings)
 
@@ -544,8 +553,7 @@ class SmartScanThing(OFMThing):
                     overlap=stitching_settings.overlap,
                     correlation_resize=stitching_settings.correlation_resize,
                 )
-            if self._latest_scan_live_details is not None:
-                self._latest_scan_live_details.scan_phase = "Scanning"
+
             # This is the main loop of the scan!
             completion_reason = self._main_scan_loop(workflow)
             self._save_final_scan_data(

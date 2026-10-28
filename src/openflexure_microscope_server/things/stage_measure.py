@@ -9,10 +9,11 @@ This includes:
 import json
 import os
 import time
+from collections.abc import Mapping
 from copy import copy
 from datetime import datetime
 from threading import Lock
-from typing import Any, Literal, Mapping, Optional, overload
+from typing import Any, Literal, Optional, overload
 
 import numpy as np
 

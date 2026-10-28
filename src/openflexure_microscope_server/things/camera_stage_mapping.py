@@ -13,8 +13,9 @@ server, and depends on that server and its underlying LabThings library.
 import json
 import os
 import time
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, List, Literal, Mapping, Optional, Tuple
+from typing import Any, Literal, Optional
 
 import numpy as np
 
@@ -352,7 +353,7 @@ class CameraStageMapper(OFMThing):
             )
         return csm_matrix
 
-    image_to_stage_displacement_matrix: Optional[List[List[float]]] = lt.setting(
+    image_to_stage_displacement_matrix: Optional[list[list[float]]] = lt.setting(
         default=None, readonly=True
     )
     """A 2x2 matrix that converts displacement in image coordinates to stage coordinates.
@@ -370,7 +371,7 @@ class CameraStageMapper(OFMThing):
 
     """
 
-    image_resolution: Optional[Tuple[float, float]] = lt.setting(
+    image_resolution: Optional[tuple[float, float]] = lt.setting(
         default=None, readonly=True
     )
     """The image size used to calibrate the image_to_stage_displacement_matrix."""
@@ -397,7 +398,7 @@ class CameraStageMapper(OFMThing):
         """Whether the camera stage mapper needs calibrating."""
         return self.image_to_stage_displacement_matrix is None
 
-    def assert_calibration(self) -> List[List[float]]:
+    def assert_calibration(self) -> list[list[float]]:
         """Return image_to_stage_displacement matrix or raise error if it's not set."""
         if self.image_to_stage_displacement_matrix is None:
             raise CSMUncalibratedError(

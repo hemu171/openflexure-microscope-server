@@ -4,9 +4,10 @@ import logging
 import os
 import posixpath
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import PurePath
-from typing import Any, Iterator, Literal, Optional
+from typing import Any, Literal, Optional
 
 import sqlalchemy as sa
 from pydantic import BaseModel, ValidationError

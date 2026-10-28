@@ -36,7 +36,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "ruff~=0.16.1",
-  "mypy[reports]",
+  "mypy[reports]~=2.3.0",
   "pytest",
   "pytest-cov",
   "pytest-mock==3.14",
@@ -128,6 +128,7 @@ select = [
     "S101",# No asserts!
     "ANN", # Type annotations
     "I", # Import sorting
+    "UP",
 ]
 
 ignore = [
@@ -142,6 +143,8 @@ ignore = [
                # magic (such as 255 when doing uint8 maths)
     "SIM105", # Not enforcing use of `contextlib.suppress(NotConnectedToServerError)`
               # instead of `try`-`except`-`pass`
+    "UP015", # Using "r" for open is more explicit than not specifying
+    "UP045", # Keep using Optional[] rather than | None
 ]
 
 [tool.ruff.lint.per-file-ignores]
