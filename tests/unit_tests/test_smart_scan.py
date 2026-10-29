@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import tempfile
+import time
 from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass
@@ -412,7 +413,10 @@ def _expected_scan_data(image_count=0):
         "workflow_settings": MockWorkflowSettingModel(),
     }
     return ActiveScanData(
-        start_time=datetime.now(), image_count=image_count, **expected_dict
+        start_time=datetime.now(),
+        start_monotonic=time.monotonic(),
+        image_count=image_count,
+        **expected_dict,
     )
 
 
@@ -793,8 +797,11 @@ def test_collect_scan_data(scan_thing_mocked_for_scan_data):
     expected_data = _expected_scan_data()
     time_diff = expected_data.start_time - data.start_time
     assert abs(time_diff.total_seconds()) < 1
+    mono_time_diff = expected_data.start_monotonic - data.start_monotonic
+    assert abs(mono_time_diff) < 1
     # Set times to exactly the same before final comparison
     expected_data.start_time = data.start_time
+    expected_data.start_monotonic = data.start_monotonic
     assert data == expected_data
 
 
