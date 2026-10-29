@@ -1,5 +1,6 @@
 <template>
   <actionTab
+    id="smart-scan-action-tab"
     thing="smart_scan"
     action="sample_scan"
     :task-id="taskId"
@@ -12,23 +13,32 @@
     @action-started-externally="startScanning"
   >
     <!-- MainView -->
-    <div class="image-fit-wrapper">
+    <div id="smart-scan-image-wrapper" class="image-fit-wrapper">
       <img
         v-if="displayImageOnRight"
         id="last-stitched-image"
         class="image-fit"
         :src="lastStitchedImage"
       />
-      <streamDisplay v-else :stream-id="setStreamId" />
+      <streamDisplay v-else id="smart-scan-stream-display" :stream-id="setStreamId" />
     </div>
     <template #controls>
       <slideScanControls />
-      <label class="uk-form-label" for="form-stacked-text">Sample ID</label>
-      <div class="uk-form-controls">
-        <input v-model="scan_name" class="uk-input uk-form-small" type="text" name="Scan Name" />
+      <label id="smart-scan-sample-id-label" class="uk-form-label" for="smart-scan-sample-id"
+        >Sample ID</label
+      >
+      <div id="smart-scan-sample-id-controls" class="uk-form-controls">
+        <input
+          id="smart-scan-sample-id"
+          v-model="scan_name"
+          class="uk-input uk-form-small"
+          type="text"
+          name="Scan Name"
+        />
       </div>
-      <div class="uk-margin">
+      <div id="smart-scan-start-container" class="uk-margin">
         <action-button
+          id="smart-scan-start-button"
           ref="smartScanButton"
           thing="smart_scan"
           action="sample_scan"
@@ -39,10 +49,11 @@
       </div>
     </template>
     <template #task-info>
-      <div class="uk-width-1-1 uk-flex uk-flex-center">
-        <div class="uk-width-2-3">
+      <div id="smart-scan-download-container" class="uk-width-1-1 uk-flex uk-flex-center">
+        <div id="smart-scan-download-inner" class="uk-width-2-3">
           <download-button
             v-if="scanComplete && imageCount >= 1"
+            id="smart-scan-download-zip"
             class="uk-width-1"
             :button-primary="true"
             :api-call="{
@@ -56,11 +67,16 @@
           />
         </div>
       </div>
-      <div class="uk-margin-left info-headings">
-        <h3 v-if="scanning" class="uk-margin-left uk-flex uk-flex-middle">
-          <span>Scan ID: {{ lastScanName }}</span>
+      <div id="smart-scan-info-headings" class="uk-margin-left info-headings">
+        <h3
+          v-if="scanning"
+          id="smart-scan-current-scan-heading"
+          class="uk-margin-left uk-flex uk-flex-middle"
+        >
+          <span id="smart-scan-current-scan-id">Scan ID: {{ lastScanName }}</span>
           <button
             v-if="lastScanName"
+            id="smart-scan-settings-button"
             class="scan-info-button uk-margin-small-left"
             type="button"
             title="View current scan settings"
@@ -70,13 +86,19 @@
             <span class="material-symbols-outlined">info</span>
           </button>
         </h3>
-        <h3 v-if="scanning" class="uk-margin-left">Images captured: {{ imageCount }}</h3>
-        <h3 v-if="scanning && scanDurationLabel" class="uk-margin-left">
+        <h3 v-if="scanning" id="smart-scan-images-captured" class="uk-margin-left">
+          Images captured: {{ imageCount }}
+        </h3>
+        <h3 v-if="scanning && scanDurationLabel" id="smart-scan-duration" class="uk-margin-left">
           Scan duration: {{ scanDurationLabel }}
         </h3>
       </div>
 
-      <scanSettingsModal ref="scanSettingsModal" :scan-details="scanDetails" />
+      <scanSettingsModal
+        id="smart-scan-settings-modal"
+        ref="scanSettingsModal"
+        :scan-details="scanDetails"
+      />
     </template>
   </actionTab>
 </template>
