@@ -401,14 +401,14 @@ class Timelapse(OFMThing):
         """
         # Start in 0.5 second. This gives everything time to set up, preventing
         # the first frame from being late.
-        start_time = time.time() + 0.5
+        start_time = time.monotonic() + 0.5
         # Add 0.05 as the smallest dt is 0.1, but floating point rounding errors can
         # stop the last capture
         end_time = start_time + self.duration + 0.05
         next_capture = start_time
 
         while next_capture <= end_time:
-            wait = next_capture - time.time()
+            wait = next_capture - time.monotonic()
             # Warn and skip the image if the capture is getting behind. Allow 1/4 of dt
             # as jitter
             if wait < -self.dt / 4:
@@ -442,7 +442,7 @@ class Timelapse(OFMThing):
 
         if self.autofocus_enabled:
             self._autofocus.fast_autofocus(dz=self.autofocus_dz, start="centre")
-        capture_time = time.time() - start_time
+        capture_time = time.monotonic() - start_time
 
         buffer_id = self._cam.capture_to_memory(buffer_max=8)
 
@@ -472,7 +472,7 @@ class Timelapse(OFMThing):
         return TimelapseGalleryInfo(
             duration_set=self.duration,
             dt=self.dt,
-            duration=time.time() - start_time,
+            duration=time.monotonic() - start_time,
             number_of_images=len(all_captures),
             captures=all_captures,
             settings={

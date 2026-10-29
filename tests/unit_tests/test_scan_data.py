@@ -1,6 +1,7 @@
 """Test the functionality in the scan_directories module."""
 
 import json
+import time
 from copy import copy
 from datetime import datetime, timedelta
 from math import floor
@@ -66,7 +67,7 @@ class MockWorkflowSettingModel(BaseModel):
 
 
 def fake_active_scan_data():
-    """Fake scan data for and active scan.
+    """Fake scan data for an active scan.
 
     The start time is now. Final properties are not added.
     """
@@ -75,9 +76,13 @@ def fake_active_scan_data():
         scan_name="fake_scan_0001",
         starting_position={"x": 123, "y": 456, "z": 789},
         start_time=copy(MOCK_START_TIME),
+        start_monotonic=time.monotonic(),
         stitch_automatically=True,
         save_resolution=(1000, 1000),
-        stitching_settings=StitchingSettings(correlation_resize=0.25, overlap=0.1),
+        stitching_settings=StitchingSettings(
+            correlation_resize=0.25,
+            overlap=0.1,
+        ),
         workflow="MockWorkflow",
         workflow_settings=MockWorkflowSettingModel(
             setting_1=1,
@@ -95,6 +100,9 @@ def assert_active_and_historic_data_equivalent(active_data, historic_data):
     # time as they are not saved
     active_data.start_time = active_data.start_time.replace(microsecond=0)
     for key in active_data.model_fields:
+        # start_monotonic is only in active scan, not saved data
+        if key == "start_monotonic":
+            continue
         if key == "workflow_settings":
             # For workflow_settings check the base model serialises to the historic
             # data.
@@ -128,21 +136,24 @@ def test_set_final_data():
 
     # Quickly take 123 images!
     scan_data.image_count += 123
-    # Should set duration based on finishing at datetime.now()
+
+    start_monotonic = scan_data.start_monotonic
     scan_data.set_final_data(result="Success")
-    expected_duration = datetime.now() - MOCK_START_TIME
-    expected_duration_s = expected_duration.total_seconds()
-    scan_duration_s = scan_data.duration.total_seconds()
+    expected_duration_s = time.monotonic() - start_monotonic
 
     assert scan_data.image_count == 123
-    assert expected_duration_s - 1 < scan_duration_s < expected_duration_s + 1
+    assert (
+        expected_duration_s - 1
+        < scan_data.duration.total_seconds()
+        < expected_duration_s + 1
+    )
     assert scan_data.scan_result == "Success"
 
 
 def test_custom_serialisation():
     """Check that the custom serialisation in ActiveScanData works as expected."""
     scan_data = fake_active_scan_data()
-    # Serialise to string then load directly as json
+
     scan_data_dict = json.loads(scan_data.model_dump_json())
     assert scan_data_dict["start_time"] == "2024-12-25_11:00:00"
     assert scan_data_dict["image_count"] == 0
@@ -151,8 +162,10 @@ def test_custom_serialisation():
 
     scan_data.image_count += 123
     scan_data.set_final_data(result="Success")
-    # Can't mock datetime.now as datetime is immutable. So just replace duration
+
+    # Can't mock datetime.now as datetime is immutable. So just replace duration.
     scan_data.duration = MOCK_END_TIME - scan_data.start_time
+
     scan_data_dict = json.loads(scan_data.model_dump_json())
     assert scan_data_dict["image_count"] == 123
     assert scan_data_dict["duration"] == "1:29:03"
@@ -171,6 +184,7 @@ def test_round_trip_not_finalised():
 def test_round_trip_finalised():
     """Check that finalised HistoricScanData can be serialised and deserialised."""
     scan_data = fake_active_scan_data()
+
     # Finalise the data.
     scan_data.image_count += 123
     scan_data.set_final_data(result="Success")
@@ -178,9 +192,7 @@ def test_round_trip_finalised():
     scan_data_dict = json.loads(scan_data.model_dump_json())
     scan_data_reloaded = HistoricScanData(**scan_data_dict)
 
-    # For the round trip to be equal we must remove microseconds from the start
-    # time and duration as they are not saved
-    scan_data.model_copy(update={})
+    # Start time and duration lose precision during serialisation.
     scan_data.start_time = scan_data.start_time.replace(microsecond=0)
     scan_data.duration = timedelta(seconds=floor(scan_data.duration.total_seconds()))
 
