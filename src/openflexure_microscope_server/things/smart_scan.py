@@ -12,7 +12,7 @@ import shutil
 import threading
 import time
 from collections.abc import Callable, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import TracebackType
 from typing import (
     Annotated,
@@ -27,7 +27,7 @@ from typing import (
 
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, PlainSerializer
+from pydantic import BaseModel, Field, PlainSerializer
 
 import labthings_fastapi as lt
 
@@ -100,12 +100,13 @@ class LiveScanDetails(BaseModel):
         self.save_resolution = scan_data.save_resolution
         self.scan_phase = "Scanning"
 
-    def update_duration(self, start_time: datetime) -> None:
-        """Update the duration.
+    def update_duration(self, start_monotonic: float) -> None:
+        """Update the duration using a monotonic clock.
 
-        :param start_time: The time the scan started.
+        :param start_monotonic: The time the scan started according to
+            the monotonic clock.
         """
-        self.duration_seconds = (datetime.now() - start_time).total_seconds()
+        self.duration_seconds = time.monotonic() - start_monotonic
 
 
 class ActiveScanData(BaseScanData):
@@ -114,6 +115,13 @@ class ActiveScanData(BaseScanData):
     This differs from HistoricScanData as in this model ``workflow_settings`` are the
     model specified for the current ScanWorkflow. HistoricScanData loads
     ``workflow_settings`` into a dictionary.
+    """
+
+    start_monotonic: float = Field(exclude=True)
+    """The time when starting according to the monotonic clock, for durations.
+
+    Excluded from serialisation because the monotonic clock value is only
+    useful for the active scan to find duration.
     """
 
     workflow_settings: AnyModel
@@ -131,7 +139,7 @@ class ActiveScanData(BaseScanData):
             for cancellations and errors this detail already lives in
             ``result``.
         """
-        self.duration = datetime.now() - self.start_time
+        self.duration = timedelta(seconds=time.monotonic() - self.start_monotonic)
         self.scan_result = result
         if completion_reason is not None:
             self.completion_reason = completion_reason
@@ -338,7 +346,9 @@ class SmartScanThing(OFMThing):
             self._latest_scan_live_details.image_count = self._scan_data.image_count
 
             # Keep duration live while scan is running.
-            self._latest_scan_live_details.update_duration(self._scan_data.start_time)
+            self._latest_scan_live_details.update_duration(
+                self._scan_data.start_monotonic
+            )
 
         # Use walrus operator to not need to read filesystem timestamp twice
         if (stitch_time := self.latest_preview_stitch_time) is not None:
@@ -418,7 +428,7 @@ class SmartScanThing(OFMThing):
             if self._scan_data is not None:
                 self._latest_scan_live_details.image_count = self._scan_data.image_count
                 self._latest_scan_live_details.update_duration(
-                    self._scan_data.start_time
+                    self._scan_data.start_monotonic
                 )
 
             if self._preview_stitcher is not None:
@@ -482,6 +492,7 @@ class SmartScanThing(OFMThing):
             scan_name=self.ongoing_scan.name,
             starting_position=starting_position,
             start_time=datetime.now(),
+            start_monotonic=time.monotonic(),
             stitch_automatically=auto_stitch,
             save_resolution=save_resolution,
             workflow=type(workflow).__name__,
