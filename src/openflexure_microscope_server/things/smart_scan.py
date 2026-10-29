@@ -27,7 +27,7 @@ from typing import (
 
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, PlainSerializer
+from pydantic import BaseModel, Field, PlainSerializer
 
 import labthings_fastapi as lt
 
@@ -117,8 +117,12 @@ class ActiveScanData(BaseScanData):
     ``workflow_settings`` into a dictionary.
     """
 
-    start_monotonic: float
-    """The time when starting according to the monotonic clock, for durations."""
+    start_monotonic: float = Field(exclude=True)
+    """The time when starting according to the monotonic clock, for durations.
+
+    Excluded from serialisation because the monotonic clock value is only
+    useful for the active scan to find duration.
+    """
 
     workflow_settings: AnyModel
     """The settings for the ongoing workflow."""
