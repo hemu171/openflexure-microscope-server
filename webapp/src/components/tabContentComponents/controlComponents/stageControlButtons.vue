@@ -100,10 +100,22 @@ export default {
     jogIntervalId: null,
     jogDistance: 600,
     jogTime: 300,
+    updatePositionTimerId: null,
   }),
 
   computed: {
     ...mapWritableState(useSettingsStore, ["navigationInvert"]),
+  },
+
+  beforeUnmount() {
+    if (this.jogIntervalId) {
+      clearInterval(this.jogIntervalId);
+      this.jogIntervalId = null;
+    }
+    if (this.updatePositionTimerId) {
+      clearTimeout(this.updatePositionTimerId);
+      this.updatePositionTimerId = null;
+    }
   },
 
   methods: {
@@ -145,8 +157,15 @@ export default {
         clearInterval(this.jogIntervalId);
       }
       this.invokeAction("stage", "jog", { stop: true });
-      setTimeout(() => {
+      // Clear overlapping timers
+      if (this.updatePositionTimerId) {
+        clearTimeout(this.updatePositionTimerId);
+      }
+
+      // Capture the timer
+      this.updatePositionTimerId = setTimeout(() => {
         eventBus.emit("globalUpdatePositionEvent");
+        this.updatePositionTimerId = null;
       }, 100);
     },
   },

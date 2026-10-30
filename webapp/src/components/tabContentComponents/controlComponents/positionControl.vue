@@ -99,6 +99,9 @@ export default {
       setPosition: null,
       moveLock: false,
       jogging: false,
+      // Add timeout tracking
+      isUnmounted: false,
+      timeoutId: null,
     };
   },
 
@@ -121,6 +124,12 @@ export default {
   },
 
   beforeUnmount() {
+    this.isUnmounted = true;
+    if (this.timeoutId) {
+      clearTimeout(this.timeoutId);
+      this.timeoutId = null;
+    }
+
     // Remove global signal listener to perform a move action
     eventBus.off("globalMoveEvent", this.move);
     eventBus.off("globalUpdatePositionEvent", this.updatePosition);
@@ -129,7 +138,13 @@ export default {
 
   methods: {
     timeout(ms) {
-      return new Promise((resolve) => setTimeout(resolve, ms));
+      return new Promise((resolve) => {
+        if (this.timeoutId) clearTimeout(this.timeoutId);
+        this.timeoutId = setTimeout(() => {
+          this.timeoutId = null;
+          resolve();
+        }, ms);
+      });
     },
 
     onMoveImage(payload) {
@@ -149,6 +164,10 @@ export default {
         this.setPosition = { x: x, y: y, z: z };
       } else {
         await this.updatePosition();
+
+        // If the component has been unmounted, we should not attempt to update the position
+        if (this.isUnmounted) return;
+
         this.setPosition = {
           x: this.setPosition.x + x,
           y: this.setPosition.y + y,
@@ -156,6 +175,10 @@ export default {
         };
       }
       await this.$nextTick(); // Wait for Vue to update the position
+
+      // If the component has been unmounted, we should not attempt to start a move task
+      if (this.isUnmounted) return;
+
       await this.startMoveTask();
     },
     async startMoveTask() {
@@ -179,6 +202,10 @@ export default {
             y: y,
           },
         );
+
+        // If the component has been unmounted, we should not attempt to poll for completion
+        if (this.isUnmounted) return;
+
         this.pollUntilComplete(
           response.data.href,
           null, // Nothing to do while ongoing
@@ -189,7 +216,13 @@ export default {
     },
 
     async updatePosition() {
-      this.setPosition = await this.readThingProperty("stage", "position");
+      // Update the position text boxes with the current position of the stage
+      const newPos = await this.readThingProperty("stage", "position");
+
+      // Return if network request failed or if the component has been unmounted
+      if (!newPos || this.isUnmounted) return;
+
+      this.setPosition = newPos;
     },
   },
 };
