@@ -13,6 +13,7 @@
 <script>
 import { markRaw } from "vue";
 import { driver } from "driver.js";
+import { useSettingsStore } from "@/stores/settings.js";
 import "driver.js/dist/driver.css";
 import UIkit from "uikit";
 
@@ -45,6 +46,8 @@ export default {
     startTour() {
       // Prevent multiple instances of the tour running at once.
       if (this.tour) return;
+      const store = useSettingsStore();
+      store.hasRunTour = true;
 
       const steps = [
         {
@@ -203,6 +206,14 @@ export default {
 
 <style>
 /* Keep the UIkit confirmation modal above the Driver.js tour. */
+.driver-overlay {
+  z-index: 1000 !important;
+}
+
+.driver-popover {
+  z-index: 1001 !important;
+}
+
 .driver-active .uk-modal {
   z-index: 2000 !important;
 }

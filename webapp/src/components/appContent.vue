@@ -1,7 +1,7 @@
 <template>
   <div id="app-content" class="uk-margin-remove uk-padding-remove uk-height-1-1" uk-grid>
     <!-- Initialisation modals -->
-    <calibrationWizard ref="calibrationWizard" @on-close="enterApp()"></calibrationWizard>
+    <calibrationWizard ref="calibrationWizard" @on-close="enterApp"></calibrationWizard>
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div
@@ -292,8 +292,14 @@ export default {
     startCalModalIfNeeded: function () {
       this.$refs.calibrationWizard.show_if_needed();
     },
-    enterApp: function () {
-      // Stuff to do once connected and all init modals are finished
+    enterApp(launchTour) {
+      if (!launchTour) return;
+
+      const store = useSettingsStore();
+
+      if (!store.hasRunTour) {
+        document.querySelector("#tour-launch-button")?.click();
+      }
     },
     scrollToTop() {
       this.$refs.containerLeft.scrollTo({ top: 0 });
