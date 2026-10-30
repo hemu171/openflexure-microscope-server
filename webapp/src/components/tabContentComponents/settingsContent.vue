@@ -27,6 +27,7 @@
           >
             Launch Calibration Wizard
           </button>
+          <tourControl />
         </li>
         <li v-for="item in calibrationTabs" :key="'setting-' + item.id + '-tab-icon'">
           <tabIcon
@@ -64,6 +65,7 @@ import stageControlSettings from "./settingsComponents/stageControlSettings.vue"
 import cameraSettings from "./settingsComponents/cameraSettings.vue";
 import CSMSettings from "./settingsComponents/CSMSettings.vue";
 import stageSettings from "./settingsComponents/stageSettings.vue";
+import tourControl from "../tourComponents/tourControl.vue";
 // Import generic components
 import tabIcon from "../genericComponents/tabIcon.vue";
 import tabContent from "../genericComponents/tabContent.vue";
@@ -76,6 +78,7 @@ export default {
   components: {
     tabIcon,
     tabContent,
+    tourControl,
   },
 
   emits: ["startCalModal"],
