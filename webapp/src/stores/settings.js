@@ -55,6 +55,7 @@ export const useSettingsStore = defineStore(
     });
     // The aspect ratio of the camera stream that the webapp started with
     const cameraStreamAspectRatio = ref(null);
+    const hasRunTour = ref(false);
 
     // Actions
     function resetState() {
@@ -96,6 +97,7 @@ export const useSettingsStore = defineStore(
       navigationStepSize,
       navigationInvert,
       cameraStreamAspectRatio,
+      hasRunTour,
 
       // Actions
       resetState,
@@ -114,6 +116,7 @@ export const useSettingsStore = defineStore(
         "disableStream",
         "navigationStepSize",
         "navigationInvert",
+        "hasRunTour",
       ],
     },
   },
