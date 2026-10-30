@@ -96,6 +96,9 @@ export const useSettingsStore = defineStore(
       navigationStepSize,
       navigationInvert,
       cameraStreamAspectRatio,
+      showGraticule: false,
+      graticuleVerticalLines: 2,
+      graticuleHorizontalLines: 2,
 
       // Actions
       resetState,
