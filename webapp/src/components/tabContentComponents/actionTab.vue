@@ -153,6 +153,9 @@ export default {
       log: [],
       pollTimer: null,
       setStreamId: this.$options.name,
+      // Add a flag to track if the component is unmounted
+      isUnmounted: false,
+      stopIntersectionObserver: null,
     };
   },
 
@@ -161,20 +164,31 @@ export default {
       return this.taskId && this.taskUrl;
     },
     taskRunning() {
-      return (this.taskStatus == "running") | (this.taskStatus == "pending");
+      return this.taskStatus == "running" || this.taskStatus == "pending";
     },
   },
 
   mounted() {
-    useIntersectionObserver(
+    const { stop } = useIntersectionObserver(
       this.$refs.actionTab,
       ([{ isIntersecting }]) => {
         this.visibilityChanged(isIntersecting);
       },
       {
-        threshold: 0.0, // Adjust as needed
+        threshold: 0.0,
       },
     );
+    this.stopIntersectionObserver = stop;
+  },
+
+  beforeUnmount() {
+    this.isUnmounted = true;
+    this.stopTimer();
+
+    if (this.stopIntersectionObserver) {
+      this.stopIntersectionObserver();
+      this.stopIntersectionObserver = null;
+    }
   },
 
   methods: {
@@ -215,6 +229,10 @@ export default {
     async checkIfStartedExternally() {
       if (!this.taskStarted | !this.taskRunning) {
         const ongoingTask = await this.getOngoingAction(this.thing, this.action);
+
+        // If the component has been unmounted, do not emit events or update data
+        if (this.isUnmounted) return;
+
         if (ongoingTask) {
           this.resetData();
           const taskUrl = ongoingTask.links.find((t) => t.rel == "self").href;

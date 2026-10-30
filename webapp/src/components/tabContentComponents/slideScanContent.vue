@@ -139,6 +139,9 @@ export default {
       setStreamId: this.$options.name,
       // Full LiveScanDetails from the latest poll. Passed straight through to ScanSettingsModal.
       scanDetails: null,
+      // Track and manage poll timeout
+      pollTimeoutId: null,
+      isUnmounted: false,
     };
   },
 
@@ -164,6 +167,14 @@ export default {
       if (!this.scanDetails) return null;
       return formatDuration(this.scanDetails.duration_seconds);
     },
+  },
+
+  beforeUnmount() {
+    this.isUnmounted = true;
+    if (this.pollTimeoutId) {
+      clearTimeout(this.pollTimeoutId);
+      this.pollTimeoutId = null;
+    }
   },
 
   methods: {
@@ -195,7 +206,10 @@ export default {
       this.taskUrl = url;
       this.scanComplete = false;
       this.scanDetails = null;
-      setTimeout(this.pollScan, 1000);
+      if (this.pollTimeoutId) {
+        clearTimeout(this.pollTimeoutId);
+      }
+      this.pollTimeoutId = setTimeout(this.pollScan, 1000);
     },
     onScanCompleted() {
       this.scanComplete = true;
@@ -217,6 +231,10 @@ export default {
           "latest_scan_live_details",
           true,
         );
+
+        // Abort if the user navigated away while waiting for the server
+        if (this.isUnmounted) return;
+
         this.scanDetails = scanDetails;
         this.lastScanName = scanDetails.name;
         let mtime = scanDetails.stitch_timestamp;
@@ -227,7 +245,9 @@ export default {
           this.lastStitchedImage = `${this.baseUri}/smart_scan/latest_preview_stitch.jpg?t=${mtime}`;
         }
 
-        setTimeout(this.pollScan, 1000); // keep rescheduling until it's stopped
+        // Capture the recursive timer
+        // keep rescheduling until it's stopped
+        this.pollTimeoutId = setTimeout(this.pollScan, 1000);
       }
     },
     openScanSettingsModal() {

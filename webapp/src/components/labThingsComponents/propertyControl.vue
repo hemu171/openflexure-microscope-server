@@ -83,6 +83,8 @@ export default {
     return {
       modelValue: undefined,
       animate: false,
+      readBackTimer: null,
+      isUnmounted: false,
     };
   },
 
@@ -112,6 +114,14 @@ export default {
     }
   },
 
+  beforeUnmount() {
+    this.isUnmounted = true;
+    if (this.readBackTimer) {
+      clearTimeout(this.readBackTimer);
+      this.readBackTimer = null;
+    }
+  },
+
   methods: {
     readProperty: async function () {
       if (this.isBroken) return;
@@ -123,8 +133,14 @@ export default {
       try {
         this.modelValue = requestedValue;
         await this.writeThingProperty(this.thingName, this.propertyName, requestedValue);
+
+        // Abort if the user navigated away during the network request
+        if (this.isUnmounted) return;
+
         if (this.readBack) {
-          await new Promise((r) => setTimeout(r, this.readBackDelay));
+          await new Promise((resolve) => {
+            this.readBackTimer = setTimeout(resolve, this.readBackDelay);
+          });
           let newVal = await this.readProperty();
           if (newVal == requestedValue) {
             this.animate = true;
