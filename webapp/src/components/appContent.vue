@@ -1,7 +1,10 @@
 <template>
   <div id="app-content" class="uk-margin-remove uk-padding-remove uk-height-1-1" uk-grid>
     <!-- Initialisation modals -->
-    <calibrationWizard ref="calibrationWizard" @on-close="enterApp"></calibrationWizard>
+    <calibrationWizard
+      ref="calibrationWizard"
+      @on-close-and-launch-tour="handleCalibrationCloseAndLaunchTour"
+    ></calibrationWizard>
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div
@@ -182,6 +185,8 @@ export default {
         },
       ],
       serverTabs: {},
+      tourRequired: false,
+      tourOnNextBoot: false,
     };
   },
 
@@ -224,7 +229,7 @@ export default {
     },
   },
 
-  mounted() {
+  async mounted() {
     const store = useSettingsStore();
     // set_server_tabs is async, it will trigger the tab list to refresh when updated
     this.set_server_tabs();
@@ -235,6 +240,10 @@ export default {
     // A global signal listener to decrement tab
     eventBus.on("globalDecrementTab", this.handleGlobalDecrementTab);
     if (store.ready) {
+      this.tourRequired = await this.readThingProperty("system", "tour_required");
+
+      this.tourOnNextBoot = await this.readThingProperty("system", "tour_on_next_boot");
+
       this.startCalModalIfNeeded();
     }
   },
@@ -292,13 +301,14 @@ export default {
     startCalModalIfNeeded: function () {
       this.$refs.calibrationWizard.show_if_needed();
     },
-    enterApp(launchTour) {
-      if (!launchTour) return;
+    async handleCalibrationCloseAndLaunchTour() {
+      if (this.tourOnNextBoot || this.tourRequired) {
+        if (this.tourOnNextBoot) {
+          await this.writeThingProperty("system", "tour_on_next_boot", false);
+          this.tourOnNextBoot = false;
+        }
 
-      const store = useSettingsStore();
-
-      if (!store.hasRunTour) {
-        document.querySelector("#tour-launch-button")?.click();
+        eventBus.emit("startTour");
       }
     },
     scrollToTop() {

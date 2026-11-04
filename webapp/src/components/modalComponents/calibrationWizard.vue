@@ -43,7 +43,7 @@ export default {
 
   components: {},
 
-  emits: ["onClose"],
+  emits: ["onClose", "onCloseAndLaunchTour"],
 
   data: function () {
     return {
@@ -243,7 +243,11 @@ export default {
     },
 
     onHide() {
-      this.$emit("onClose", this.launchTourOnClose);
+      if (this.launchTourOnClose) {
+        this.$emit("onCloseAndLaunchTour");
+      } else {
+        this.$emit("onClose");
+      }
     },
 
     handleKeydown(event) {
