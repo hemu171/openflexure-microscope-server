@@ -19,7 +19,7 @@
 </template>
 
 <script>
-import { markRaw } from "vue";
+import { markRaw, nextTick } from "vue";
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import UIkit from "uikit";
@@ -33,6 +33,7 @@ export default {
       tour: null,
       exitConfirmation: false,
       focusFrame: null,
+      navigationInProgress: false,
     };
   },
 
@@ -59,7 +60,59 @@ export default {
     async setTourRequiredAfterReboot() {
       await this.writeThingProperty("system", "tour_on_next_boot", true);
     },
-    // Create and start the guided tour.
+
+    async setTourNotRequired() {
+      await this.writeThingProperty("system", "tour_required", false);
+    },
+
+    // Switch to the tab containing the destination step before
+    // asking Driver.js to highlight that step.
+    async switchToStep(step) {
+      const tab = step?.data?.tab;
+      const innerTab = step?.data?.innerTab;
+
+      if (tab) {
+        document.getElementById(`${tab}-tab-icon`)?.click();
+        await nextTick();
+
+        // Allow Vue and the browser to update the visible tab.
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+
+      if (innerTab) {
+        document.getElementById(`setting-${innerTab}-tab-icon`)?.click();
+        await nextTick();
+
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    },
+
+    // Handle both forward and backward tour navigation.
+    async navigateTour(direction, currentIndex, steps) {
+      if (this.navigationInProgress || !this.tour) return;
+
+      const destinationIndex = currentIndex + direction;
+      const destinationStep = steps[destinationIndex];
+
+      if (!destinationStep) return;
+
+      this.navigationInProgress = true;
+
+      try {
+        // Make the destination element visible first.
+        await this.switchToStep(destinationStep);
+
+        // Now move Driver.js to the destination.
+        if (direction > 0) {
+          this.tour.moveNext();
+        } else {
+          this.tour.movePrevious();
+        }
+      } finally {
+        this.navigationInProgress = false;
+      }
+    },
+
     async startTour() {
       // Prevent multiple instances of the tour running at once.
       if (this.tour) return;
@@ -76,9 +129,7 @@ export default {
         },
         {
           element: "#view-tab-icon",
-          onHighlightStarted: () => {
-            document.querySelector("#view-tab-icon")?.click();
-          },
+          data: { tab: "view" },
           popover: {
             title: "View",
             description:
@@ -87,6 +138,7 @@ export default {
         },
         {
           element: "#stream-display",
+          data: { tab: "view" },
           popover: {
             title: "Live camera feed",
             description:
@@ -95,9 +147,7 @@ export default {
         },
         {
           element: "#control-tab-icon",
-          onHighlightStarted: () => {
-            document.querySelector("#control-tab-icon")?.click();
-          },
+          data: { tab: "control" },
           popover: {
             title: "Control",
             description:
@@ -105,26 +155,35 @@ export default {
           },
         },
         {
-          element: "#paneControl",
+          element: "#stage-direction-controls",
+          data: { tab: "control" },
           popover: {
             title: "Stage movement",
             description:
-              "Use the directional controls to move the stage.<br><br>You can also enter coordinates, move to a specific position and set the current position as zero.",
+              "Use the directional buttons to move the microscope stage horizontally and vertically. Use the focus buttons to move the stage up and down.<br><br>You can also expand the Position section to enter coordinates, move to a specific position, or set the current position as zero.",
           },
         },
         {
-          element: "#paneControl",
+          element: "#autofocus",
+          data: { tab: "control" },
           popover: {
-            title: "Autofocus and image capture",
+            title: "Autofocus",
             description:
-              "Where supported by your microscope, use Autofocus to find the best focus.<br><br>The capture button lets you save  images to your microscope or device.",
+              "Where supported by your microscope, use Autofocus to automatically find the best focus for your sample.",
+          },
+        },
+        {
+          element: "#captureControl",
+          data: { tab: "control" },
+          popover: {
+            title: "Image capture",
+            description:
+              "Choose whether captured images are saved to the microscope's Gallery or downloaded to your device.<br><br>Click Capture to take an image.",
           },
         },
         {
           element: "#slide-scan-tab-icon",
-          onHighlightStarted: () => {
-            document.querySelector("#slide-scan-tab-icon")?.click();
-          },
+          data: { tab: "slide-scan" },
           popover: {
             title: "Slide Scan",
             description:
@@ -133,6 +192,7 @@ export default {
         },
         {
           element: "#slide-scan-tab-content .control-component",
+          data: { tab: "slide-scan" },
           popover: {
             title: "Choose a scanning workflow",
             description:
@@ -141,6 +201,7 @@ export default {
         },
         {
           element: "#slide-scan-tab-content .control-component",
+          data: { tab: "slide-scan" },
           popover: {
             title: "Scan and stitching settings",
             description:
@@ -149,6 +210,7 @@ export default {
         },
         {
           element: "#slide-scan-tab-content .control-component",
+          data: { tab: "slide-scan" },
           popover: {
             title: "Start your scan",
             description:
@@ -157,9 +219,7 @@ export default {
         },
         {
           element: "#settings-tab-icon",
-          onHighlightStarted: () => {
-            document.querySelector("#settings-tab-icon")?.click();
-          },
+          data: { tab: "settings" },
           popover: {
             title: "Settings",
             description:
@@ -168,6 +228,7 @@ export default {
         },
         {
           element: "#launch-calibration-wizard",
+          data: { tab: "settings" },
           popover: {
             title: "Calibration wizard",
             description:
@@ -176,9 +237,7 @@ export default {
         },
         {
           element: "#setting-camera-tab-icon",
-          onHighlightStarted: () => {
-            document.querySelector("#setting-camera-tab-icon")?.click();
-          },
+          data: { tab: "settings", innerTab: "camera" },
           popover: {
             title: "Camera settings",
             description:
@@ -187,9 +246,7 @@ export default {
         },
         {
           element: "#setting-stage-tab-icon",
-          onHighlightStarted: () => {
-            document.querySelector("#setting-stage-tab-icon")?.click();
-          },
+          data: { tab: "settings", innerTab: "stage" },
           popover: {
             title: "Stage settings",
             description:
@@ -198,9 +255,7 @@ export default {
         },
         {
           element: "#setting-mapping-tab-icon",
-          onHighlightStarted: () => {
-            document.querySelector("#setting-mapping-tab-icon")?.click();
-          },
+          data: { tab: "settings", innerTab: "mapping" },
           popover: {
             title: "Camera-to-stage mapping",
             description:
@@ -212,11 +267,15 @@ export default {
             title: "You're ready to go!",
             description:
               "That's the main tour complete. You can revisit it at any time from Settings.<br><br>Enjoy using your OpenFlexure Microscope!",
+            onNextClick: () => {
+              this.tour?.destroy();
+            },
           },
         },
       ];
 
       this.exitConfirmation = false;
+      this.navigationInProgress = false;
 
       // Create the Driver.js instance.
       this.tour = markRaw(
@@ -232,11 +291,21 @@ export default {
 
           steps,
 
-          // Apply UIkit styling and focus the Next button on each step.
+          // Override Driver.js navigation so tabs are switched
+          // before the destination step is highlighted.
+          onNextClick: (element, step, options) => {
+            this.navigateTour(1, options.index, steps);
+          },
+
+          onPrevClick: (element, step, options) => {
+            this.navigateTour(-1, options.index, steps);
+          },
+
+          // Apply UIkit styling, add the logo and focus Next.
           onPopoverRender: (popover) => {
             popover.nextButton?.classList.add("uk-button", "uk-button-primary");
-            popover.previousButton?.classList.add("uk-button", "uk-button-default");
 
+            popover.previousButton?.classList.add("uk-button", "uk-button-default");
             // Add the OpenFlexure logo beside the title.
             if (!popover.wrapper.querySelector(".openflexure-tour-logo")) {
               const logo = document.createElement("img");
@@ -279,18 +348,9 @@ export default {
           onDestroyStarted: (element, step, options) => {
             const { driver: driverInstance, reason } = options;
 
-            // Completing the final step should close the tour normally.
-            if (reason === "done") {
-              driverInstance.destroy();
-              return;
-            }
-
-            // Closing with X or Escape requires confirmation.
             if (reason === "close" || reason === "escape") {
               this.confirmExit(driverInstance);
             }
-
-            // Other exit attempts are ignored.
           },
 
           // Clean up when the tour has actually been destroyed.
@@ -302,6 +362,7 @@ export default {
 
             this.tour = null;
             this.exitConfirmation = false;
+            this.navigationInProgress = false;
           },
         }),
       );
@@ -353,9 +414,6 @@ export default {
           });
         },
       );
-    },
-    async setTourNotRequired() {
-      await this.writeThingProperty("system", "tour_required", false);
     },
   },
 };
