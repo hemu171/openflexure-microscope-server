@@ -155,6 +155,46 @@ export default {
       }
     },
   },
+
+  tour: {
+    id: "settings",
+    tab: "settings",
+    steps: [
+      {
+        element: "#settings-tab-icon",
+        title: "Settings",
+        description:
+          "The Settings tab contains application preferences and microscope configuration and calibration options.",
+      },
+      {
+        element: "#launch-calibration-wizard",
+        title: "Calibration wizard",
+        description:
+          "Use the Calibration Wizard to calibrate your microscope.<br><br>Calibration helps ensure that the camera, stage and background are configured correctly.",
+      },
+      ...(cameraSettings.tour?.steps || []).map((step) => ({
+        ...step,
+        data: {
+          ...step.data,
+          innerTab: "camera",
+        },
+      })),
+      ...(stageSettings.tour?.steps || []).map((step) => ({
+        ...step,
+        data: {
+          ...step.data,
+          innerTab: "stage",
+        },
+      })),
+      ...(CSMSettings.tour?.steps || []).map((step) => ({
+        ...step,
+        data: {
+          ...step.data,
+          innerTab: "mapping",
+        },
+      })),
+    ],
+  },
 };
 </script>
 

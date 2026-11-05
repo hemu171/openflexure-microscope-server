@@ -19,6 +19,23 @@ import { useSettingsStore } from "@/stores/settings.js";
 export default {
   name: "StreamSettings",
 
+  tour: {
+    id: "stream-settings",
+    steps: [
+      {
+        element: "#streamSettings",
+        title: "Stream Settings",
+        description:
+          "These settings allow you to configure the microscope's embedded camera stream.",
+      },
+      {
+        element: "#streamSettings input",
+        title: "Disable Web Stream",
+        description: "Enable this option to disable the embedded web stream of the camera.",
+      },
+    ],
+  },
+
   data: function () {
     return {};
   },
