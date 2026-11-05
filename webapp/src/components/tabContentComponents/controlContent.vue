@@ -28,6 +28,20 @@ export default {
       setStreamId: this.$options.name,
     };
   },
+
+  tour: {
+    id: "control",
+    tab: "control",
+    steps: [
+      {
+        element: "#control-tab-icon",
+        title: "Control",
+        description:
+          "The Control tab provides tools for moving the microscope stage, focusing and capturing images.",
+      },
+      ...(paneControl.tour?.steps || []),
+    ],
+  },
 };
 </script>
 

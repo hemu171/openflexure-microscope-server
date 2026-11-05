@@ -28,5 +28,14 @@ export default {
       return this.thingAvailable("autofocus");
     },
   },
+
+  tour: {
+    id: "pane-control",
+    steps: [
+      ...(positionControl.tour?.steps || []),
+      ...(autofocusControl.tour?.steps || []),
+      ...(captureControl.tour?.steps || []),
+    ],
+  },
 };
 </script>

@@ -43,5 +43,16 @@ export default {
       eventBus.emit("globalUpdatePositionEvent");
     },
   },
+
+  tour: {
+    id: "autofocus",
+    steps: [
+      {
+        element: "#autofocus",
+        title: "Autofocus",
+        description: "Use Autofocus to automatically find the best focus for your sample.",
+      },
+    ],
+  },
 };
 </script>

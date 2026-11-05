@@ -20,7 +20,7 @@ module.exports = {
    * Specify Vue components location using a glob pattern.
    * @type {string}
    */
-  components: "src/components/**/*.{vue,ts,js}",
+  components: "src/components/**/*.vue",
 
   /**
    * Target directory for the generated documentation.
