@@ -225,6 +225,18 @@ export default {
       this.setPosition = newPos;
     },
   },
+
+  tour: {
+    id: "position-control",
+    steps: [
+      {
+        element: "#stage-direction-controls",
+        title: "Stage movement",
+        description:
+          "Use the directional buttons to move the microscope stage horizontally and vertically. Use the focus buttons to move the stage up and down.<br><br>You can also expand the Position section to enter coordinates, move to a specific position, or set the current position as zero.",
+      },
+    ],
+  },
 };
 </script>
 <style scoped>

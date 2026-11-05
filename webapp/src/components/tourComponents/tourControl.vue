@@ -24,6 +24,8 @@ import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import UIkit from "uikit";
 import { eventBus } from "@/eventBus.js";
+import { buildTour } from "./tourRegistry.js";
+import { getAvailableTours } from "./availableTours";
 
 export default {
   name: "TourControl",
@@ -94,7 +96,13 @@ export default {
       const destinationIndex = currentIndex + direction;
       const destinationStep = steps[destinationIndex];
 
-      if (!destinationStep) return;
+      // If there is no next step, finish the tour.
+      if (!destinationStep) {
+        if (direction > 0) {
+          this.tour.destroy();
+        }
+        return;
+      }
 
       this.navigationInProgress = true;
 
@@ -119,160 +127,9 @@ export default {
 
       await this.setTourNotRequired();
 
-      const steps = [
-        {
-          popover: {
-            title: "Welcome!",
-            description:
-              "Welcome to the OpenFlexure Microscope!<br><br>This tour will introduce you to the main features of the software and show you how to use your microscope.",
-          },
-        },
-        {
-          element: "#view-tab-icon",
-          data: { tab: "view" },
-          popover: {
-            title: "View",
-            description:
-              "The View tab displays the live image from your microscope camera.<br><br>This is where you can observe your sample.",
-          },
-        },
-        {
-          element: "#stream-display",
-          data: { tab: "view" },
-          popover: {
-            title: "Live camera feed",
-            description:
-              "This is the live microscope image.<br><br>If your camera-to-stage mapping has been calibrated, you can double-click a point in the image to move the stage to that location.",
-          },
-        },
-        {
-          element: "#control-tab-icon",
-          data: { tab: "control" },
-          popover: {
-            title: "Control",
-            description:
-              "The Control tab provides tools for moving the microscope stage, focusing and capturing images.",
-          },
-        },
-        {
-          element: "#stage-direction-controls",
-          data: { tab: "control" },
-          popover: {
-            title: "Stage movement",
-            description:
-              "Use the directional buttons to move the microscope stage horizontally and vertically. Use the focus buttons to move the stage up and down.<br><br>You can also expand the Position section to enter coordinates, move to a specific position, or set the current position as zero.",
-          },
-        },
-        {
-          element: "#autofocus",
-          data: { tab: "control" },
-          popover: {
-            title: "Autofocus",
-            description:
-              "Where supported by your microscope, use Autofocus to automatically find the best focus for your sample.",
-          },
-        },
-        {
-          element: "#captureControl",
-          data: { tab: "control" },
-          popover: {
-            title: "Image capture",
-            description:
-              "Choose whether captured images are saved to the microscope's Gallery or downloaded to your device.<br><br>Click Capture to take an image.",
-          },
-        },
-        {
-          element: "#slide-scan-tab-icon",
-          data: { tab: "slide-scan" },
-          popover: {
-            title: "Slide Scan",
-            description:
-              "Slide Scan automates the process of imaging a larger area of your sample by collecting and stitching multiple images.",
-          },
-        },
-        {
-          element: "#slide-scan-tab-content .control-component",
-          data: { tab: "slide-scan" },
-          popover: {
-            title: "Choose a scanning workflow",
-            description:
-              "Choose the scanning workflow you want to use.<br><br>Different workflows can provide different ways of detecting and imaging your sample.",
-          },
-        },
-        {
-          element: "#slide-scan-tab-content .control-component",
-          data: { tab: "slide-scan" },
-          popover: {
-            title: "Scan and stitching settings",
-            description:
-              "Configure the workflow settings and choose whether images should be stitched automatically.<br><br>You can also choose whether stitching produces a pyramidal TIFF.",
-          },
-        },
-        {
-          element: "#slide-scan-tab-content .control-component",
-          data: { tab: "slide-scan" },
-          popover: {
-            title: "Start your scan",
-            description:
-              "Enter a sample ID and select Start Smart Scan.<br><br>You can monitor progress, cancel a running scan when possible, and download the resulting images as a ZIP file.",
-          },
-        },
-        {
-          element: "#settings-tab-icon",
-          data: { tab: "settings" },
-          popover: {
-            title: "Settings",
-            description:
-              "The Settings tab contains application preferences and microscope configuration and calibration options.",
-          },
-        },
-        {
-          element: "#launch-calibration-wizard",
-          data: { tab: "settings" },
-          popover: {
-            title: "Calibration wizard",
-            description:
-              "Use the Calibration Wizard to calibrate your microscope.<br><br>Calibration helps ensure that the camera, stage and background are configured correctly.",
-          },
-        },
-        {
-          element: "#setting-camera-tab-icon",
-          data: { tab: "settings", innerTab: "camera" },
-          popover: {
-            title: "Camera settings",
-            description:
-              "Camera settings include automatic calibration and manual camera controls.<br><br>Changes to camera settings can affect the appearance and quality of your images.",
-          },
-        },
-        {
-          element: "#setting-stage-tab-icon",
-          data: { tab: "settings", innerTab: "stage" },
-          popover: {
-            title: "Stage settings",
-            description:
-              "Stage settings allow you to check the stage configuration and correct the z-axis direction if it is inverted.",
-          },
-        },
-        {
-          element: "#setting-mapping-tab-icon",
-          data: { tab: "settings", innerTab: "mapping" },
-          popover: {
-            title: "Camera-to-stage mapping",
-            description:
-              "Camera-to-stage mapping connects movements in the camera image to movements of the physical stage.<br><br>It enables features such as click-to-move and more accurate tile scans.",
-          },
-        },
-        {
-          popover: {
-            title: "You're ready to go!",
-            description:
-              "That's the main tour complete. You can revisit it at any time from Settings.<br><br>Enjoy using your OpenFlexure Microscope!",
-            onNextClick: () => {
-              this.tour?.destroy();
-            },
-          },
-        },
-      ];
+      const availableTours = getAvailableTours();
+
+      const steps = buildTour(availableTours);
 
       this.exitConfirmation = false;
       this.navigationInProgress = false;
@@ -350,7 +207,11 @@ export default {
 
             if (reason === "close" || reason === "escape") {
               this.confirmExit(driverInstance);
+              return;
             }
+
+            // Allow normal destruction, including completing the tour.
+            driverInstance.destroy();
           },
 
           // Clean up when the tour has actually been destroyed.
