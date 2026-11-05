@@ -1,11 +1,16 @@
 <template>
   <div id="app" class="uk-height-1-1 uk-margin-remove uk-padding-remove" :class="handleTheme">
-    <portraitWarning />
+    <disconnectedScreen v-if="!networkAvailable" />
 
-    <!-- this stops the app loading until setConnected is committed in the store,
+    <template v-else>
+      <portraitWarning />
+
+      <!-- this stops the app loading until setConnected is committed in the store,
          this means other components will not load until we have Thing Descriptions. -->
-    <loadingContent v-if="!ready" />
-    <appContent v-else />
+      <loadingContent v-if="!ready" />
+      <appContent v-else />
+    </template>
+
     <!-- Runtime modals -->
     <div id="modal-center" ref="keyboardManualModal" class="uk-flex-top" uk-modal>
       <div class="uk-modal-dialog uk-modal-body uk-margin-auto-vertical">
@@ -34,6 +39,7 @@ import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
 import portraitWarning from "./components/genericComponents/portraitWarning.vue";
+import disconnectedScreen from "./components/genericComponents/disconnectedScreen.vue";
 
 const move_keys = ["up", "down", "left", "right", "pageup", "pagedown"];
 
@@ -65,6 +71,7 @@ export default {
     appContent,
     loadingContent,
     portraitWarning,
+    disconnectedScreen,
   },
 
   data: function () {
@@ -78,6 +85,8 @@ export default {
       lastJogTime: 0,
       jogDistance: 600,
       jogTime: 300,
+      reconnectTimer: null,
+      connectionCheckInProgress: false,
     };
   },
 
@@ -89,6 +98,8 @@ export default {
       "microscopeHostname",
       "error",
       "waiting",
+      "networkAvailable",
+      "networkError",
     ]),
     ...mapState(useSettingsStore, ["ready", "baseUri"]),
 
@@ -120,6 +131,14 @@ export default {
     baseUri() {
       this.checkConnection();
     },
+    networkAvailable(isAvailable) {
+      if (isAvailable) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      } else {
+        this.scheduleReconnectCheck();
+      }
+    },
   },
 
   mounted() {
@@ -149,10 +168,31 @@ export default {
     this.mql.removeEventListener("change", this.themeWatchdog);
     // Remove scrollwheel listener
     this.unbindHardwareInputs();
+    clearTimeout(this.reconnectTimer);
   },
 
   methods: {
     ...mapActions(useSettingsStore, ["setConnected"]),
+
+    // Retry the connection periodically while the microscope is unavailable.
+    // Only one reconnect timer should run at a time.
+    scheduleReconnectCheck() {
+      if (this.reconnectTimer || this.connectionCheckInProgress) {
+        return;
+      }
+
+      this.reconnectTimer = setTimeout(async () => {
+        this.reconnectTimer = null;
+
+        if (this.networkAvailable) return;
+
+        await this.checkConnection();
+
+        if (!this.networkAvailable) {
+          this.scheduleReconnectCheck();
+        }
+      }, 1000);
+    },
 
     bindHardwareInputs() {
       window.addEventListener("wheel", this.wheelMonitor);
@@ -227,16 +267,30 @@ export default {
       this.keyboardManual = [];
     },
 
+    // Verify that the microscope server is reachable and has the required
+    // Thing Descriptions before restoring the normal application UI.
     async checkConnection() {
-      this.waiting = true;
+      if (this.connectionCheckInProgress) return;
+
+      // Prevent overlapping connection checks.
+      this.connectionCheckInProgress = true;
+
+      // Only show the normal loading state during initial startup.
+      if (!this.ready) {
+        this.waiting = true;
+      }
+
       const wotStore = useWotStore();
+
       try {
         await wotStore.fetchThingDescriptions(`${this.baseUri}/thing_descriptions/`);
+
         for (let requiredThing of ["camera", "system"]) {
           if (!this.thingAvailable(requiredThing)) {
             throw new Error(`No ${requiredThing} found, the GUI won't work without one.`);
           }
         }
+
         try {
           let hostname = await this.readThingProperty("system", "hostname");
           this.microscopeHostname = hostname;
@@ -244,12 +298,22 @@ export default {
         } catch {
           this.microscopeHostname = null;
         }
+
         this.setConnected();
         this.error = null;
+
+        // Only mark the connection restored after all essential checks pass.
+        this.networkAvailable = true;
+        this.networkError = "";
       } catch (error) {
         this.error = error;
+
+        // Initial startup can also fail, so enter disconnected mode.
+        this.networkAvailable = false;
+        this.networkError = "Unable to communicate with the microscope. Retrying automatically.";
       } finally {
         this.waiting = false;
+        this.connectionCheckInProgress = false;
       }
     },
 

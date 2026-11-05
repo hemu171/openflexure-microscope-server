@@ -10,15 +10,21 @@ import { useWotStore } from "@/stores/wot.js";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState, mapStores } from "pinia";
 
+// Prevent task polling requests from hanging indefinitely.
+const POLL_REQUEST_TIMEOUT_MS = 1000;
+
 export default {
   data() {
     return {
+      // Track browser-side task polling so it can be paused and resumed
+      // without cancelling tasks running on the microscope.
       pollTimers: {},
+      pollRequests: {},
     };
   },
 
   computed: {
-    ...mapState(useSettingsStore, ["baseUri"]),
+    ...mapState(useSettingsStore, ["baseUri", "networkAvailable"]),
     ...mapStores(useWotStore),
   },
 
@@ -45,12 +51,18 @@ export default {
       return this.wotStore.thingAffordanceAvailable(thing, "properties", property);
     },
     async readThingProperty(thing, property, silenceErrors = false) {
-      let url = this.wotStore.thingPropertyUrl(thing, property, "readproperty", false);
+      const url = this.wotStore.thingPropertyUrl(thing, property, "readproperty", false);
       try {
-        let response = await axios.get(url);
+        const response = await axios.get(url);
         return response.data;
       } catch (error) {
-        if (!silenceErrors) this.modalError(error);
+        // Connection failures must be detected even when ordinary errors
+        // are silenced by the caller.
+        if (this.isConnectionError(error)) {
+          this.modalError(error);
+        } else if (!silenceErrors) {
+          this.modalError(error);
+        }
         return undefined;
       }
     },
@@ -82,6 +94,29 @@ export default {
         }
       }
     },
+    // Schedule the next browser-side status check for a running task.
+    scheduleTaskPoll(taskUrl, delay) {
+      if (!this.networkAvailable || !this.pollRequests[taskUrl]) return;
+
+      clearTimeout(this.pollTimers[taskUrl]);
+
+      this.pollTimers[taskUrl] = setTimeout(() => {
+        delete this.pollTimers[taskUrl];
+
+        if (!this.networkAvailable || !this.pollRequests[taskUrl]) return;
+
+        const poll = this.pollRequests[taskUrl];
+
+        this.pollUntilComplete(
+          taskUrl,
+          poll.ongoingMethod,
+          poll.finalMethod,
+          poll.interval,
+          poll.modalErrors,
+        );
+      }, delay);
+    },
+
     async pollUntilComplete(
       taskUrl,
       ongoingMethod,
@@ -89,33 +124,52 @@ export default {
       interval = 500,
       modalErrors = true,
     ) {
-      let response;
-      let finalMethodCalled = false;
+      this.pollRequests[taskUrl] = {
+        ongoingMethod,
+        finalMethod,
+        interval,
+        modalErrors,
+      };
+
+      if (!this.networkAvailable) {
+        return;
+      }
+
       try {
-        response = await axios.get(taskUrl, { baseURL: this.baseUri });
+        const response = await axios.get(taskUrl, {
+          timeout: POLL_REQUEST_TIMEOUT_MS,
+        });
+
+        if (!this.pollRequests[taskUrl]) {
+          return;
+        }
+
         const result = response.data.status;
 
         if (result === "running" || result === "pending") {
           ongoingMethod?.(response);
-          this.pollTimers[taskUrl] = setTimeout(() => {
-            this.pollUntilComplete(taskUrl, ongoingMethod, finalMethod, interval);
-          }, interval);
+          this.scheduleTaskPoll(taskUrl, interval);
         } else {
           clearTimeout(this.pollTimers[taskUrl]);
           delete this.pollTimers[taskUrl];
-          finalMethodCalled = true;
+          delete this.pollRequests[taskUrl];
+
           finalMethod?.(response);
         }
       } catch (error) {
+        if (this.isConnectionError(error)) {
+          this.modalError(error);
+          return;
+        }
         this.$emit("error", error);
         if (modalErrors) {
           this.modalError(error);
         }
         clearTimeout(this.pollTimers[taskUrl]);
         delete this.pollTimers[taskUrl];
-        if (!finalMethodCalled) {
-          finalMethod?.(response);
-        }
+        delete this.pollRequests[taskUrl];
+
+        finalMethod?.();
       }
     },
     terminateAction(taskUrl) {
@@ -152,6 +206,25 @@ export default {
         return response.data;
       } catch {
         return undefined;
+      }
+    },
+  },
+  watch: {
+    networkAvailable(isAvailable) {
+      if (!isAvailable) {
+        // Clear browser-side timers only.
+        // Do not send any request to stop a microscope task.
+        Object.values(this.pollTimers).forEach((timer) => {
+          clearTimeout(timer);
+        });
+
+        this.pollTimers = {};
+        return;
+      }
+
+      // Recheck every task that was being polled before disconnection.
+      for (const taskUrl of Object.keys(this.pollRequests)) {
+        this.scheduleTaskPoll(taskUrl, 0);
       }
     },
   },

@@ -31,6 +31,12 @@ export const useSettingsStore = defineStore(
     const ready = ref(false);
     const waiting = ref(false);
     const error = ref("");
+
+    // Browser-to-server network connection state.
+    // These do not change the microscope's actual scanning state.
+    const networkAvailable = ref(true);
+    const networkError = ref("");
+
     const trackWindow = ref(true);
     const activeStreams = ref({});
     const microscopeHostname = ref("");
@@ -87,6 +93,8 @@ export const useSettingsStore = defineStore(
       ready,
       waiting,
       error,
+      networkAvailable,
+      networkError,
       trackWindow,
       activeStreams,
       microscopeHostname,
