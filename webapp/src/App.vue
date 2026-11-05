@@ -1,11 +1,17 @@
 <template>
   <div id="app" class="uk-height-1-1 uk-margin-remove uk-padding-remove" :class="handleTheme">
-    <portraitWarning />
+    <disconnectedScreen v-if="!networkAvailable" />
 
-    <!-- this stops the app loading until setConnected is committed in the store,
+    <!-- Hide the app without losing its current state. -->
+    <div v-show="networkAvailable" class="uk-height-1-1">
+      <portraitWarning />
+
+      <!-- this stops the app loading until setConnected is committed in the store,
          this means other components will not load until we have Thing Descriptions. -->
-    <loadingContent v-if="!ready" />
-    <appContent v-else />
+      <loadingContent v-if="!ready" />
+      <appContent v-else />
+    </div>
+
     <!-- Runtime modals -->
     <div id="modal-center" ref="keyboardManualModal" class="uk-flex-top" uk-modal>
       <div class="uk-modal-dialog uk-modal-body uk-margin-auto-vertical">
@@ -34,6 +40,7 @@ import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
 import portraitWarning from "./components/genericComponents/portraitWarning.vue";
+import disconnectedScreen from "./components/genericComponents/disconnectedScreen.vue";
 
 const move_keys = ["up", "down", "left", "right", "pageup", "pagedown"];
 
@@ -65,6 +72,7 @@ export default {
     appContent,
     loadingContent,
     portraitWarning,
+    disconnectedScreen,
   },
 
   data: function () {
@@ -78,6 +86,8 @@ export default {
       lastJogTime: 0,
       jogDistance: 600,
       jogTime: 300,
+      reconnectTimer: null,
+      connectionCheckInProgress: false,
     };
   },
 
@@ -89,6 +99,7 @@ export default {
       "microscopeHostname",
       "error",
       "waiting",
+      "networkAvailable",
     ]),
     ...mapState(useSettingsStore, ["ready", "baseUri"]),
 
@@ -120,6 +131,15 @@ export default {
     baseUri() {
       this.checkConnection();
     },
+    // Start retrying when the connection is lost.
+    networkAvailable(isAvailable) {
+      if (isAvailable) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      } else {
+        this.scheduleReconnectCheck();
+      }
+    },
   },
 
   mounted() {
@@ -149,10 +169,17 @@ export default {
     this.mql.removeEventListener("change", this.themeWatchdog);
     // Remove scrollwheel listener
     this.unbindHardwareInputs();
+    clearTimeout(this.reconnectTimer);
   },
 
   methods: {
     ...mapActions(useSettingsStore, ["setConnected"]),
+
+    // Wait one second before checking the connection again.
+    scheduleReconnectCheck() {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(this.checkConnection, 1000);
+    },
 
     bindHardwareInputs() {
       window.addEventListener("wheel", this.wheelMonitor);
@@ -227,16 +254,29 @@ export default {
       this.keyboardManual = [];
     },
 
+    // Check that the microscope is ready before showing the app again.
     async checkConnection() {
-      this.waiting = true;
+      // Only run one connection check at a time.
+      if (this.connectionCheckInProgress) return;
+
+      this.connectionCheckInProgress = true;
+
+      // Only show the loading screen when first starting the app.
+      if (!this.ready) {
+        this.waiting = true;
+      }
+
       const wotStore = useWotStore();
+
       try {
         await wotStore.fetchThingDescriptions(`${this.baseUri}/thing_descriptions/`);
+
         for (let requiredThing of ["camera", "system"]) {
           if (!this.thingAvailable(requiredThing)) {
             throw new Error(`No ${requiredThing} found, the GUI won't work without one.`);
           }
         }
+
         try {
           let hostname = await this.readThingProperty("system", "hostname");
           this.microscopeHostname = hostname;
@@ -244,12 +284,22 @@ export default {
         } catch {
           this.microscopeHostname = null;
         }
+
         this.setConnected();
         this.error = null;
+
+        // Show the app again once the checks pass.
+        this.networkAvailable = true;
       } catch (error) {
         this.error = error;
+
+        // Show the disconnected screen if the check fails.
+        this.networkAvailable = false;
       } finally {
         this.waiting = false;
+        this.connectionCheckInProgress = false;
+        // Keep retrying until the connection returns.
+        if (!this.networkAvailable) this.scheduleReconnectCheck();
       }
     },
 
