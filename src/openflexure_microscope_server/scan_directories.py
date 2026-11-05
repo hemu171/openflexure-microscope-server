@@ -23,6 +23,7 @@ import labthings_fastapi as lt
 
 from openflexure_microscope_server.formatter import format_duration
 from openflexure_microscope_server.gallery_db import (
+    DirectoryViewerData,
     DZIViewerData,
     GalleryCardMessages,
     GalleryEntry,
@@ -65,6 +66,19 @@ class ScanGalleryInfo(BaseModel):
     stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
+    stack_dz: Optional[int] = None
+    """The z-step between images in a stack, if this scan captured a z-stack."""
+
+    stack_images_to_save: int = 1
+    """The number of images captured in z at each xy site.
+
+    A value of 1 means the scan has no z-stack and a plain 2D DZI is produced.
+    A value of 2 or more means a z-stack is present, and the stitcher is told
+    to build a z-stack DZI via ``--stitch-z-stack-dzi``.
+    """
+
+    xy_sites_imaged: int = 0
+    z_stack_dzis: list[str] = []
 
 
 class BaseScanData(BaseModel):
@@ -111,6 +125,9 @@ class BaseScanData(BaseModel):
 
     image_count: int = 0
     """The number of images taken."""
+
+    xy_sites_imaged: int = 0
+    """The number of scan sites with at least one capture."""
 
     duration: Optional[timedelta] = None
     """The duration of the scan.
@@ -315,22 +332,43 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
 
-    def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DZIViewerData]:
-        """Create the viewer data for the GalleryEntryModel.
-
-        :param entry: The GalleryEntry from the database for this item.
-        """
+    def _create_viewer_data(
+        self, entry: GalleryEntry
+    ) -> Optional[DZIViewerData | DirectoryViewerData]:
+        """Create gallery viewer data for 2D scans or stitched Z-stacks."""
         info = ScanGalleryInfo(**entry.gallery_info)
-        if info.dzi is None:
-            return None
-        dzi_path = f"{entry.path}/{info.dzi}"
+
         if info.duration is None:
             duration_str = "Unknown"
         else:
-            duration_str = format_duration(info.duration, decimal_places=0)
+            duration_str = format_duration(
+                info.duration,
+                decimal_places=0,
+            )
+
+        # Z-stack: use the same Directory viewer approach as timelapse.
+        if info.z_stack_dzis:
+            items = [
+                DZIViewerData(
+                    path=self._mounted_path(f"{entry.path}/{dzi_path}"),
+                    title=f"Z layer {index + 1} / {len(info.z_stack_dzis)}",
+                )
+                for index, dzi_path in enumerate(info.z_stack_dzis)
+            ]
+
+            return DirectoryViewerData(
+                items=items,
+                scroll_direction="vertical",
+                starting_index=len(items) // 2,
+            )
+
+        # Normal 2D scan: preserve existing behaviour.
+        if info.dzi is None:
+            return None
+
         return DZIViewerData(
-            path=self._mounted_path(dzi_path),
-            title=f"{info.number_of_images} images | Duration {duration_str}",
+            path=self._mounted_path(f"{entry.path}/{info.dzi}"),
+            title=(f"{info.number_of_images} images | Duration {duration_str}"),
         )
 
     def _delete_endpoint(self, path: str) -> str:
@@ -377,7 +415,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         info = ScanGalleryInfo(**entry.gallery_info)
 
         # Can't stitch if there aren't enough images.
-        if info.number_of_images <= 1:
+        if info.xy_sites_imaged <= 1:
             return []
 
         # If a stitched image and DZI are available then there is nothing to stitch
@@ -496,6 +534,25 @@ class ScanDirectory:
             raise FileNotFoundError(
                 f"The scan directory {self.dir_path} cannot be found"
             )
+
+    def get_z_stack_dzis(self) -> list[str]:
+        """Return stitched Z-layer DZIs relative to the scan directory."""
+        if self.images_dir is None:
+            return []
+
+        z_stack_dir = os.path.join(self.images_dir, "z_stacks")
+
+        if not os.path.isdir(z_stack_dir):
+            return []
+
+        dzi_files = sorted(
+            filename
+            for filename in os.listdir(z_stack_dir)
+            if filename.endswith("_stitched.dzi")
+            and os.path.isfile(os.path.join(z_stack_dir, filename))
+        )
+
+        return [f"{IMG_DIR_NAME}/z_stacks/{filename}" for filename in dzi_files]
 
     @classmethod
     def new_scan_dir(cls, scan_name: str, base_scan_dir: str) -> "ScanDirectory":
@@ -653,12 +710,25 @@ class ScanDirectory:
             else scan_data.duration.total_seconds()
         )
 
+        xy_sites_imaged = scan_data.xy_sites_imaged if scan_data is not None else 0
+        stack_dz = None
+        stack_images_to_save = 1
+        if scan_data is not None and scan_data.stitching_settings is not None:
+            stack_dz = scan_data.stitching_settings.stack_dz
+            stack_images_to_save = scan_data.stitching_settings.stack_images_to_save
+
+        z_stack_dzis = self.get_z_stack_dzis()
+
         return ScanGalleryInfo(
             duration=duration,
             number_of_images=number_of_images,
-            stitch_available=stitch_available,
+            stitch_available=stitch_available or bool(z_stack_dzis),
             dzi=dzi,
             stitched_jpeg=stitched_jpeg,
+            stack_dz=stack_dz,
+            stack_images_to_save=stack_images_to_save,
+            z_stack_dzis=z_stack_dzis,
+            xy_sites_imaged=xy_sites_imaged,
         )
 
     def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:

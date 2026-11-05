@@ -21,7 +21,7 @@ dependencies = [
   "labthings-fastapi==0.3.0",
   "sangaboard~=0.4.1",
   "opencv-python-headless ~= 4.13.0",
-  "openflexure-stitching[libvips]==0.3.1",
+  "openflexure-stitching @ git+https://gitlab.com/openflexure/openflexure-stitching.git@75c06638557465fcc9fae21dd46d76314a692fef",
   "pillow ~= 10.4",
   "anyio ~= 4.0",
   "numpy ~= 2.4.6",

@@ -11,7 +11,7 @@
           <span v-if="title">
             {{ title }}
           </span>
-          <br>
+          <br />
           <span v-if="title">
             {{ currentFilename }}
           </span>
@@ -53,7 +53,7 @@
           v-if="isDirectory"
           :current-image="currentImageNumber"
           :image-count="imageCount"
-          :scroll-direction="selectedItem.viewer_data.scroll"
+          :scroll-direction="selectedItem.viewer_data.scroll_direction"
           @change="currentImageNumber = $event"
         />
       </div>
@@ -160,9 +160,7 @@ export default {
         ? this.imageSource[this.sourceIndex ?? 0]
         : this.imageSource;
 
-      const url = typeof source === "string"
-        ? source
-        : source?.url;
+      const url = typeof source === "string" ? source : source?.url;
 
       return url ? decodeURIComponent(url.split("/").pop().split("?")[0]) : "";
     },
@@ -210,10 +208,12 @@ export default {
 
           this.currentImageNumber = startingIndex + 1;
 
-          this.imageSource = items.map((image) => ({
-            type: "image",
-            url: `${this.baseUri}/data/${image.path}`,
-          }));
+          this.imageSource = items.map((image) => {
+            const relativePath = image.path.replace(/^\/+/, "");
+            const url = `${this.baseUri}/data/${relativePath}`;
+
+            return image.data_type === "DZI" ? url : { type: "image", url };
+          });
         } else {
           this.currentImageNumber = null;
           this.imageSource = null;

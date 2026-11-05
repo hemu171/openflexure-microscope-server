@@ -22,7 +22,7 @@ from openflexure_microscope_server.utilities import is_path_safe
 
 IS_WINDOWS = os.name == "nt"
 
-STITCHING_CMD = "openflexure-stitch"
+STITCHING_CMD = "openflexure-stitching"
 
 # The target width and height to correlate images. Used to choose
 # a suitable correlation_resize factor in scan_workflows
@@ -57,6 +57,22 @@ class StitchingSettings(BaseModel):
 
     overlap: float
     """The overlap between adjacent images as a fraction of the image size."""
+
+    stack_dz: Optional[int] = None
+    """The distance in z steps between images in a stack.
+
+    Used to record the z-step for a scan that captured a z-stack, so the stack
+    metadata can be shared with the gallery even though the stack images are
+    otherwise only described by the acquisition settings.
+    """
+
+    stack_images_to_save: int = 1
+    """The number of images captured in z at each xy site.
+
+    A value of 1 means the scan has no z-stack and a plain 2D DZI is produced.
+    A value of 2 or more means a z-stack is present, and the stitcher is told
+    to build a z-stack DZI via ``--stitch-z-stack-dzi``.
+    """
 
 
 class ExternalSigkillError(ChildProcessError):
@@ -138,10 +154,10 @@ class BaseStitcher:
 
         # The command, and the mode
         base_args = shlex.split(STITCHING_CMD, posix=not IS_WINDOWS)
-        initial_args = base_args + ["--stitching_mode", self._mode]
+        initial_args = base_args + ["--stitching-mode", self._mode]
         # Use float() just to really ensure that anything input is a float
         setting_args = [
-            "--minimum_overlap",
+            "--minimum-overlap",
             f"{float(self.min_overlap)}",
             "--resize",
             f"{float(self.correlation_resize)}",
@@ -243,6 +259,7 @@ class FinalStitcher(BaseStitcher):
         logger: logging.Logger,
         stitching_settings: StitchingSettings,
         stitch_tiff: bool = False,
+        stitch_z_stack_dzi: bool = False,
     ) -> None:
         """Initialise a final stitcher, this has more args than the base class.
 
@@ -253,6 +270,11 @@ class FinalStitcher(BaseStitcher):
         :param stitching_settings: A StitchingSettings model this can be loaded from a
             HistoricScanData for this scan as a dictionary.
         :param stitch_tiff: Whether to stitch a pyramidal TIFF.
+        :param stitch_z_stack_dzi: Whether to stitch a z-stack DZI.
+
+        When ``stitch_z_stack_dzi`` is True, the images are interpreted as a
+        z-stack (multiple images captured at each xy site) and the resulting
+        DZI is a z-stack DZI rather than a single 2D image.
         """
         if not isinstance(stitching_settings, StitchingSettings):
             raise StitcherValidationError(
@@ -267,11 +289,13 @@ class FinalStitcher(BaseStitcher):
         )
         self._mode = "all"
 
-        tiff_arg = "--stitch_tiff" if stitch_tiff else "--no-stitch_tiff"
+        tiff_arg = "--stitch-tiff" if stitch_tiff else "--no-stitch-tiff"
+        z_stack_arg = ["--stitch-z-stack-dzi"] if stitch_z_stack_dzi else []
         self._extra_args = [
-            "--stitch_dzi",
+            "--stitch-dzi",
             tiff_arg,
-            "--tile_size",
+            *z_stack_arg,
+            "--tile-size",
             str(STITCH_TILE_SIZE),
         ]
 

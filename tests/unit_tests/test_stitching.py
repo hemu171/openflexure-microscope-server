@@ -36,7 +36,7 @@ MOCK_STITCHER: str = os.path.join(THIS_DIR, "mock_stitching", "mock-stitch.py")
 
 def test_validate_command_success():
     """Test valid commands pass validation."""
-    validate_command(["openflexure-stitch", "--stitching_mode", "all", "path/to/scan"])
+    validate_command(["openflexure-stitch", "--stitching-mode", "all", "path/to/scan"])
     validate_command(["--resize", "0.5", "8192"])
 
 
@@ -70,10 +70,10 @@ def test_base_stitcher():
 
     for overlap, min_overlap in overlaps:
         expected_command = [
-            "openflexure-stitch",
-            "--stitching_mode",
+            "openflexure-stitching",
+            "--stitching-mode",
             "all",
-            "--minimum_overlap",
+            "--minimum-overlap",
             min_overlap,
             "--resize",
             "0.5",
@@ -86,10 +86,10 @@ def test_base_stitcher():
 def test_preview_stitcher_command():
     """Check preview stitcher command for a specific example."""
     expected_command = [
-        "openflexure-stitch",
-        "--stitching_mode",
-        "preview_stitch",
-        "--minimum_overlap",
+        "openflexure-stitching",
+        "--stitching-mode",
+        "preview-stitch",
+        "--minimum-overlap",
         "0.09",
         "--resize",
         "0.5",
@@ -101,13 +101,13 @@ def test_preview_stitcher_command():
 
 FINAL_EXPECTED_COMMAND = [
     "openflexure-stitch",
-    "--stitching_mode",
+    "--stitching-mode",
     "all",
-    "--stitch_dzi",
-    "--no-stitch_tiff",
-    "--tile_size",
+    "--stitch-dzi",
+    "--no-stitch-tiff",
+    "--tile-size",
     "8192",
-    "--minimum_overlap",
+    "--minimum-overlap",
     "0.09",
     "--resize",
     "0.5",
@@ -121,7 +121,7 @@ def test_final_stitcher_command_tiff():
     """Check that the tiff can be requested."""
     # Modify defaults
     expected_command = copy(FINAL_EXPECTED_COMMAND)
-    expected_command[4] = "--stitch_tiff"
+    expected_command[4] = "--stitch-tiff"
     stitcher = FinalStitcher(
         FAKE_DIR, logger=LOGGER, stitching_settings=DEFAULT_SETTINGS, stitch_tiff=True
     )
