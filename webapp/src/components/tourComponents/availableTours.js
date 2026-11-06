@@ -1,17 +1,4 @@
-import ViewContent from "../tabContentComponents/viewContent.vue";
-import ControlContent from "../tabContentComponents/controlContent.vue";
-import SlideScanContent from "../tabContentComponents/slideScanContent.vue";
-import SettingsContent from "../tabContentComponents/settingsContent.vue";
-
-export function getAvailableTours() {
-  const components = [ViewContent, ControlContent, SlideScanContent, SettingsContent];
-
-  const componentTours = Object.fromEntries(
-    components
-      .filter((component) => component.tour)
-      .map((component) => [component.tour.id, component.tour]),
-  );
-
+export function getAvailableTours(componentTours) {
   return {
     welcome: {
       id: "welcome",

@@ -30,6 +30,10 @@ import { getAvailableTours } from "./availableTours";
 export default {
   name: "TourControl",
 
+  inject: {
+    componentTours: { default: () => ({}) },
+  },
+
   data() {
     return {
       tour: null,
@@ -127,7 +131,7 @@ export default {
 
       await this.setTourNotRequired();
 
-      const availableTours = getAvailableTours();
+      const availableTours = getAvailableTours(this.componentTours);
 
       const steps = buildTour(availableTours);
 
