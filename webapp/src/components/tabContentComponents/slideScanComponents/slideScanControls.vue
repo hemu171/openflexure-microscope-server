@@ -163,7 +163,7 @@ export default {
           "Configure the workflow settings and choose whether images should be stitched automatically.<br><br>You can also choose whether stitching produces a pyramidal TIFF.",
       },
       {
-        element: "#slide-scan-tab-content .control-component",
+        element: "#smart-scan-start-button",
         title: "Start your scan",
         description:
           "Enter a sample ID and select Start Smart Scan.<br><br>You can monitor progress, cancel a running scan when possible, and download the resulting images as a ZIP file.",
