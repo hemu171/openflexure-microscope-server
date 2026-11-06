@@ -98,7 +98,7 @@ import galleryContent from "./tabContentComponents/galleryContent.vue";
 import settingsContent from "./tabContentComponents/settingsContent.vue";
 import slideScanContent from "./tabContentComponents/slideScanContent.vue";
 import viewContent from "./tabContentComponents/viewContent.vue";
-import { markRaw } from "vue";
+import { computed, markRaw } from "vue";
 import { eventBus } from "../eventBus.js";
 import { useSettingsStore } from "@/stores/settings.js";
 
@@ -113,6 +113,11 @@ export default {
     tabIcon,
     tabContent,
     calibrationWizard,
+  },
+  provide() {
+    return {
+      componentTours: computed(() => this.tabMetadata.toursById),
+    };
   },
   data: function () {
     return {
@@ -191,6 +196,25 @@ export default {
   },
 
   computed: {
+    // Collect navigation order and available component tours from the same tab list.
+    tabMetadata: function () {
+      const tabIds = [];
+      const toursById = {};
+
+      for (const tab of this.allTabs) {
+        // Keep tab IDs in display order for next/previous tab navigation.
+        tabIds.push(tab.id);
+
+        // Tours are optional; a later tour with the same ID replaces an earlier one.
+        const tour = tab.component.tour;
+        if (tour) {
+          toursById[tour.id] = tour;
+        }
+      }
+
+      return { tabIds, toursById };
+    },
+
     tabOrder: function () {
       var ind = [];
       for (const tab of this.topTabs) {
