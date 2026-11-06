@@ -18,7 +18,7 @@ export default {
   },
 
   computed: {
-    ...mapState(useSettingsStore, ["baseUri"]),
+    ...mapState(useSettingsStore, ["baseUri", "networkAvailable"]),
     ...mapStores(useWotStore),
   },
 
@@ -50,7 +50,8 @@ export default {
         let response = await axios.get(url);
         return response.data;
       } catch (error) {
-        if (!silenceErrors) this.modalError(error);
+        // Check for a lost connection even when other errors are hidden.
+        if (!silenceErrors || this.isConnectionError(error)) this.modalError(error);
         return undefined;
       }
     },
@@ -89,17 +90,27 @@ export default {
       interval = 500,
       modalErrors = true,
     ) {
+      // Check the same task again after a short wait.
+      const pollAgain = () => {
+        this.pollTimers[taskUrl] = setTimeout(() => {
+          this.pollUntilComplete(taskUrl, ongoingMethod, finalMethod, interval, modalErrors);
+        }, interval);
+      };
+      // Wait for the connection to return. The microscope task keeps running.
+      if (!this.networkAvailable) {
+        pollAgain();
+        return;
+      }
       let response;
       let finalMethodCalled = false;
       try {
-        response = await axios.get(taskUrl, { baseURL: this.baseUri });
+        // Stop waiting after one second if the server does not respond.
+        response = await axios.get(taskUrl, { baseURL: this.baseUri, timeout: 1000 });
         const result = response.data.status;
 
         if (result === "running" || result === "pending") {
           ongoingMethod?.(response);
-          this.pollTimers[taskUrl] = setTimeout(() => {
-            this.pollUntilComplete(taskUrl, ongoingMethod, finalMethod, interval);
-          }, interval);
+          pollAgain();
         } else {
           clearTimeout(this.pollTimers[taskUrl]);
           delete this.pollTimers[taskUrl];
@@ -107,6 +118,12 @@ export default {
           finalMethod?.(response);
         }
       } catch (error) {
+        // A lost connection does not mean the task has finished.
+        if (this.isConnectionError(error)) {
+          this.modalError(error);
+          pollAgain();
+          return;
+        }
         this.$emit("error", error);
         if (modalErrors) {
           this.modalError(error);

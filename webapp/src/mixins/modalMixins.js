@@ -2,7 +2,7 @@
  * @fileoverview
  * Global mixin providing modal functionality.
  *
- * This mixin is registered globally in `main.js` using. Do not
+ * This mixin is registered globally in `main.js`. Do not
  * manually import it in components.
  */
 
@@ -50,12 +50,38 @@ export default {
       );
     },
 
+    // Distinguish connection failures from errors returned by the server.
+    isConnectionError(error) {
+      if (!error) return false;
+
+      // A cancelled request is not a lost connection.
+      if (error.__CANCEL__ || error.code === "ERR_CANCELED" || error.name === "CanceledError") {
+        return false;
+      }
+
+      // If the server returned a response, it is reachable.
+      if (error.response) return false;
+
+      return (
+        Boolean(error.request) ||
+        ["ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT"].includes(error.code) ||
+        error.message === "Network Error"
+      );
+    },
+
     modalError(set_error) {
       const store = useSettingsStore();
-      var errormsg = this.getErrorMessage(set_error);
+
+      if (this.isConnectionError(set_error)) {
+        store.networkAvailable = false;
+        return;
+      }
+
+      const errormsg = this.getErrorMessage(set_error);
       store.error = errormsg;
+
       UIkit.notification({
-        message: `${errormsg}`,
+        message: errormsg,
         status: "danger",
       });
     },
