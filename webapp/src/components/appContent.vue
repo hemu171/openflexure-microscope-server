@@ -1,7 +1,10 @@
 <template>
   <div id="app-content" class="uk-margin-remove uk-padding-remove uk-height-1-1" uk-grid>
     <!-- Initialisation modals -->
-    <calibrationWizard ref="calibrationWizard" @on-close="enterApp()"></calibrationWizard>
+    <calibrationWizard
+      ref="calibrationWizard"
+      @on-close-and-launch-tour="handleCalibrationCloseAndLaunchTour"
+    ></calibrationWizard>
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div
@@ -95,7 +98,7 @@ import galleryContent from "./tabContentComponents/galleryContent.vue";
 import settingsContent from "./tabContentComponents/settingsContent.vue";
 import slideScanContent from "./tabContentComponents/slideScanContent.vue";
 import viewContent from "./tabContentComponents/viewContent.vue";
-import { markRaw } from "vue";
+import { computed, markRaw } from "vue";
 import { eventBus } from "../eventBus.js";
 import { useSettingsStore } from "@/stores/settings.js";
 
@@ -110,6 +113,11 @@ export default {
     tabIcon,
     tabContent,
     calibrationWizard,
+  },
+  provide() {
+    return {
+      componentTours: computed(() => this.tabMetadata.toursById),
+    };
   },
   data: function () {
     return {
@@ -182,10 +190,31 @@ export default {
         },
       ],
       serverTabs: {},
+      tourRequired: false,
+      tourOnNextBoot: false,
     };
   },
 
   computed: {
+    // Collect navigation order and available component tours from the same tab list.
+    tabMetadata: function () {
+      const tabIds = [];
+      const toursById = {};
+
+      for (const tab of this.allTabs) {
+        // Keep tab IDs in display order for next/previous tab navigation.
+        tabIds.push(tab.id);
+
+        // Tours are optional; a later tour with the same ID replaces an earlier one.
+        const tour = tab.component.tour;
+        if (tour) {
+          toursById[tour.id] = tour;
+        }
+      }
+
+      return { tabIds, toursById };
+    },
+
     tabOrder: function () {
       var ind = [];
       for (const tab of this.topTabs) {
@@ -224,7 +253,7 @@ export default {
     },
   },
 
-  mounted() {
+  async mounted() {
     const store = useSettingsStore();
     // set_server_tabs is async, it will trigger the tab list to refresh when updated
     this.set_server_tabs();
@@ -235,6 +264,10 @@ export default {
     // A global signal listener to decrement tab
     eventBus.on("globalDecrementTab", this.handleGlobalDecrementTab);
     if (store.ready) {
+      this.tourRequired = await this.readThingProperty("system", "tour_required");
+
+      this.tourOnNextBoot = await this.readThingProperty("system", "tour_on_next_boot");
+
       this.startCalModalIfNeeded();
     }
   },
@@ -292,8 +325,15 @@ export default {
     startCalModalIfNeeded: function () {
       this.$refs.calibrationWizard.show_if_needed();
     },
-    enterApp: function () {
-      // Stuff to do once connected and all init modals are finished
+    async handleCalibrationCloseAndLaunchTour() {
+      if (this.tourOnNextBoot || this.tourRequired) {
+        if (this.tourOnNextBoot) {
+          await this.writeThingProperty("system", "tour_on_next_boot", false);
+          this.tourOnNextBoot = false;
+        }
+
+        eventBus.emit("startTour");
+      }
     },
     scrollToTop() {
       this.$refs.containerLeft.scrollTo({ top: 0 });
