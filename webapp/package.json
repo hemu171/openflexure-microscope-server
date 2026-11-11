@@ -22,20 +22,20 @@
     "build:docs": "vue-docgen -c docgen.config.js && jsdoc2md --configure .jsdoc2md.json > ../apidocs/webapp_docs/JS.md"
   },
   "dependencies": {
-    "@vueuse/core": "^14.4.0",
+    "@vueuse/core": "^15.0.0",
     "axios": "^1.21.1",
     "material-symbols": "^0.48.3",
     "mitt": "^3.0.1",
     "mousetrap": "^1.6.5",
     "openseadragon": "^6.1.1",
-    "pinia": "^3.0.4",
+    "pinia": "^4.1.0",
     "pinia-plugin-persistedstate": "^4.7.1",
     "uikit": "^3.25.31",
     "vue": "^3.5.45"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@pinia/testing": "^1.0.3",
+    "@pinia/testing": "^2.0.2",
     "@playwright/test": "^1.65.0",
     "@vitejs/plugin-vue": "^6.0.10",
     "@vitest/browser": "^5.1.0",
