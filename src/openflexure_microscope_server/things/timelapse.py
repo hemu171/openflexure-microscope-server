@@ -21,6 +21,7 @@ from openflexure_microscope_server import ui
 from openflexure_microscope_server.formatter import format_duration
 from openflexure_microscope_server.gallery_db import (
     DirectoryViewerData,
+    DZIViewerData,
     GalleryEntry,
     ImageViewerData,
     OFMGalleryDBEngine,
@@ -114,7 +115,7 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
 
         :param entry: The GalleryEntry from the database for this item.
         """
-        items = [
+        items: list[ImageViewerData | DZIViewerData] = [
             ImageViewerData(
                 path=self._mounted_path(f"{entry.path}/{capture['name']}"),
                 title=f"{format_duration(capture['time'], decimal_places=1)}",

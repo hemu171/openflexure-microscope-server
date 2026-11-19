@@ -27,6 +27,7 @@ from openflexure_microscope_server.gallery_db import (
     DZIViewerData,
     GalleryCardMessages,
     GalleryEntry,
+    ImageViewerData,
     OFMGalleryDBEngine,
 )
 from openflexure_microscope_server.stitching import StitchingSettings
@@ -348,7 +349,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
 
         # Z-stack: use the same Directory viewer approach as timelapse.
         if info.z_stack_dzis:
-            items = [
+            items: list[ImageViewerData | DZIViewerData] = [
                 DZIViewerData(
                     path=self._mounted_path(f"{entry.path}/{dzi_path}"),
                     title=f"Z layer {index + 1} / {len(info.z_stack_dzis)}",
