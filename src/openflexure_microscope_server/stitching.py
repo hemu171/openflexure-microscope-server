@@ -58,22 +58,6 @@ class StitchingSettings(BaseModel):
     overlap: float
     """The overlap between adjacent images as a fraction of the image size."""
 
-    stack_dz: Optional[int] = None
-    """The distance in z steps between images in a stack.
-
-    Used to record the z-step for a scan that captured a z-stack, so the stack
-    metadata can be shared with the gallery even though the stack images are
-    otherwise only described by the acquisition settings.
-    """
-
-    stack_images_to_save: int = 1
-    """The number of images captured in z at each xy site.
-
-    A value of 1 means the scan has no z-stack and a plain 2D DZI is produced.
-    A value of 2 or more means a z-stack is present, and the stitcher is told
-    to build a z-stack DZI via ``--stitch-z-stack-dzi``.
-    """
-
 
 class ExternalSigkillError(ChildProcessError):
     """Exception called when stitch is killed by an external process calling Sigkill."""

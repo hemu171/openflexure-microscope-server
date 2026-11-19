@@ -67,17 +67,6 @@ class ScanGalleryInfo(BaseModel):
     stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
-    stack_dz: Optional[int] = None
-    """The z-step between images in a stack, if this scan captured a z-stack."""
-
-    stack_images_to_save: int = 1
-    """The number of images captured in z at each xy site.
-
-    A value of 1 means the scan has no z-stack and a plain 2D DZI is produced.
-    A value of 2 or more means a z-stack is present, and the stitcher is told
-    to build a z-stack DZI via ``--stitch-z-stack-dzi``.
-    """
-
     xy_sites_imaged: int = 0
     z_stack_dzis: list[str] = []
 
@@ -712,12 +701,6 @@ class ScanDirectory:
         )
 
         xy_sites_imaged = scan_data.xy_sites_imaged if scan_data is not None else 0
-        stack_dz = None
-        stack_images_to_save = 1
-        if scan_data is not None and scan_data.stitching_settings is not None:
-            stack_dz = scan_data.stitching_settings.stack_dz
-            stack_images_to_save = scan_data.stitching_settings.stack_images_to_save
-
         z_stack_dzis = self.get_z_stack_dzis()
 
         return ScanGalleryInfo(
@@ -726,8 +709,6 @@ class ScanDirectory:
             stitch_available=stitch_available or bool(z_stack_dzis),
             dzi=dzi,
             stitched_jpeg=stitched_jpeg,
-            stack_dz=stack_dz,
-            stack_images_to_save=stack_images_to_save,
             z_stack_dzis=z_stack_dzis,
             xy_sites_imaged=xy_sites_imaged,
         )

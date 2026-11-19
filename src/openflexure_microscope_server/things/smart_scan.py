@@ -810,13 +810,15 @@ class SmartScanThing(OFMThing):
             # stitiched.
             return
 
-        stitch_z_stack_dzi = scan_data.stitching_settings.stack_images_to_save > 1
-
+        # Use the capture settings saved with this scan, which are either smart stack params or stack params.
+        stack_params = scan_data.workflow_settings.get(
+            "smart_stack_params", scan_data.workflow_settings.get("stack_params", {})
+        )
         final_stitcher = stitching.FinalStitcher(
             scan_dir_obj.images_dir,
             logger=self.logger,
             stitch_tiff=self.stitch_tiff,
-            stitch_z_stack_dzi=stitch_z_stack_dzi,
+            stitch_z_stack_dzi=stack_params.get("images_to_save", 1) > 1,
             stitching_settings=scan_data.stitching_settings,
         )
         try:

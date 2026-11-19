@@ -336,34 +336,7 @@ class RectGridWorkflow(
         # Log the dx, dy once scan_settings are finalised
         self.log_movement_distances(scan_settings)
 
-        # If this workflow captures more than one image per xy site in z (a
-        # z-stack), record the stack depth and z-step so the final stitcher can
-        # build a z-stack DZI with --stitch-z-stack-dzi.
-        stitching_settings.stack_dz = self._stack_dz()
-        stitching_settings.stack_images_to_save = self._stack_images_to_save(
-            scan_settings
-        )
-
         return scan_settings, stitching_settings, save_resolution
-
-    def _stack_images_to_save(
-        self,
-        scan_settings: RectGridSettingModelType,  # noqa: ARG002
-    ) -> int:
-        """Return the number of images saved per xy site.
-
-        Defaults to 1 (no z-stack). Subclasses that capture a z-stack can
-        override this to reflect their saved stack depth.
-        """
-        return 1
-
-    def _stack_dz(self) -> Optional[int]:
-        """Return the z-step in steps between images in a stack.
-
-        Defaults to None (no z-stack). Subclasses that capture a z-stack can
-        override this to return their z-step.
-        """
-        return None
 
     @lt.property
     def ready(self) -> bool:
@@ -997,14 +970,6 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
             style=self._grid_style,
             stack_params=stack_params,
         )
-
-    def _stack_images_to_save(self, scan_settings: CChipScanSettingsModel) -> int:
-        """Return the number of images saved per xy site from the stack settings."""
-        return scan_settings.stack_params.images_to_save
-
-    def _stack_dz(self) -> Optional[int]:
-        """Return the z-step between images in a stack, in steps."""
-        return self.stack_dz
 
     def new_scan_planner(
         self, settings: CChipScanSettingsModel, position: Mapping[str, int]
