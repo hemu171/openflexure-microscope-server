@@ -190,7 +190,7 @@ class PreviewStitcher(BaseStitcher):
         self._popen_lock = threading.Lock()
         self._popen_obj: Optional[subprocess.Popen] = None
 
-        self._mode = "preview_stitch"
+        self._mode = "preview-stitch"
 
     def start(self) -> None:
         """Start stitching a preview of the scan in a background subprocess.

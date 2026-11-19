@@ -100,7 +100,7 @@ def test_preview_stitcher_command():
 
 
 FINAL_EXPECTED_COMMAND = [
-    "openflexure-stitch",
+    "openflexure-stitching",
     "--stitching-mode",
     "all",
     "--stitch-dzi",
@@ -363,6 +363,7 @@ def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing
     base_info = {
         "duration": 20,
         "number_of_images": 10,
+        "xy_sites_imaged": 10,
         "stitch_available": False,
         "dzi": None,
         "stitched_jpeg": None,
@@ -374,12 +375,12 @@ def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing
         mocker.Mock(path="scan3", gallery_info=base_info.copy()),
         mocker.Mock(path="scan4", gallery_info=base_info.copy()),
     ]
-    # stitch_all skips any scans with less than 2 images, without logging
-
-    scans[2].gallery_info["number_of_images"] = 1
+    # A stack captured at a single XY site cannot be stitched.
+    scans[2].gallery_info["xy_sites_imaged"] = 1
 
     # ensure scan data exists for all scans
     scan_data = mocker.Mock()
+    scan_data.workflow_settings = {}
     scan_data.stitching_settings = StitchingSettings(
         overlap=0.35,
         correlation_resize=0.5,
@@ -418,7 +419,7 @@ def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing
 
     messages = [r.message for r in caplog.records]
 
-    # scan3 is not logged as there is only 1 image so it is ignored by ``stitch_all_scans``
+    # scan3 is skipped because it contains only one XY site.
     assert messages == [
         "Stitching scan1",
         "Stitching scan2",
