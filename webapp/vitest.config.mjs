@@ -73,9 +73,9 @@ export default defineConfig({
     // and increasing memory overhead. Good for CI.
     deps: {
       optimizer: {
-        web: {
+        client: {
           enabled: true,
-          include: ["uikit", "openseadragon", "material-symbols"],
+          include: ["uikit", "openseadragon"],
         },
       },
     },

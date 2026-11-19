@@ -15,6 +15,8 @@ export default [
       "**/*.min.js",
       "tools/architecture_dashboard/**/*",
       "coverage/",
+      "playwright-report/",
+      "test-results/",
     ],
   },
 
