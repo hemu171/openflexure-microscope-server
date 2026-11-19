@@ -523,7 +523,7 @@ class SmartScanThing(OFMThing):
             return
         # Begin stitching once two images are captured
         if (
-            self.scan_data.image_count >= MIN_IMAGES_TO_STITCH
+            self.scan_data.xy_sites_imaged >= MIN_IMAGES_TO_STITCH
             and not self._preview_stitcher.running
         ):
             self._preview_stitcher.start()
@@ -574,7 +574,7 @@ class SmartScanThing(OFMThing):
         except lt.exceptions.InvocationCancelledError as e:
             self.logger.info("Stopping scan because it was cancelled.")
             self._save_final_scan_data(scan_result="cancelled by user")
-            if self.scan_data.image_count < MIN_IMAGES_TO_STITCH:
+            if self.scan_data.xy_sites_imaged < MIN_IMAGES_TO_STITCH:
                 # If too few images to stitch then, return to the start and report
                 # cancelled
                 self._return_to_starting_position()
@@ -648,6 +648,7 @@ class SmartScanThing(OFMThing):
 
             if imaged:
                 self.scan_data.image_count += site_image_count
+                self.scan_data.xy_sites_imaged += 1
                 # Add it to the incremental zip
                 self.ongoing_scan.zip_files()
             self.ongoing_scan.save_scan_log(self)
@@ -681,7 +682,7 @@ class SmartScanThing(OFMThing):
         """Update the scan zip and perform final stitch of the data."""
         if self._latest_scan_live_details is not None:
             self._latest_scan_live_details.scan_phase = "Stitching"
-        if self.scan_data.image_count <= 1:
+        if self.scan_data.xy_sites_imaged < MIN_IMAGES_TO_STITCH:
             self.logger.info("Not performing a stitch as not enough images captured")
             return
 
@@ -852,8 +853,8 @@ class SmartScanThing(OFMThing):
         # need stitching.
         for scan_entry in self.gallery_db_engine.get_all_entries():
             scan_info = ScanGalleryInfo.model_validate(scan_entry.gallery_info)
-            n_images = scan_info.number_of_images
+            n_xy_sites = scan_info.xy_sites_imaged
             dzi = scan_info.dzi
-            if dzi is None and n_images >= MIN_IMAGES_TO_STITCH:
+            if dzi is None and n_xy_sites >= MIN_IMAGES_TO_STITCH:
                 self.logger.info(f"Stitching {scan_entry.path}")
                 self.stitch_scan(scan_name=scan_entry.path)
