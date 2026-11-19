@@ -184,15 +184,11 @@ class CameraStageMapper(OFMThing):
         initial_image = self._cam.grab_as_array()
 
         motion_detected = False
-        # Growing moves as 1.5**i rather than 2**i reduces overshoot of the target,
-        # retaining more image overlap for reliable displacement measurements.
-        previous_step_size = 0
-        for i in range(25):
-            step_size = round(1.5**i)
-            # Rounding can repeat small steps; only measure each step size once.
-            if step_size == previous_step_size:
-                continue
-            previous_step_size = step_size
+        # Split each doubling move after the first into two equal moves. This
+        # checks for motion more often while keeping every old stopping position,
+        # so detection does not need to travel farther than the original sequence.
+        step_sizes = [1] + [2**i for i in range(14) for _ in range(2)]
+        for step_size in step_sizes:
             ## Explicitly define steps as MyPy gets condused by the kwarg dict
             x_step, y_step = (step_size, 0) if axis == "x" else (0, step_size)
             # Move and measure displacement
