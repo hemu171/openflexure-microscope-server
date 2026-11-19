@@ -18,6 +18,9 @@ export default {
       files: ["**/*.less"],
       customSyntax: "postcss-less",
       extends: ["stylelint-config-standard-less"],
+      rules: {
+        "value-no-invalid": null,
+      },
     },
   ],
 

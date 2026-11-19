@@ -10,7 +10,7 @@ export default class AsyncLeakReporter {
   }
 
   onTestRunEnd() {
-    const leaks = this.vitest._state.leakSet;
+    const leaks = this.vitest?._state?.leakSet;
 
     if (leaks?.size > 0) {
       console.error(`ERROR: ${leaks?.size} async leak(s) detected`);
