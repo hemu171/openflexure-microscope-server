@@ -6,6 +6,7 @@
  * manually import it in components.
  */
 
+import axios from "axios";
 import UIkit from "uikit";
 import { useSettingsStore } from "@/stores/settings.js";
 
@@ -77,13 +78,14 @@ export default {
         return;
       }
 
-      const errormsg = this.getErrorMessage(set_error);
-      store.error = errormsg;
+      const message = this.getErrorMessage(set_error);
+      store.error = message;
 
-      UIkit.notification({
-        message: errormsg,
-        status: "danger",
-      });
+      const notifications = document.querySelectorAll(".uk-notification-message");
+      const alreadyShown = [...notifications].some(
+        (notification) => notification.textContent.trim() === message.trim(),
+      );
+      if (!alreadyShown) this.modalNotify(message, "danger");
     },
 
     getErrorMessage: function (error) {

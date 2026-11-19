@@ -131,14 +131,8 @@ export default {
     baseUri() {
       this.checkConnection();
     },
-    // Start retrying when the connection is lost.
     networkAvailable(isAvailable) {
-      if (isAvailable) {
-        clearTimeout(this.reconnectTimer);
-        this.reconnectTimer = null;
-      } else {
-        this.scheduleReconnectCheck();
-      }
+      if (!isAvailable && this.reconnectTimer === null) this.checkConnection();
     },
   },
 
@@ -170,16 +164,11 @@ export default {
     // Remove scrollwheel listener
     this.unbindHardwareInputs();
     clearTimeout(this.reconnectTimer);
+    this.connectionCheckInProgress = false;
   },
 
   methods: {
     ...mapActions(useSettingsStore, ["setConnected"]),
-
-    // Wait one second before checking the connection again.
-    scheduleReconnectCheck() {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = setTimeout(this.checkConnection, 1000);
-    },
 
     bindHardwareInputs() {
       window.addEventListener("wheel", this.wheelMonitor);
@@ -254,13 +243,13 @@ export default {
       this.keyboardManual = [];
     },
 
-    // Check that the microscope is ready before showing the app again.
     async checkConnection() {
-      // Only run one connection check at a time.
       if (this.connectionCheckInProgress) return;
 
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
       this.connectionCheckInProgress = true;
-
+      const baseUri = this.baseUri;
       // Only show the loading screen when first starting the app.
       if (!this.ready) {
         this.waiting = true;
@@ -269,7 +258,7 @@ export default {
       const wotStore = useWotStore();
 
       try {
-        await wotStore.fetchThingDescriptions(`${this.baseUri}/thing_descriptions/`);
+        await wotStore.fetchThingDescriptions(`${baseUri}/thing_descriptions/`);
 
         for (let requiredThing of ["camera", "system"]) {
           if (!this.thingAvailable(requiredThing)) {
@@ -277,30 +266,32 @@ export default {
           }
         }
 
-        try {
-          let hostname = await this.readThingProperty("system", "hostname");
-          this.microscopeHostname = hostname;
-          document.title = `OpenFlexure Microscope: ${hostname}`;
-        } catch {
-          this.microscopeHostname = null;
-        }
-
+        if (!this.connectionCheckInProgress) return;
         this.setConnected();
         this.error = null;
-
-        // Show the app again once the checks pass.
         this.networkAvailable = true;
       } catch (error) {
+        if (!this.connectionCheckInProgress) return;
         this.error = error;
-
-        // Show the disconnected screen if the check fails.
         this.networkAvailable = false;
+        return;
       } finally {
         this.waiting = false;
+        if (this.connectionCheckInProgress && !this.networkAvailable) {
+          this.reconnectTimer = setTimeout(this.checkConnection, 1000);
+        }
         this.connectionCheckInProgress = false;
-        // Keep retrying until the connection returns.
-        if (!this.networkAvailable) this.scheduleReconnectCheck();
       }
+
+      let hostname;
+      try {
+        hostname = await this.readThingProperty("system", "hostname", true);
+      } catch {
+        hostname = null;
+      }
+      if (this.baseUri !== baseUri || !this.networkAvailable) return;
+      this.microscopeHostname = hostname ?? null;
+      if (hostname) document.title = `OpenFlexure Microscope: ${hostname}`;
     },
 
     handleExit() {},
