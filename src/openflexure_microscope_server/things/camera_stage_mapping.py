@@ -73,8 +73,8 @@ class CameraStageMapper(OFMThing):
         cal_data: dict[str, Any] = {}
         starting_position = self._stage.position
         image_resolution = self._cam.grab_as_array().shape[:2]
-        # Set the target motion in pixels to one 15th of the smallest camera axis
-        target_movement_px = min(image_resolution) // 15
+        # Set the target motion in pixels to one 10th of the smallest camera axis
+        target_movement_px = min(image_resolution) // 10
 
         # Strictly typed definitions to iterate over for MyPys sake.
         axes: tuple[Literal["x", "y"], ...] = ("y", "x")
@@ -184,7 +184,15 @@ class CameraStageMapper(OFMThing):
         initial_image = self._cam.grab_as_array()
 
         motion_detected = False
-        for step_size in [1.5**i for i in range(25)]:
+        # Growing moves as 1.5**i rather than 2**i reduces overshoot of the target,
+        # retaining more image overlap for reliable displacement measurements.
+        previous_step_size = 0
+        for i in range(25):
+            step_size = round(1.5**i)
+            # Rounding can repeat small steps; only measure each step size once.
+            if step_size == previous_step_size:
+                continue
+            previous_step_size = step_size
             ## Explicitly define steps as MyPy gets condused by the kwarg dict
             x_step, y_step = (step_size, 0) if axis == "x" else (0, step_size)
             # Move and measure displacement

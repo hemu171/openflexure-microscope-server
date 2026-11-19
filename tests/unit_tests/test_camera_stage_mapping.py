@@ -175,9 +175,34 @@ def test_failing_detect_motion_on_axis(mocked_csm, static_mock_displacement):
     with pytest.raises(MappingError):
         csm._detect_motion_on_axis("x", 65)
 
-    # Check moves are exponential
+    # Check moves grow by 1.5, rounded to integers without repeated small steps.
     moves = [call.kwargs["x"] for call in csm._stage.move_relative.call_args_list]
-    exp_moves = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]
+    exp_moves = [
+        1,
+        2,
+        3,
+        5,
+        8,
+        11,
+        17,
+        26,
+        38,
+        58,
+        86,
+        130,
+        195,
+        292,
+        438,
+        657,
+        985,
+        1478,
+        2217,
+        3325,
+        4988,
+        7482,
+        11223,
+        16834,
+    ]
     assert moves == exp_moves
 
     # Check all comparison are to the initial image at this stage.
