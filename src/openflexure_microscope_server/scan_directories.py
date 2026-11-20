@@ -65,6 +65,8 @@ class ScanGalleryInfo(BaseModel):
     stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
+    xy_sites_visited: int = 0
+    xy_sites_imaged: int = 0
 
 
 class BaseScanData(BaseModel):
@@ -111,6 +113,12 @@ class BaseScanData(BaseModel):
 
     image_count: int = 0
     """The number of images taken."""
+
+    xy_sites_visited: int = 0
+    """The number of scan sites visited, including those skipped during acquisition."""
+
+    xy_sites_imaged: int = 0
+    """The number of scan sites with at least one capture."""
 
     duration: Optional[timedelta] = None
     """The duration of the scan.
@@ -377,7 +385,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         info = ScanGalleryInfo(**entry.gallery_info)
 
         # Can't stitch if there aren't enough images.
-        if info.number_of_images <= 1:
+        if info.xy_sites_imaged <= 1:
             return []
 
         # If a stitched image and DZI are available then there is nothing to stitch
@@ -655,7 +663,9 @@ class ScanDirectory:
 
         return ScanGalleryInfo(
             duration=duration,
+            xy_sites_visited=scan_data.xy_sites_visited if scan_data is not None else 0,
             number_of_images=number_of_images,
+            xy_sites_imaged=scan_data.xy_sites_imaged if scan_data is not None else 0,
             stitch_available=stitch_available,
             dzi=dzi,
             stitched_jpeg=stitched_jpeg,
