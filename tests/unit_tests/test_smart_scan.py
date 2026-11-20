@@ -374,11 +374,13 @@ def test_workflows_found(simulation_test_env):
     thing = env.get_thing_by_type(SmartScanThing)
     assert thing.all_workflow_names == [
         "histo_scan_workflow",
+        "cyto_scan_workflow",
         "snake_workflow",
         "raster_workflow",
     ]
     assert thing.workflow_display_names == {
         "histo_scan_workflow": "Histo Scan",
+        "cyto_scan_workflow": "Cytology Scan",
         "snake_workflow": "Snake Scan",
         "raster_workflow": "Raster Scan",
     }

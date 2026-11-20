@@ -13,10 +13,15 @@ from labthings_fastapi.testing import create_thing_without_server
 from openflexure_microscope_server.scan_planners import SmartSpiral
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things import RelativeDataPath
-from openflexure_microscope_server.things.autofocus import SmartStackParams, StackParams
+from openflexure_microscope_server.things.autofocus import (
+    SmartStackParams,
+    StackOrigin,
+    StackParams,
+)
 from openflexure_microscope_server.things.camera_stage_mapping import csm_img_to_stage
 from openflexure_microscope_server.things.scan_workflows import (
     CChipWorkflow,
+    CytoScanWorkflow,
     HistoScanSettingsModel,
     HistoScanWorkflow,
     ScanWorkflow,
@@ -322,6 +327,44 @@ def test_histo_acquisition_with_background_detected(histo_workflow, mocker, capl
 
     # And that smart stack never ran
     assert histo_workflow._autofocus.run_smart_stack.call_count == 0
+
+
+@pytest.mark.parametrize("is_sample", [False, True])
+def test_cytology_acquisition(is_sample, mocker):
+    """Use a fixed seven-image stack for background and a smart stack for sample."""
+    workflow = create_thing_without_server(CytoScanWorkflow, mock_all_slots=True)
+    workflow._cam.capture_modes = {"standard": "Mock"}
+    workflow._cam._capture_image.return_value = Image.new("RGB", (1111, 1222))
+    mocker.patch.object(
+        workflow, "_calc_displacement_from_overlap", return_value=(123, 456)
+    )
+    settings, _, _ = workflow.all_settings(RelativeDataPath("scan/images"))
+    assert settings.overlap == 0.35
+    assert settings.smart_stack_params.images_to_save == 7
+    assert settings.smart_stack_params.save_on_failure
+
+    workflow.pre_scan_routine(settings)
+    assert not workflow._autofocus.mock_calls
+
+    workflow._background_detector.image_is_sample.return_value = (is_sample, "test")
+    workflow._autofocus.run_smart_stack.return_value = (True, 100, 7)
+    workflow._autofocus.run_basic_stack.return_value = (250, [])
+
+    result = workflow.acquisition_routine(settings, (1, 2, 100))
+
+    if is_sample:
+        assert result == (True, 100, 7)
+        workflow._autofocus.run_smart_stack.assert_called_once()
+        workflow._autofocus.run_basic_stack.assert_not_called()
+    else:
+        assert result == (True, None, 7)
+        stack, capture = workflow._autofocus.run_basic_stack.call_args.args
+        assert stack.origin == StackOrigin.CENTER
+        assert stack.images_to_save == 7
+        assert stack.stack_dz == settings.smart_stack_params.stack_dz
+        assert capture == settings.capture_params
+        workflow._autofocus.run_smart_stack.assert_not_called()
+        workflow._stage.move_absolute.assert_called_once_with(z=100)
 
 
 def test_histo_acquisition_not_skipping_background(histo_workflow, mocker, caplog):

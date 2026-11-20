@@ -33,6 +33,7 @@ from openflexure_microscope_server.things.autofocus import (
     AutofocusParams,
     AutofocusThing,
     SmartStackParams,
+    StackOrigin,
     StackParams,
 )
 from openflexure_microscope_server.things.background_detect import (
@@ -520,6 +521,8 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
 
     _settings_model = HistoScanSettingsModel
     _planner_cls = SmartSpiral
+    _background_detection_label = "Detect and Skip Empty Fields"
+    _save_stack_on_focus_failure = False
     # Thing Slots
     _background_detector: ChannelDeviationLUV = lt.thing_slot()
 
@@ -596,7 +599,8 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
             max_dist=self.max_range,
             skip_background=self.skip_background,
             smart_stack_params=self.create_smart_stack_params(
-                save_on_failure=not self.skip_background
+                save_on_failure=self._save_stack_on_focus_failure
+                or not self.skip_background
             ),
         )
 
@@ -652,12 +656,19 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
             del image_array
 
             if not capture_image:
-                # Return early if the image is background.
-                msg = f"Skipping {xyz_pos} as it is {bg_message}."
-                self.logger.info(msg)
-                return False, None, 0
+                return self._acquire_background(settings, xyz_pos, bg_message)
 
         return self._perform_smart_stack(settings, xyz_pos)
+
+    def _acquire_background(
+        self,
+        settings: HistoScanSettingsModel,  # noqa: ARG002
+        xyz_pos: tuple[int, int, int],
+        reason: str,
+    ) -> tuple[bool, Optional[int], int]:
+        """Decide how to capture a field classified as background."""
+        self.logger.info(f"Skipping {xyz_pos} as it is {reason}.")
+        return False, None, 0
 
     @lt.action
     def check_background(self) -> str:
@@ -697,7 +708,7 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
                     self, "max_range", label="Maximum Distance (steps)", step=1000
                 ),
                 property_control_for(
-                    self, "skip_background", label="Detect and Skip Empty Fields"
+                    self, "skip_background", label=self._background_detection_label
                 ),
                 property_control_for(
                     self, "equal_distances", label="Set Equal x and y Distances"
@@ -739,6 +750,49 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
                 ),
             ]
         )
+
+
+class CytoScanWorkflow(HistoScanWorkflow):
+    """Capture Z-stacks throughout a bounded spiral for cytology samples."""
+
+    display_name: str = lt.property(default="Cytology Scan", readonly=True)
+    ui_blurb: str = lt.property(
+        default=(
+            "Capture a Z-stack at each site in a spiral up to the configured distance. "
+            "On empty fields, capture the stack at the estimated focus height without "
+            "running autofocus. Set the starting Z height before scanning."
+        ),
+        readonly=True,
+    )
+
+    stack_images_to_save: int = lt.setting(default=7, ge=1, le=9)
+    _background_detection_label = "Skip Autofocus on Empty Fields"
+    _save_stack_on_focus_failure = True
+
+    def pre_scan_routine(self, settings: HistoScanSettingsModel) -> None:  # noqa: ARG002
+        """Start at the chosen Z height so the first field can be checked first."""
+
+    def _acquire_background(
+        self,
+        settings: HistoScanSettingsModel,
+        xyz_pos: tuple[int, int, int],
+        reason: str,
+    ) -> tuple[bool, Optional[int], int]:
+        """Save a stack around the estimated Z height without looking for focus."""
+        self.logger.info(f"Capturing a stack without autofocus at {xyz_pos}: {reason}.")
+        smart_stack = settings.smart_stack_params
+        stack = StackParams(
+            stack_dz=smart_stack.stack_dz,
+            images_to_save=smart_stack.images_to_save,
+            settling_time=smart_stack.settling_time,
+            origin=StackOrigin.CENTER,
+        )
+        final_z, _ = self._autofocus.run_basic_stack(stack, settings.capture_params)
+        if final_z != xyz_pos[2]:
+            # Consecutive empty fields may reuse the current Z as their stack center.
+            self._stage.move_absolute(z=xyz_pos[2])
+        # The images count as captures, but this site supplies no measured focus height.
+        return True, None, stack.images_to_save
 
 
 class RegularGridSettingsModel(RectGridSettingsModel):
