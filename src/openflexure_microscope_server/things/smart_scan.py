@@ -77,6 +77,8 @@ class LiveScanDetails(BaseModel):
     name: str
     stitch_timestamp: Optional[float] = None
     image_count: int = 0
+    xy_sites_visited: int = 0
+    xy_sites_imaged: int = 0
     scan_phase: Literal["Setup", "Scanning", "Stitching", "Complete"] = "Setup"
     duration_seconds: Optional[float] = None
     workflow: Optional[str] = None
@@ -344,6 +346,8 @@ class SmartScanThing(OFMThing):
         # Update image count and stitch timestamp if scan is ongoing.
         if self._scan_data is not None:
             self._latest_scan_live_details.image_count = self._scan_data.image_count
+            self._latest_scan_live_details.xy_sites_visited = self._scan_data.xy_sites_visited
+            self._latest_scan_live_details.xy_sites_imaged = self._scan_data.xy_sites_imaged
 
             # Keep duration live while scan is running.
             self._latest_scan_live_details.update_duration(
@@ -427,6 +431,8 @@ class SmartScanThing(OFMThing):
 
             if self._scan_data is not None:
                 self._latest_scan_live_details.image_count = self._scan_data.image_count
+                self._latest_scan_live_details.xy_sites_visited = self._scan_data.xy_sites_visited
+                self._latest_scan_live_details.xy_sites_imaged = self._scan_data.xy_sites_imaged
                 self._latest_scan_live_details.update_duration(
                     self._scan_data.start_monotonic
                 )
@@ -646,6 +652,7 @@ class SmartScanThing(OFMThing):
                 current_pos_xyz, imaged=imaged, focused=focused
             )
 
+            self.scan_data.xy_sites_visited += 1
             if imaged:
                 self.scan_data.image_count += site_image_count
                 self.scan_data.xy_sites_imaged += 1
