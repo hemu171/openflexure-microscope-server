@@ -38,6 +38,9 @@ export const componentOverrides = {
   "simpleAccordion.vue": {
     props: { title: "Test Accordion Title" },
   },
+  "imageNavigation.vue": {
+    props: { imageCount: 2 },
+  },
   "tabContent.vue": {
     props: { tabID: "tab-1", currentTab: "tab-1" },
   },
