@@ -11,6 +11,10 @@
           <span v-if="title">
             {{ title }}
           </span>
+          <br />
+          <span v-if="title">
+            {{ currentFilename }}
+          </span>
 
           <span v-if="isDirectory" class="image-count">
             {{ currentImageNumber }} / {{ imageCount }} images
@@ -49,7 +53,7 @@
           v-if="isDirectory"
           :current-image="currentImageNumber"
           :image-count="imageCount"
-          :scroll-direction="selectedItem.viewer_data.scroll"
+          :scroll-direction="selectedItem.viewer_data.scroll_direction"
           @change="currentImageNumber = $event"
         />
       </div>
@@ -134,6 +138,7 @@ export default {
         return null;
       }
 
+      // The navigation shows image 1 first. Array indexes start at 0.
       return this.currentImageNumber - 1;
     },
 
@@ -149,6 +154,30 @@ export default {
       const item = this.selectedItem.viewer_data.items[this.sourceIndex];
 
       return item?.title ?? null;
+    },
+
+    currentFilename() {
+      let source = this.imageSource;
+      if (Array.isArray(source)) {
+        // Use the first image until the sequence has a selected index.
+        const index = this.sourceIndex ?? 0;
+        source = source[index];
+      }
+
+      let url;
+      if (typeof source === "string") {
+        url = source;
+      } else {
+        url = source?.url;
+      }
+      if (!url) {
+        return "";
+      }
+
+      // The label shows the filename without the URL's query parameters.
+      const lastPathSegment = url.split("/").pop();
+      const encodedFilename = lastPathSegment.split("?")[0];
+      return decodeURIComponent(encodedFilename);
     },
   },
 
@@ -184,20 +213,23 @@ export default {
             return;
           }
 
-          let startingIndex = item.viewer_data.starting_index;
+          // The server can select a starting layer, such as the middle of a z-stack.
+          // Keep its index within the list before converting it to the displayed number.
+          const startingIndex = item.viewer_data.starting_index ?? 0;
+          const lastIndex = items.length - 1;
+          const indexWithinList = Math.max(0, Math.min(startingIndex, lastIndex));
+          this.currentImageNumber = indexWithinList + 1;
 
-          if (startingIndex === undefined || startingIndex === null) {
-            startingIndex = 0;
-          }
+          this.imageSource = items.map((image) => {
+            // The data URL already supplies the slash before the image path.
+            const relativePath = image.path.replace(/^\/+/, "");
+            const url = `${this.baseUri}/data/${relativePath}`;
 
-          startingIndex = Math.max(0, Math.min(startingIndex, items.length - 1));
-
-          this.currentImageNumber = startingIndex + 1;
-
-          this.imageSource = items.map((image) => ({
-            type: "image",
-            url: `${this.baseUri}/data/${image.path}`,
-          }));
+            if (image.data_type === "DZI") {
+              return url;
+            }
+            return { type: "image", url };
+          });
         } else {
           this.currentImageNumber = null;
           this.imageSource = null;
