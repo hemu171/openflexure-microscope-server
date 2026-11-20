@@ -1,6 +1,17 @@
 // Generic functions for formatting
 
 /**
+ * Split text into parts for rendering <wbr> after hyphens and underscores.
+ * Use overflow-wrap: anywhere in CSS to handle longer words.
+ */
+export function splitForWrapping(text) {
+  return text.split(/([_-])/).map((part) => ({
+    text: part,
+    breakAfter: part === "-" || part === "_",
+  }));
+}
+
+/**
  * Format a single number into a human-readable string.
  * Uses exponential notation for very large/small numbers.
  *
