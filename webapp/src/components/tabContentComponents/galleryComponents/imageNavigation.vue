@@ -111,7 +111,10 @@ export default {
 
   methods: {
     clampImageNumber(value) {
-      return Math.max(1, Math.min(Number(value), this.imageCount));
+      // Keep the displayed number between 1 and the last image.
+      const imageNumber = Number(value);
+      const upperBoundedNumber = Math.min(imageNumber, this.imageCount);
+      return Math.max(1, upperBoundedNumber);
     },
 
     jumpToImage() {
