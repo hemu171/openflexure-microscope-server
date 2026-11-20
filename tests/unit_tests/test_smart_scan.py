@@ -805,6 +805,36 @@ def test_collect_scan_data(scan_thing_mocked_for_scan_data):
     assert data == expected_data
 
 
+def test_scan_counts_background_sites_without_counting_them_as_imaged(
+    scan_thing_mocked_for_scan_data, mocker
+):
+    """Count two visited sites, one imaged site and three saved images."""
+    # Set up the mocked Things for scanning
+    scan_thing = scan_thing_mocked_for_scan_data
+    workflow = scan_thing._workflow
+    scan_thing._scan_data = scan_thing._collect_scan_data(workflow)
+    planner = workflow.new_scan_planner.return_value
+
+    # Mark the scan complete after the third xy site
+    type(planner).scan_complete = mocker.PropertyMock(side_effect=[False, False, True])
+    planner.get_next_location_and_z_estimate.return_value = ((1, 2), 3)
+
+    # Site 1 should be treated as background and not captured
+    # Site 2 should be treated as sample, and a z stack of 3 images captured
+    workflow.acquisition_routine.side_effect = [(False, None, 0), (True, 3, 3)]
+    mocker.patch.object(scan_thing, "_move_to_next_point", return_value=(1, 2, 3))
+    mocker.patch.object(scan_thing, "_manage_stitching_threads")
+    mocker.patch(
+        "openflexure_microscope_server.things.smart_scan.check_free_disk_space"
+    )
+
+    scan_thing._main_scan_loop(workflow)
+
+    assert scan_thing.scan_data.xy_sites_visited == 2
+    assert scan_thing.scan_data.xy_sites_imaged == 1
+    assert scan_thing.scan_data.image_count == 3
+
+
 def test_save_final_scan_data(scan_thing_mocked_for_scan_data):
     """Run _save_final_scan_data, check save is called with final results in ActiveScanData."""
     scan_thing = scan_thing_mocked_for_scan_data
