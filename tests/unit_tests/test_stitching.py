@@ -36,7 +36,9 @@ MOCK_STITCHER: str = os.path.join(THIS_DIR, "mock_stitching", "mock-stitch.py")
 
 def test_validate_command_success():
     """Test valid commands pass validation."""
-    validate_command(["openflexure-stitching", "--stitching-mode", "all", "path/to/scan"])
+    validate_command(
+        ["openflexure-stitching", "--stitching-mode", "all", "path/to/scan"]
+    )
     validate_command(["--resize", "0.5", "8192"])
 
 
