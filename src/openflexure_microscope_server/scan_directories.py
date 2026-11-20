@@ -65,6 +65,7 @@ class ScanGalleryInfo(BaseModel):
     stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
+    xy_sites_visited: int = 0
     xy_sites_imaged: int = 0
 
 
@@ -112,6 +113,9 @@ class BaseScanData(BaseModel):
 
     image_count: int = 0
     """The number of images taken."""
+
+    xy_sites_visited: int = 0
+    """The number of scan sites visited, including those skipped during acquisition."""
 
     xy_sites_imaged: int = 0
     """The number of scan sites with at least one capture."""
@@ -659,6 +663,7 @@ class ScanDirectory:
 
         return ScanGalleryInfo(
             duration=duration,
+            xy_sites_visited=scan_data.xy_sites_visited if scan_data is not None else 0,
             number_of_images=number_of_images,
             xy_sites_imaged=scan_data.xy_sites_imaged if scan_data is not None else 0,
             stitch_available=stitch_available,
