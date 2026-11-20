@@ -36,7 +36,7 @@ MOCK_STITCHER: str = os.path.join(THIS_DIR, "mock_stitching", "mock-stitch.py")
 
 def test_validate_command_success():
     """Test valid commands pass validation."""
-    validate_command(["openflexure-stitch", "--stitching_mode", "all", "path/to/scan"])
+    validate_command(["openflexure-stitching", "--stitching-mode", "all", "path/to/scan"])
     validate_command(["--resize", "0.5", "8192"])
 
 
@@ -70,10 +70,10 @@ def test_base_stitcher():
 
     for overlap, min_overlap in overlaps:
         expected_command = [
-            "openflexure-stitch",
-            "--stitching_mode",
+            "openflexure-stitching",
+            "--stitching-mode",
             "all",
-            "--minimum_overlap",
+            "--minimum-overlap",
             min_overlap,
             "--resize",
             "0.5",
@@ -86,10 +86,10 @@ def test_base_stitcher():
 def test_preview_stitcher_command():
     """Check preview stitcher command for a specific example."""
     expected_command = [
-        "openflexure-stitch",
-        "--stitching_mode",
-        "preview_stitch",
-        "--minimum_overlap",
+        "openflexure-stitching",
+        "--stitching-mode",
+        "preview-stitch",
+        "--minimum-overlap",
         "0.09",
         "--resize",
         "0.5",
@@ -100,14 +100,14 @@ def test_preview_stitcher_command():
 
 
 FINAL_EXPECTED_COMMAND = [
-    "openflexure-stitch",
-    "--stitching_mode",
+    "openflexure-stitching",
+    "--stitching-mode",
     "all",
-    "--stitch_dzi",
-    "--no-stitch_tiff",
-    "--tile_size",
+    "--stitch-dzi",
+    "--no-stitch-tiff",
+    "--tile-size",
     "8192",
-    "--minimum_overlap",
+    "--minimum-overlap",
     "0.09",
     "--resize",
     "0.5",
@@ -121,7 +121,7 @@ def test_final_stitcher_command_tiff():
     """Check that the tiff can be requested."""
     # Modify defaults
     expected_command = copy(FINAL_EXPECTED_COMMAND)
-    expected_command[4] = "--stitch_tiff"
+    expected_command[4] = "--stitch-tiff"
     stitcher = FinalStitcher(
         FAKE_DIR, logger=LOGGER, stitching_settings=DEFAULT_SETTINGS, stitch_tiff=True
     )
@@ -327,6 +327,36 @@ def test_final_stitching_command_error(mocker):
         stitcher.run()
 
 
+@pytest.mark.parametrize(
+    ("workflow_settings", "has_z_stack"),
+    [
+        ({}, False),
+        ({"smart_stack_params": {"images_to_save": 1}}, False),
+        ({"smart_stack_params": {"images_to_save": 3}}, True),
+        ({"stack_params": {"images_to_save": 1}}, False),
+        ({"stack_params": {"images_to_save": 3}}, True),
+    ],
+)
+def test_stitch_scan_uses_capture_settings(
+    mocker, smart_scan_thing, workflow_settings, has_z_stack
+):
+    """Choose Z-stack output using the capture settings saved with the scan."""
+    scan_dir = mocker.Mock()
+    scan_dir.images_dir = FAKE_DIR
+    scan_dir.get_scan_data.return_value.stitching_settings = DEFAULT_SETTINGS
+    scan_dir.get_scan_data.return_value.workflow_settings = workflow_settings
+    mocker.patch.object(smart_scan_thing, "_get_scan_dir", return_value=scan_dir)
+    mocker.patch.object(smart_scan_thing, "_gallery_db_engine", mocker.Mock())
+    final_stitcher = mocker.patch(
+        "openflexure_microscope_server.stitching.FinalStitcher"
+    )
+
+    smart_scan_thing.stitch_scan("scan_0001")
+
+    assert final_stitcher.call_args.kwargs["stitch_z_stack_dzi"] is has_z_stack
+    final_stitcher.return_value.run.assert_called_once()
+
+
 def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing):
     """Test stitching all continues after an error and logs as expected."""
     # The info as a dictionary. This must Validate as ScanGalleryInfo
@@ -350,6 +380,7 @@ def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing
 
     # ensure scan data exists for all scans
     scan_data = mocker.Mock()
+    scan_data.workflow_settings = {}
     scan_data.stitching_settings = StitchingSettings(
         overlap=0.35,
         correlation_resize=0.5,
