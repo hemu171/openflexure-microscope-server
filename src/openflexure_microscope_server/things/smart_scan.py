@@ -346,8 +346,12 @@ class SmartScanThing(OFMThing):
         # Update image count and stitch timestamp if scan is ongoing.
         if self._scan_data is not None:
             self._latest_scan_live_details.image_count = self._scan_data.image_count
-            self._latest_scan_live_details.xy_sites_visited = self._scan_data.xy_sites_visited
-            self._latest_scan_live_details.xy_sites_imaged = self._scan_data.xy_sites_imaged
+            self._latest_scan_live_details.xy_sites_visited = (
+                self._scan_data.xy_sites_visited
+            )
+            self._latest_scan_live_details.xy_sites_imaged = (
+                self._scan_data.xy_sites_imaged
+            )
 
             # Keep duration live while scan is running.
             self._latest_scan_live_details.update_duration(
@@ -431,8 +435,12 @@ class SmartScanThing(OFMThing):
 
             if self._scan_data is not None:
                 self._latest_scan_live_details.image_count = self._scan_data.image_count
-                self._latest_scan_live_details.xy_sites_visited = self._scan_data.xy_sites_visited
-                self._latest_scan_live_details.xy_sites_imaged = self._scan_data.xy_sites_imaged
+                self._latest_scan_live_details.xy_sites_visited = (
+                    self._scan_data.xy_sites_visited
+                )
+                self._latest_scan_live_details.xy_sites_imaged = (
+                    self._scan_data.xy_sites_imaged
+                )
                 self._latest_scan_live_details.update_duration(
                     self._scan_data.start_monotonic
                 )
