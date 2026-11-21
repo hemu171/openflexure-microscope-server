@@ -4,7 +4,7 @@
     <div id="settings-navigation" class="settings-nav">
       <ul id="settings-navigation-list" class="uk-nav uk-nav-default">
         <li id="application-settings-header" class="uk-nav-header">Application Settings</li>
-        <li v-for="item in appTabs" :key="'setting-' + item.id + '-tab-content'">
+        <li v-for="item in appTabs" :key="'setting-' + item.id + '-tab-icon'">
           <tabIcon
             :id="'setting-' + item.id + '-tab-icon'"
             :tab-i-d="item.id"
@@ -46,30 +46,22 @@
     </div>
     <div id="settings-view" class="view-component uk-width-expand uk-padding-small">
       <tabContent
-        v-for="item in allTabs"
-        :id="'setting-' + item.id + '-tab-content'"
-        :key="'setting-' + item.id + '-tab-content'"
-        :tab-i-d="item.id"
-        :require-connection="item.requireConnection"
+        v-if="activeTab"
+        :id="'setting-' + currentTab + '-tab-content'"
+        :tab-i-d="currentTab"
+        :require-connection="activeTab.requireConnection"
         :current-tab="currentTab"
       >
-        <component :is="item.component"></component>
+        <router-view />
       </tabContent>
     </div>
   </div>
 </template>
 
 <script>
-import displaySettings from "./settingsComponents/displaySettings.vue";
-import stageControlSettings from "./settingsComponents/stageControlSettings.vue";
-import cameraSettings from "./settingsComponents/cameraSettings.vue";
-import CSMSettings from "./settingsComponents/CSMSettings.vue";
-import stageSettings from "./settingsComponents/stageSettings.vue";
-import tourControl from "../tourComponents/tourControl.vue";
 // Import generic components
 import tabIcon from "../genericComponents/tabIcon.vue";
 import tabContent from "../genericComponents/tabContent.vue";
-import { markRaw } from "vue";
 
 // Export main app
 export default {
@@ -85,21 +77,17 @@ export default {
 
   data: function () {
     return {
-      selected: "display",
-      currentTab: "display",
       coreAppTabs: [
         {
           id: "display",
           title: "Display",
           requireConnection: false,
-          component: markRaw(displaySettings),
           requiredThings: [],
         },
         {
           id: "stage-control",
           title: "Stage Control Preferences",
           requireConnection: false,
-          component: markRaw(stageControlSettings),
           requiredThings: ["stage"],
         },
       ],
@@ -108,21 +96,18 @@ export default {
           id: "camera",
           title: "Camera",
           requireConnection: true,
-          component: markRaw(cameraSettings),
           requiredThings: [],
         },
         {
           id: "stage",
           title: "Stage",
           requireConnection: true,
-          component: markRaw(stageSettings),
           requiredThings: ["stage"],
         },
         {
           id: "mapping",
           title: "Camera to Stage Mapping",
           requireConnection: true,
-          component: markRaw(CSMSettings),
           requiredThings: ["camera_stage_mapping"],
         },
       ],
@@ -130,28 +115,61 @@ export default {
   },
 
   computed: {
+    currentTab() {
+      const childPath = this.$route.matched[1]?.path;
+      return childPath ? childPath.split("/").pop() : "display";
+    },
     allTabs() {
       return [...this.appTabs, ...this.calibrationTabs];
     },
+    activeTab() {
+      return this.allTabs.find((tab) => tab.id === this.currentTab) || null;
+    },
     appTabs() {
-      // Filter core top tabs based on available Things.
+      // Filter core app tabs based on available Things.
       return this.coreAppTabs.filter((tab) => {
         if (!tab.requiredThings || tab.requiredThings.length === 0) return true;
         return tab.requiredThings.every((thing) => this.thingAvailable(thing));
       });
     },
     calibrationTabs() {
-      // Filter core top tabs based on available Things.
+      // Filter core calibration tabs based on available Things.
       return this.coreCalibrationTabs.filter((tab) => {
         if (!tab.requiredThings || tab.requiredThings.length === 0) return true;
         return tab.requiredThings.every((thing) => this.thingAvailable(thing));
       });
     },
   },
+
+  watch: {
+    $route: {
+      handler() {
+        this.validateRoute();
+      },
+      immediate: true,
+    },
+    allTabs() {
+      this.validateRoute();
+    },
+  },
+
   methods: {
+    validateRoute() {
+      // Ignore route changes when navigating away from /settings
+      if (this.$route.matched[0]?.path !== "/settings") {
+        return;
+      }
+      if (
+        this.currentTab !== "display" &&
+        !this.allTabs.some((tab) => tab.id === this.currentTab)
+      ) {
+        this.$router.replace("/settings/display");
+      }
+    },
     setTab: function (event, tab) {
-      if (!(this.currentTab == tab)) {
-        this.currentTab = tab;
+      event?.preventDefault();
+      if (this.currentTab !== tab) {
+        this.$router.push(`/settings/${tab}`);
       }
     },
   },

@@ -4,7 +4,7 @@
     class="uk-link"
     :class="classObject"
     :uk-tooltip="tooltipOptions ? tooltipOptions : null"
-    @click="setThisTab"
+    @click.prevent="setThisTab"
   >
     <slot></slot>
     <div v-if="showTitle" class="tabtitle">
