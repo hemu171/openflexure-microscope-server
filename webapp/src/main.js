@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 import App from "./App.vue";
+import router from "./router/index.js";
 import UIkit from "uikit";
 
 // Import MD icons
@@ -32,4 +33,10 @@ app.use(pinia);
 app.mixin(modalMixin);
 app.mixin(labThingsMixins);
 
+app.use(router);
+
+if (window.location.pathname.endsWith("/index.html")) {
+  const cleanUrl = window.location.href.replace("/index.html", "/");
+  window.history.replaceState(null, "", cleanUrl);
+}
 app.mount("#app");
