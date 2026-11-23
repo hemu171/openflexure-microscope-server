@@ -115,8 +115,16 @@ export default {
     calibrationWizard,
   },
   provide() {
+    // A tab can define its own tour, like the View tab in viewContent.vue.
+    // Provide those tours to TourControl
     return {
-      componentTours: computed(() => this.tabMetadata.toursById),
+      // Use the live sidebar list so tours follow any changes to tab availability or order.
+      // Include the sidebar ID so TourControl can open the right tab for each step.
+      componentTours: computed(() =>
+        this.allTabs.flatMap(({ id, component }) =>
+          component.tour ? [{ ...component.tour, tab: id }] : [],
+        ),
+      ),
     };
   },
   data: function () {
@@ -196,34 +204,8 @@ export default {
   },
 
   computed: {
-    // Collect navigation order and available component tours from the same tab list.
-    tabMetadata: function () {
-      const tabIds = [];
-      const toursById = {};
-
-      for (const tab of this.allTabs) {
-        // Keep tab IDs in display order for next/previous tab navigation.
-        tabIds.push(tab.id);
-
-        // Tours are optional; a later tour with the same ID replaces an earlier one.
-        const tour = tab.component.tour;
-        if (tour) {
-          toursById[tour.id] = tour;
-        }
-      }
-
-      return { tabIds, toursById };
-    },
-
-    tabOrder: function () {
-      var ind = [];
-      for (const tab of this.topTabs) {
-        ind.push(tab.id);
-      }
-      for (const tab of this.bottomTabs) {
-        ind.push(tab.id);
-      }
-      return ind;
+    tabOrder() {
+      return this.allTabs.map((tab) => tab.id);
     },
 
     topTabs: function () {
