@@ -22,15 +22,15 @@ gets very confusing.
 <template>
   <div>
     <h3 v-if="title">{{ title }}</h3>
-    <component
-      v-bind="currentStep.props"
-      :is="currentStep.component"
-      v-if="currentStep"
-      :key="stepIndex"
-      @awaiting-user="handleAwaitingUser"
-      @prevent-navigation="handlePreventNavigation"
-      @advance="nextStep"
-    />
+    <div v-if="currentStep" :key="stepIndex" class="wizard-step">
+      <component
+        v-bind="currentStep.props"
+        :is="currentStep.component"
+        @awaiting-user="handleAwaitingUser"
+        @prevent-navigation="handlePreventNavigation"
+        @advance="nextStep"
+      />
+    </div>
     <p class="uk-text-right">
       <button
         v-if="showBackButton"
@@ -137,6 +137,22 @@ export default {
 };
 </script>
 <style lang="less" scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .wizard-step {
+    animation: wizard-step-appear 160ms ease-out 60ms both;
+  }
+}
+
+@keyframes wizard-step-appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 .disabled-cursor {
   cursor: not-allowed !important ;
 }
