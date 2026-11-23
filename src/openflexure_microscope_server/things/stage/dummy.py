@@ -138,12 +138,12 @@ class DummyStage(BaseStage):
                     max_displacement = max(abs(v) for v in displacement)
                     # Always wait at least dt
                     total_time = max((dt * max_displacement), dt)
-                    start_time = time.time()
+                    start_time = time.monotonic()
                     time.sleep(dt)
 
             # If a movement is ongoing
             if self._movement_ongoing:
-                fraction_complete = (time.time() - start_time) / total_time
+                fraction_complete = (time.monotonic() - start_time) / total_time
                 if fraction_complete < 1:
                     self._set_pos_during_move(displacement, fraction_complete)
                 else:
