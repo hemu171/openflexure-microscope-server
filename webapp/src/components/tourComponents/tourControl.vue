@@ -24,14 +24,13 @@ import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import UIkit from "uikit";
 import { eventBus } from "@/eventBus.js";
-import { buildTour } from "./tourRegistry.js";
-import { getAvailableTours } from "./availableTours";
 
 export default {
   name: "TourControl",
 
   inject: {
-    componentTours: { default: () => ({}) },
+    // AppContent provides the tab tours in sidebar order. Each has a tab ID and steps.
+    componentTours: { default: () => [] },
   },
 
   data() {
@@ -74,6 +73,7 @@ export default {
     // Switch to the tab containing the destination step before
     // asking Driver.js to highlight that step.
     async switchToStep(step) {
+      // A step can name a main tab and a tab inside it.
       const tab = step?.data?.tab;
       const innerTab = step?.data?.innerTab;
 
@@ -125,15 +125,69 @@ export default {
       }
     },
 
+    buildTour() {
+      const welcome = {
+        steps: [
+          {
+            title: "Welcome!",
+            description:
+              "Welcome to the OpenFlexure Microscope!<br><br>This tour will introduce you to the main features of the software and show you how to use your microscope.",
+          },
+        ],
+      };
+      const finish = {
+        steps: [
+          {
+            title: "You're ready to go!",
+            description:
+              "That's the main tour complete. You can revisit it at any time from Settings.<br><br>Enjoy using your OpenFlexure Microscope!",
+            onNextClick: (element, step, options) => {
+              options.driver.destroy();
+            },
+          },
+        ],
+      };
+
+      // Add the two standalone screens around the tabs, then make one list of steps.
+      return [welcome, ...this.componentTours, finish].flatMap(({ tab, steps }) => {
+        if (!Array.isArray(steps)) return [];
+
+        // Standalone screens have no target. Other steps need an element to highlight.
+        const availableSteps = steps.filter((step) => {
+          return !step.element || document.querySelector(step.element) !== null;
+        });
+
+        return availableSteps.map((step) => {
+          // Use the tour's tab as the default. Individual steps can add or override details.
+          const navigation = tab ? { tab } : {};
+          const data = { ...navigation, ...step.data };
+
+          // Driver.js uses these fields to show the message and handle the Next button.
+          const popover = {
+            title: step.title,
+            description: step.description,
+          };
+          if (step.onNextClick) {
+            popover.onNextClick = step.onNextClick;
+          }
+
+          // Give Driver.js a target only when the step highlights an element.
+          const driverStep = { data, popover };
+          if (step.element) {
+            driverStep.element = step.element;
+          }
+          return driverStep;
+        });
+      });
+    },
+
     async startTour() {
       // Prevent multiple instances of the tour running at once.
       if (this.tour) return;
 
       await this.setTourNotRequired();
 
-      const availableTours = getAvailableTours(this.componentTours);
-
-      const steps = buildTour(availableTours);
+      const steps = this.buildTour();
 
       this.exitConfirmation = false;
       this.navigationInProgress = false;
