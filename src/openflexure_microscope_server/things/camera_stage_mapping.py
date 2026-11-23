@@ -124,9 +124,9 @@ class CameraStageMapper(OFMThing):
             stage_positions, cam_offsets = self._detect_motion_on_axis(
                 axis=axis, target_movement_px=target_movement_px
             )
-            # Calculate step size
+            # Use the move that crossed the target as the measurement step size, not the sum.
             index = 0 if axis == "x" else 1
-            step_size = stage_positions[-1][index] - stage_positions[0][index]
+            step_size = stage_positions[-1][index] - stage_positions[-2][index]
             cal_data[f"{axis}_detection"] = {
                 "stage_positions": stage_positions,
                 "cam_offsets": cam_offsets,
@@ -166,12 +166,13 @@ class CameraStageMapper(OFMThing):
     def _detect_motion_on_axis(
         self, axis: Literal["x", "y"], target_movement_px: int
     ) -> tuple[list[tuple[int, int, int]], list[tuple[float, float]]]:
-        """Move the stage in increasing steps until motion is detected.
+        """Move the stage along one axis until image motion exceeds the target.
 
-        The stage is moved in one axis. This will complete if motion is detected in
-        any direction in the camera coordinates.
+        Compare the images before and after each move. Stop when that move's
+        displacement exceeds the target in magnitude on either camera axis.
+        Add the offsets to record the total displacement from the start.
 
-        :return: Two lists, One of absolute x positions and camera .
+        :return: Two lists, one of stage positions and cumulative camera offsets.
         """
         is_sample, _bg_message = self._cam.image_is_sample()
         if not is_sample:
@@ -181,7 +182,7 @@ class CameraStageMapper(OFMThing):
         stage_pos = [self._stage.get_xyz_position()]
         cam_pos = [(0.0, 0.0)]
 
-        initial_image = self._cam.grab_as_array()
+        previous_image = self._cam.grab_as_array()
 
         motion_detected = False
         # Split each doubling move after the first into two equal moves. This
@@ -195,11 +196,14 @@ class CameraStageMapper(OFMThing):
             self._stage.move_relative(x=x_step, y=y_step)
             time.sleep(SETTLING_TIME)
             new_image = self._cam.grab_as_array()
-            offset = displacement_between_images(initial_image, new_image)
+            offset = displacement_between_images(previous_image, new_image)
+            previous_image = new_image
 
             # Save positions
             stage_pos.append(self._stage.get_xyz_position())
-            cam_pos.append((offset[0], offset[1]))
+            # Update the cumulative camera offset
+            camera_offset = (cam_pos[-1][0] + offset[0], cam_pos[-1][1] + offset[1])
+            cam_pos.append(camera_offset)
 
             largest = np.max(np.abs(offset))
             if largest > target_movement_px:
