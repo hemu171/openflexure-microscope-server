@@ -361,6 +361,7 @@ export default {
       if (response) {
         this.taskStatus = response.data.status;
         this.log = response.data.log;
+        this.$emit("update:log", this.log);
         if (response.data.status == "completed") {
           this.$emit("response", response.data);
           this.$emit("completed", response.data.output);
