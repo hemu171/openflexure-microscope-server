@@ -199,7 +199,6 @@ export default {
       ],
       serverTabs: {},
       tourRequired: false,
-      tourOnNextBoot: false,
     };
   },
 
@@ -247,8 +246,6 @@ export default {
     eventBus.on("globalDecrementTab", this.handleGlobalDecrementTab);
     if (store.ready) {
       this.tourRequired = await this.readThingProperty("system", "tour_required");
-
-      this.tourOnNextBoot = await this.readThingProperty("system", "tour_on_next_boot");
 
       this.startCalModalIfNeeded();
     }
@@ -307,13 +304,8 @@ export default {
     startCalModalIfNeeded: function () {
       this.$refs.calibrationWizard.show_if_needed();
     },
-    async handleCalibrationCloseAndLaunchTour() {
-      if (this.tourOnNextBoot || this.tourRequired) {
-        if (this.tourOnNextBoot) {
-          await this.writeThingProperty("system", "tour_on_next_boot", false);
-          this.tourOnNextBoot = false;
-        }
-
+    handleCalibrationCloseAndLaunchTour() {
+      if (this.tourRequired) {
         eventBus.emit("startTour");
       }
     },
