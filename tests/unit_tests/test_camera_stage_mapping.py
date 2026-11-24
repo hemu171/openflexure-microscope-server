@@ -100,9 +100,9 @@ def test_top_level_calibration_calls(csm_in_env, mocker):
     # Measure the y axis before x
     meas_kwargs = [call.kwargs for call in mock_measure_axis.call_args_list]
     assert [kwarg["axis"] for kwarg in meas_kwargs] == ["y"] * 4 + ["x"] * 4
-    # As detect motion should have returned a starting x of 1 and final of 64, and a
-    # starting y of 2 and a final y of 128, we expect their motions to be 63 and 126.
-    sizes = [126, -126, 126, -126, 63, -63, 63, -63]
+    # Repeat the move that crossed the motion threshold, in alternating directions.
+    # That move went from 12 to 128 on Y (116 steps) and from 8 to 64 on X (56 steps).
+    sizes = [116, -116, 116, -116, 56, -56, 56, -56]
     assert [kwarg["step_size"] for kwarg in meas_kwargs] == sizes
     assert mock_fit_csm.call_count == 1
 
@@ -175,34 +175,68 @@ def test_failing_detect_motion_on_axis(mocked_csm, static_mock_displacement):
     with pytest.raises(MappingError):
         csm._detect_motion_on_axis("x", 65)
 
-    # Check moves are exponential
+    # The search tries each step size twice before doubling it.
     moves = [call.kwargs["x"] for call in csm._stage.move_relative.call_args_list]
-    exp_moves = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384]
+    exp_moves = [
+        1,
+        1,
+        2,
+        2,
+        4,
+        4,
+        8,
+        8,
+        16,
+        16,
+        32,
+        32,
+        64,
+        64,
+        128,
+        128,
+        256,
+        256,
+        512,
+        512,
+        1024,
+        1024,
+        2048,
+        2048,
+        4096,
+        4096,
+        8192,
+        8192,
+    ]
     assert moves == exp_moves
 
-    # Check all comparison are to the initial image at this stage.
-    # Cache images from first run
-    first_im = static_mock_displacement.call_args_list[0].args[0]
-    second_im = static_mock_displacement.call_args_list[0].args[1]
+    # The second image from each comparison becomes the first image in the next.
+    previous_image = static_mock_displacement.call_args_list[0].args[1]
     for call in static_mock_displacement.call_args_list[1:]:
-        assert np.array_equal(call.args[0], first_im)
-        assert not np.array_equal(call.args[1], second_im)
-        # Update second image to check it is changing
-        second_im = call.args[1]
+        assert call.args[0] is previous_image
+        assert call.args[1] is not previous_image
+        previous_image = call.args[1]
 
 
 def test_detect_motion_on_axis(mocked_csm, incrementing_mock_displacement):
-    """Check that detect motion returns when expected if offset increments."""
+    """Stop after the first move that individually exceeds the target."""
     csm = mocked_csm
 
-    stage_pos, cam_pos = csm._detect_motion_on_axis("x", 65)
+    stage_pos, cam_pos = csm._detect_motion_on_axis("x", target_movement_px=65)
 
     # Stage positions are all the values set by the mock get_xyz_position
     assert all(pos == [123, 456, 789] for pos in stage_pos)
-    # There are 8 values (7 moves)
-    assert len(cam_pos) == 8
-    # The offsets increase until greater than 65, and the are incrementing by 10
-    assert cam_pos[-1] == (70.0, 70.0)
+    # Total motion exceeds 65 pixels after four moves, but the search
+    # continues until the seventh move measures 70 pixels on its own.
+    assert cam_pos == [
+        (0.0, 0.0),
+        (10.0, 10.0),
+        (30.0, 30.0),
+        (60.0, 60.0),
+        (100.0, 100.0),
+        (150.0, 150.0),
+        (210.0, 210.0),
+        (280.0, 280.0),
+    ]
     assert incrementing_mock_displacement.call_count == 7
 
 
