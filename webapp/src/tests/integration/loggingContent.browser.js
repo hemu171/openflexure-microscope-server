@@ -12,11 +12,13 @@ import { test, expect } from "@playwright/test";
 test("test", async ({ page }) => {
   await page.goto("http://localhost:5000/index.html");
 
-  /** This is needed for the modal to be closed and the logging tab to be accessible.
+  /** Dismiss the calibration wizard, then exit the tour it launches.
    */
-
   await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Confirm Exit" }).click();
+  await expect(page.locator(".driver-overlay")).toBeHidden();
   await page.getByRole("link", { name: "assignment_late Logging" }).click();
 
   /** Modify combobox state and validate ARIA snapshot for WARNING selection
