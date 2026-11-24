@@ -197,9 +197,10 @@ export default {
      *Check if the calibration modal is needed, and only show it if it is.
      */
     async show_if_needed() {
+      // If the calibration launches because it was needed, signal to launch tour when completed.
+      this.launchTourOnClose = true;
       // Await calibrationTasksReady, this promise resolves when the tasks that can be
       // calibrated has been read from the server.
-      this.launchTourOnClose = true;
       await this.calibrationTasksReady;
       const thingsToCal = await this.check_things_needing_calibration();
 
