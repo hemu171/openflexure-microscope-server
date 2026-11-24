@@ -106,6 +106,18 @@ export default {
       this.z_inverted = axes_inverted["z"] ? "" : "not ";
     },
   },
+
+  tour: {
+    id: "stage-settings",
+    steps: [
+      {
+        element: "#setting-stage-tab-icon",
+        title: "Stage settings",
+        description:
+          "Stage settings allow you to check the stage configuration and correct the z-axis direction if it is inverted.",
+      },
+    ],
+  },
 };
 </script>
 
