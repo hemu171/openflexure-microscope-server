@@ -35,6 +35,18 @@ export default {
       setStreamId: this.$options.name,
     };
   },
+
+  tour: {
+    id: "camera-stage-mapping",
+    steps: [
+      {
+        element: "#setting-mapping-tab-icon",
+        title: "Camera-to-stage mapping",
+        description:
+          "Camera-to-stage mapping connects movements in the camera image to movements of the physical stage.<br><br>It enables features such as click-to-move and more accurate tile scans.",
+      },
+    ],
+  },
 };
 </script>
 
