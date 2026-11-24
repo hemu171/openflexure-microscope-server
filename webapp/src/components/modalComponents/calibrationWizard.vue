@@ -221,6 +221,7 @@ export default {
 
       this.resetData();
       this.create_task_list(allThings, false);
+      // The wizard was launched from the UI, don't try to start the tour on completion.
       this.launchTourOnClose = false;
       this.show();
     },
