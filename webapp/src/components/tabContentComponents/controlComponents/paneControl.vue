@@ -28,5 +28,15 @@ export default {
       return this.thingAvailable("autofocus");
     },
   },
+
+  tour: {
+    id: "pane-control",
+    steps: [
+      // Load the tour steps for each control only if those controls are loaded.
+      ...(positionControl.tour?.steps || []),
+      ...(autofocusControl.tour?.steps || []),
+      ...(captureControl.tour?.steps || []),
+    ],
+  },
 };
 </script>
