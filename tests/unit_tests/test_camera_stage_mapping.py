@@ -175,10 +175,9 @@ def test_failing_detect_motion_on_axis(mocked_csm, static_mock_displacement):
     with pytest.raises(MappingError):
         csm._detect_motion_on_axis("x", 65)
 
-    # Each old doubling move after the first is split into two equal moves.
+    # The search tries each step size twice before doubling it.
     moves = [call.kwargs["x"] for call in csm._stage.move_relative.call_args_list]
     exp_moves = [
-        1,
         1,
         1,
         2,
@@ -209,10 +208,6 @@ def test_failing_detect_motion_on_axis(mocked_csm, static_mock_displacement):
         8192,
     ]
     assert moves == exp_moves
-    # Every original stopping position remains available, with the same maximum travel.
-    assert (
-        np.cumsum(moves)[::2].tolist() == np.cumsum([2**i for i in range(15)]).tolist()
-    )
 
     # The second image from each comparison becomes the first image in the next.
     previous_image = static_mock_displacement.call_args_list[0].args[1]

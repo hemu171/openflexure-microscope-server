@@ -185,10 +185,8 @@ class CameraStageMapper(OFMThing):
         previous_image = self._cam.grab_as_array()
 
         motion_detected = False
-        # Split each doubling move after the first into two equal moves. This
-        # checks for motion more often while keeping every old stopping position,
-        # so detection does not need to travel farther than the original sequence.
-        step_sizes = [1] + [2**i for i in range(14) for _ in range(2)]
+        # Try each step size twice before doubling it.
+        step_sizes = [2**i for i in range(14) for _ in range(2)]
         for step_size in step_sizes:
             ## Explicitly define steps as MyPy gets condused by the kwarg dict
             x_step, y_step = (step_size, 0) if axis == "x" else (0, step_size)
