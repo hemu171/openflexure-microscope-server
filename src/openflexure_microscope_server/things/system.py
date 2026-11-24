@@ -50,6 +50,9 @@ class OpenFlexureSystem(lt.Thing):
 
     _microscope_id: Optional[UUID] = None
 
+    tour_required: bool = lt.setting(default=True)
+    """Whether the webapp tour is required."""
+
     @lt.property
     def microscope_id(self) -> Optional[UUID]:
         """A unique identifier for this microscope.

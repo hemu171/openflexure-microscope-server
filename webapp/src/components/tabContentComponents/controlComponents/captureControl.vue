@@ -69,5 +69,17 @@ export default {
       link.click();
     },
   },
+
+  tour: {
+    id: "capture",
+    steps: [
+      {
+        element: "#captureControl",
+        title: "Image capture",
+        description:
+          "Choose whether captured images are saved to the microscope's Gallery or downloaded to your device.<br><br>Click Capture to take an image.",
+      },
+    ],
+  },
 };
 </script>

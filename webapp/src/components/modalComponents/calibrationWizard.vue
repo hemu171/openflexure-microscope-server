@@ -43,7 +43,7 @@ export default {
 
   components: {},
 
-  emits: ["onClose"],
+  emits: ["onClose", "onCloseAndLaunchTour"],
 
   data: function () {
     return {
@@ -55,6 +55,7 @@ export default {
       movingBackward: false,
       modalOpen: false,
       confirmingClose: false,
+      launchTourOnClose: false,
     };
   },
 
@@ -195,9 +196,10 @@ export default {
     /**
      *Check if the calibration modal is needed, and only show it if it is.
      */
-    show_if_needed: async function () {
+    async show_if_needed() {
       // Await calibrationTasksReady, this promise resolves when the tasks that can be
       // calibrated has been read from the server.
+      this.launchTourOnClose = true;
       await this.calibrationTasksReady;
       const thingsToCal = await this.check_things_needing_calibration();
 
@@ -218,6 +220,7 @@ export default {
 
       this.resetData();
       this.create_task_list(allThings, false);
+      this.launchTourOnClose = false;
       this.show();
     },
 
@@ -239,8 +242,12 @@ export default {
       this.hideModalElement(el); // Calls the mixin
     },
 
-    onHide: function () {
-      this.$emit("onClose");
+    onHide() {
+      if (this.launchTourOnClose) {
+        this.$emit("onCloseAndLaunchTour");
+      } else {
+        this.$emit("onClose");
+      }
     },
 
     handleKeydown(event) {
