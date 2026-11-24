@@ -17,7 +17,9 @@
         </div>
       </div>
       <template v-if="!thumbnailOnly">
-        <h3 class="uk-card-title gallery-card-title">{{ itemData.name }}</h3>
+        <h3 class="uk-card-title gallery-card-title">
+          <wrappable-text :text="itemData.name" />
+        </h3>
         <div class="button-container">
           <!-- Download button or buttons -->
           <server-specified-download-button
@@ -99,6 +101,7 @@
 <script>
 import axios from "axios";
 import ButtonMenu from "@/components/genericComponents/buttonMenu.vue";
+import WrappableText from "@/components/genericComponents/wrappableText.vue";
 import ServerSpecifiedDownloadButton from "../../labThingsComponents/serverSpecifiedDownloadButton.vue";
 import ServerSpecifiedActionButton from "../../labThingsComponents/serverSpecifiedActionButton.vue";
 import { mapState } from "pinia";
@@ -112,6 +115,7 @@ export default {
     ServerSpecifiedDownloadButton,
     ServerSpecifiedActionButton,
     ButtonMenu,
+    WrappableText,
   },
 
   props: {
