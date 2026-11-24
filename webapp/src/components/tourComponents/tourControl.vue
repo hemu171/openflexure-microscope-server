@@ -54,8 +54,13 @@ export default {
   },
 
   methods: {
-    async setTourNotRequired() {
+    async closeTour() {
+      // Only clear the tour requirement after completion or exit.
       await this.writeThingProperty("system", "tour_required", false);
+
+      if (this.tour) {
+        this.tour.destroy();
+      }
     },
 
     // Switch to the tab containing the destination step before
@@ -91,7 +96,7 @@ export default {
       // If there is no next step, finish the tour.
       if (!destinationStep) {
         if (direction > 0) {
-          this.tour.destroy();
+          await this.closeTour();
         }
         return;
       }
@@ -129,9 +134,7 @@ export default {
             title: "You're ready to go!",
             description:
               "That's the main tour complete. You can revisit it at any time from Settings.<br><br>Enjoy using your OpenFlexure Microscope!",
-            onNextClick: (element, step, options) => {
-              options.driver.destroy();
-            },
+            onNextClick: () => this.closeTour(),
           },
         ],
       };
@@ -169,11 +172,9 @@ export default {
       });
     },
 
-    async startTour() {
+    startTour() {
       // Prevent multiple instances of the tour running at once.
       if (this.tour) return;
-
-      await this.setTourNotRequired();
 
       const steps = this.buildTour();
 
@@ -252,7 +253,7 @@ export default {
             const { driver: driverInstance, reason } = options;
 
             if (reason === "close" || reason === "escape") {
-              this.confirmExit(driverInstance);
+              this.confirmExit();
               return;
             }
 
@@ -278,7 +279,7 @@ export default {
     },
 
     // Ask the user to confirm before ending the tour.
-    confirmExit(driverInstance) {
+    confirmExit() {
       // Prevent multiple confirmation dialogs from opening.
       if (this.exitConfirmation) return;
 
@@ -309,7 +310,7 @@ export default {
         () => {
           // The user confirmed: close the tour.
           this.exitConfirmation = false;
-          driverInstance.destroy();
+          return this.closeTour();
         },
         () => {
           // The user chose Continue tour: keep the tour running.
