@@ -27,6 +27,7 @@
           >
             Launch Calibration Wizard
           </button>
+          <tourControl />
         </li>
         <li v-for="item in calibrationTabs" :key="'setting-' + item.id + '-tab-icon'">
           <tabIcon
@@ -64,6 +65,7 @@ import stageControlSettings from "./settingsComponents/stageControlSettings.vue"
 import cameraSettings from "./settingsComponents/cameraSettings.vue";
 import CSMSettings from "./settingsComponents/CSMSettings.vue";
 import stageSettings from "./settingsComponents/stageSettings.vue";
+import tourControl from "../tourComponents/tourControl.vue";
 // Import generic components
 import tabIcon from "../genericComponents/tabIcon.vue";
 import tabContent from "../genericComponents/tabContent.vue";
@@ -76,6 +78,7 @@ export default {
   components: {
     tabIcon,
     tabContent,
+    tourControl,
   },
 
   emits: ["startCalModal"],
@@ -151,6 +154,46 @@ export default {
         this.currentTab = tab;
       }
     },
+  },
+
+  tour: {
+    id: "settings",
+    tab: "settings",
+    steps: [
+      {
+        element: "#settings-tab-icon",
+        title: "Settings",
+        description:
+          "The Settings tab contains application preferences and microscope configuration and calibration options.",
+      },
+      {
+        element: "#launch-calibration-wizard",
+        title: "Calibration wizard",
+        description:
+          "Use the Calibration Wizard to calibrate your microscope.<br><br>Calibration helps ensure that the camera, stage and background are configured correctly.",
+      },
+      ...(cameraSettings.tour?.steps || []).map((step) => ({
+        ...step,
+        data: {
+          ...step.data,
+          innerTab: "camera",
+        },
+      })),
+      ...(stageSettings.tour?.steps || []).map((step) => ({
+        ...step,
+        data: {
+          ...step.data,
+          innerTab: "stage",
+        },
+      })),
+      ...(CSMSettings.tour?.steps || []).map((step) => ({
+        ...step,
+        data: {
+          ...step.data,
+          innerTab: "mapping",
+        },
+      })),
+    ],
   },
 };
 </script>

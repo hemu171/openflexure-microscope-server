@@ -56,6 +56,18 @@ export default {
   async created() {
     this.manualCameraSettings = await this.readThingProperty("camera", "manual_camera_settings");
   },
+
+  tour: {
+    id: "camera-settings",
+    steps: [
+      {
+        element: "#setting-camera-tab-icon",
+        title: "Camera settings",
+        description:
+          "Camera settings include automatic calibration and manual camera controls.<br><br>Changes to camera settings can affect the appearance and quality of your images.",
+      },
+    ],
+  },
 };
 </script>
 

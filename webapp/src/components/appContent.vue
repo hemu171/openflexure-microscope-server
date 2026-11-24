@@ -1,7 +1,10 @@
 <template>
   <div id="app-content" class="uk-margin-remove uk-padding-remove uk-height-1-1" uk-grid>
     <!-- Initialisation modals -->
-    <calibrationWizard ref="calibrationWizard" @on-close="enterApp()"></calibrationWizard>
+    <calibrationWizard
+      ref="calibrationWizard"
+      @on-close-and-launch-tour="handleCalibrationCloseAndLaunchTour"
+    ></calibrationWizard>
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div
@@ -95,7 +98,7 @@ import galleryContent from "./tabContentComponents/galleryContent.vue";
 import settingsContent from "./tabContentComponents/settingsContent.vue";
 import slideScanContent from "./tabContentComponents/slideScanContent.vue";
 import viewContent from "./tabContentComponents/viewContent.vue";
-import { markRaw } from "vue";
+import { computed, markRaw } from "vue";
 import { eventBus } from "../eventBus.js";
 import { useSettingsStore } from "@/stores/settings.js";
 
@@ -110,6 +113,19 @@ export default {
     tabIcon,
     tabContent,
     calibrationWizard,
+  },
+  provide() {
+    // A tab can define its own tour, like the View tab in viewContent.vue.
+    // Provide those tours to TourControl
+    return {
+      // Use the live sidebar list so tours follow any changes to tab availability or order.
+      // Include the sidebar ID so TourControl can open the right tab for each step.
+      componentTours: computed(() =>
+        this.allTabs.flatMap(({ id, component }) =>
+          component.tour ? [{ ...component.tour, tab: id }] : [],
+        ),
+      ),
+    };
   },
   data: function () {
     return {
@@ -182,19 +198,13 @@ export default {
         },
       ],
       serverTabs: {},
+      tourRequired: false,
     };
   },
 
   computed: {
-    tabOrder: function () {
-      var ind = [];
-      for (const tab of this.topTabs) {
-        ind.push(tab.id);
-      }
-      for (const tab of this.bottomTabs) {
-        ind.push(tab.id);
-      }
-      return ind;
+    tabOrder() {
+      return this.allTabs.map((tab) => tab.id);
     },
 
     topTabs: function () {
@@ -224,7 +234,7 @@ export default {
     },
   },
 
-  mounted() {
+  async mounted() {
     const store = useSettingsStore();
     // set_server_tabs is async, it will trigger the tab list to refresh when updated
     this.set_server_tabs();
@@ -235,6 +245,8 @@ export default {
     // A global signal listener to decrement tab
     eventBus.on("globalDecrementTab", this.handleGlobalDecrementTab);
     if (store.ready) {
+      this.tourRequired = await this.readThingProperty("system", "tour_required");
+
       this.startCalModalIfNeeded();
     }
   },
@@ -292,8 +304,10 @@ export default {
     startCalModalIfNeeded: function () {
       this.$refs.calibrationWizard.show_if_needed();
     },
-    enterApp: function () {
-      // Stuff to do once connected and all init modals are finished
+    handleCalibrationCloseAndLaunchTour() {
+      if (this.tourRequired) {
+        eventBus.emit("startTour");
+      }
     },
     scrollToTop() {
       this.$refs.containerLeft.scrollTo({ top: 0 });
