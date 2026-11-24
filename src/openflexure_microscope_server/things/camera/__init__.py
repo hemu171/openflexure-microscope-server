@@ -523,7 +523,7 @@ class BaseCamera(OFMThing, ABC):
         sample_interval: float = 0.1,
     ) -> tuple[float, int, list[dict[str, float | int]]]:
         """Asynchronously monitor the timing on incoming frames."""
-        start_time = time.time()
+        start_time = time.monotonic()
         last_sample_time = start_time
         last_sample_frames = 0
 
@@ -534,7 +534,7 @@ class BaseCamera(OFMThing, ABC):
             if not self._framerate_monitor_running:
                 break
 
-            now = time.time()
+            now = time.monotonic()
             frames += 1
 
             if now - last_sample_time >= sample_interval:
@@ -543,7 +543,7 @@ class BaseCamera(OFMThing, ABC):
 
                 samples.append(
                     {
-                        "timestamp": now,
+                        "timestamp": time.time(),
                         "frame_count": frames,
                         "frame_size_bytes": len(frame),
                         "instant_fps": fps,
@@ -556,7 +556,7 @@ class BaseCamera(OFMThing, ABC):
             if now - start_time >= duration:
                 break
 
-        total_time = time.time() - start_time
+        total_time = time.monotonic() - start_time
 
         return total_time, frames, samples
 
