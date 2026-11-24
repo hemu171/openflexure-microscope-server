@@ -254,6 +254,20 @@ export default {
       this.$refs.scanSettingsModal.open();
     },
   },
+
+  tour: {
+    id: "slide-scan",
+    tab: "slide-scan",
+    steps: [
+      {
+        element: "#slide-scan-tab-icon",
+        title: "Slide Scan",
+        description:
+          "Slide Scan automates the process of imaging a larger area of your sample by collecting and stitching multiple images.",
+      },
+      ...(slideScanControls.tour?.steps || []),
+    ],
+  },
 };
 </script>
 

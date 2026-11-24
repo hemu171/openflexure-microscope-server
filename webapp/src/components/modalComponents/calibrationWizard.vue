@@ -43,7 +43,7 @@ export default {
 
   components: {},
 
-  emits: ["onClose"],
+  emits: ["onClose", "onCloseAndLaunchTour"],
 
   data: function () {
     return {
@@ -55,6 +55,7 @@ export default {
       movingBackward: false,
       modalOpen: false,
       confirmingClose: false,
+      launchTourOnClose: false,
     };
   },
 
@@ -195,7 +196,9 @@ export default {
     /**
      *Check if the calibration modal is needed, and only show it if it is.
      */
-    show_if_needed: async function () {
+    async show_if_needed() {
+      // If the calibration launches because it was needed, signal to launch tour when completed.
+      this.launchTourOnClose = true;
       // Await calibrationTasksReady, this promise resolves when the tasks that can be
       // calibrated has been read from the server.
       await this.calibrationTasksReady;
@@ -218,6 +221,8 @@ export default {
 
       this.resetData();
       this.create_task_list(allThings, false);
+      // The wizard was launched from the UI, don't try to start the tour on completion.
+      this.launchTourOnClose = false;
       this.show();
     },
 
@@ -239,8 +244,12 @@ export default {
       this.hideModalElement(el); // Calls the mixin
     },
 
-    onHide: function () {
-      this.$emit("onClose");
+    onHide() {
+      if (this.launchTourOnClose) {
+        this.$emit("onCloseAndLaunchTour");
+      } else {
+        this.$emit("onClose");
+      }
     },
 
     handleKeydown(event) {
