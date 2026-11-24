@@ -132,7 +132,7 @@ export const componentOverrides = {
     },
   },
   "galleryCard.vue": {
-    props: { itemData: { gallery_info: {} } },
+    props: { itemData: { name: "scan_0001", gallery_info: {} } },
   },
   "openSeadragonViewer.vue": {
     props: {
