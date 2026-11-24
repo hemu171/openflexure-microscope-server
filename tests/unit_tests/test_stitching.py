@@ -249,7 +249,7 @@ def test_preview_stitching_cancelled(stitching_test_env, mocker):
 
     mocker.patch("openflexure_microscope_server.stitching.STITCHING_CMD", mock_cmd)
 
-    t_start = time.time()
+    t_start = time.monotonic()
     # Start the action
     response = stitching_test_env.start_action("stitcher", "run_preview")
     # Sleep long enough for at least 1 log.
@@ -260,7 +260,7 @@ def test_preview_stitching_cancelled(stitching_test_env, mocker):
 
     # If it wasn't cancelled it would hang for 10 s. Here we check the cancel killed
     # it within 2s.
-    assert time.time() - t_start < 2
+    assert time.monotonic() - t_start < 2
     assert invocation_data["status"] == "cancelled"
     logs = invocation_data["log"]
     assert len(logs) == 1

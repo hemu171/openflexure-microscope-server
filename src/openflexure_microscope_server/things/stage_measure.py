@@ -172,7 +172,7 @@ class StageMeasurementThing(OFMThing):
                 "Please ensure you are using a sample that covers the whole range of "
                 "motion. This should be approximately 12 x 12 mm."
             )
-            start_time = time.time()
+            start_time = time.monotonic()
 
             self._set_stream_resolution()
 
@@ -203,7 +203,7 @@ class StageMeasurementThing(OFMThing):
                 # Calculate step range.
                 step_range.append(abs(axis_limits[0] - axis_limits[1]))
 
-            total_time = time.time() - start_time
+            total_time = time.monotonic() - start_time
             self.logger.info(
                 f"Range of motion is {step_range[0]} x {step_range[1]} steps"
             )

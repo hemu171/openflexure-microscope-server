@@ -271,7 +271,7 @@ def test_capture(timelapse_thing_w_save_thread_running, autofocus_enabled, mocke
     timelapse_thing._cam.capture_to_memory.return_value = 123
 
     # Run capture
-    timelapse_thing._capture("fake_name", [], time.time())
+    timelapse_thing._capture("fake_name", [], time.monotonic())
     # Give everything time to save in the thread
     time.sleep(0.2)
 
@@ -354,7 +354,9 @@ def generate_mock_timelapse_gallery_info(timelapse_thing, n_captures, start_time
 
 def test_gallery_add(timelapse_thing):
     """Write valid gallery info to the data and it will add to the db."""
-    info = generate_mock_timelapse_gallery_info(timelapse_thing, 3, time.time() - 2)
+    info = generate_mock_timelapse_gallery_info(
+        timelapse_thing, 3, time.monotonic() - 2
+    )
     tl_dir, tl_data_path = make_fake_timelapse(
         timelapse_thing, "fake_timelapse", info.model_dump_json()
     )
@@ -402,7 +404,9 @@ def test_delete_timelapses(timelapse_thing):
     """Test deleting timelapses."""
     # Create 10 fake timelapses
     for i in range(10):
-        info = generate_mock_timelapse_gallery_info(timelapse_thing, 3, time.time() - 2)
+        info = generate_mock_timelapse_gallery_info(
+            timelapse_thing, 3, time.monotonic() - 2
+        )
         tl_dir, tl_data_path = make_fake_timelapse(
             timelapse_thing, f"fake_timelapse_{i}", info.model_dump_json()
         )
