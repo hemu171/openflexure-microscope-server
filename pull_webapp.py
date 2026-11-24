@@ -57,7 +57,31 @@ def main(branch: str = "v3", project: Optional[str] = None) -> None:
         gl = gitlab.Gitlab()
         ofm_repo = gl.projects.get(project_id)
 
-        zip_data = ofm_repo.artifacts.download(branch, "build")
+        # Iterate over branch pipelines (source="push" ignores merged results)
+        for pipeline in ofm_repo.pipelines.list(
+            ref=branch, source="push", iterator=True
+        ):
+            if pipeline.status != "success":
+                print(
+                    f"Pipeline for {pipeline.sha} cannot be used due to status "
+                    f"{pipeline.status}"
+                )
+            else:
+                break
+        if pipeline.status != "success":
+            print("Error, no successful pipelines for this branch")
+            sys.exit(-1)
+
+        print(f"Downloading build artifacts for {pipeline.sha}")
+
+        # Find the build job
+        build_job = next(
+            job for job in pipeline.jobs.list(iterator=True) if job.name == "build"
+        )
+        # .. and use the ID to get the actual job
+        build_job = ofm_repo.jobs.get(build_job.id, lazy=True)
+        zip_data = build_job.artifacts()
+
     except GitlabGetError as e:
         print(
             "Failed to get artifacts from GitLab.\n"
