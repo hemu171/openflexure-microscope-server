@@ -462,15 +462,15 @@ class SimulatedCamera(BaseCamera):
     noise_level: float = lt.property(default=2.0, ge=0, le=50)
 
     def _capture_frames(self) -> None:
-        last_frame_t = time.time()
+        last_frame_t = time.monotonic()
         while self._capture_enabled:
-            wait_time = self.frame_interval - (time.time() - last_frame_t)
+            wait_time = self.frame_interval - (time.monotonic() - last_frame_t)
             if wait_time > 0:
                 time.sleep(wait_time)
-            last_frame_t = time.time()
+            last_frame_t = time.monotonic()
 
+            timestamp = datetime.now()
             frame = self.generate_frame()
-            timestamp = datetime.fromtimestamp(last_frame_t)
             self.mjpeg_stream.add_frame(_frame2bytes(frame), timestamp)
             ds_frame = frame.resize((320, 240), resample=Image.Resampling.NEAREST)
             self.lores_mjpeg_stream.add_frame(_frame2bytes(ds_frame), timestamp)
