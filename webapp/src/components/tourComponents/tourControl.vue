@@ -8,14 +8,6 @@
   >
     Take a tour
   </button>
-  <button
-    id="tour-reset-button"
-    type="button"
-    class="uk-button uk-button-default uk-width-1-1"
-    @click="setTourRequiredAfterReboot"
-  >
-    Run tour on next boot
-  </button>
 </template>
 
 <script>
@@ -62,10 +54,6 @@ export default {
   },
 
   methods: {
-    async setTourRequiredAfterReboot() {
-      await this.writeThingProperty("system", "tour_on_next_boot", true);
-    },
-
     async setTourNotRequired() {
       await this.writeThingProperty("system", "tour_required", false);
     },

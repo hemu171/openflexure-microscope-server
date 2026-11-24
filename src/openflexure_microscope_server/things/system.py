@@ -53,9 +53,6 @@ class OpenFlexureSystem(lt.Thing):
     tour_required: bool = lt.setting(default=True)
     """Whether the webapp tour is required."""
 
-    tour_on_next_boot: bool = lt.setting(default=False)
-    """Whether the tour should run on the next application boot."""
-
     @lt.property
     def microscope_id(self) -> Optional[UUID]:
         """A unique identifier for this microscope.
