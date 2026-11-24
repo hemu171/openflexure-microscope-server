@@ -8,6 +8,14 @@
   >
     Take a tour
   </button>
+  <button
+    id="tour-reset-button"
+    type="button"
+    class="uk-button uk-button-default uk-width-1-1"
+    @click="scheduleTourAfterRestart"
+  >
+    Run tour after next server restart
+  </button>
 </template>
 
 <script>
@@ -54,6 +62,17 @@ export default {
   },
 
   methods: {
+    async scheduleTourAfterRestart() {
+      try {
+        await this.writeThingProperty("system", "tour_on_next_boot", true);
+        this.modalNotify(
+          "Tour scheduled for the next time you open the webapp after the server restarts.",
+        );
+      } catch (error) {
+        this.modalError(error);
+      }
+    },
+
     async closeTour() {
       // Only clear the tour requirement after completion or exit.
       await this.writeThingProperty("system", "tour_required", false);
