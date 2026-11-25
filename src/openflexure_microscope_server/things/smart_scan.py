@@ -660,10 +660,10 @@ class SmartScanThing(OFMThing):
                 current_pos_xyz, imaged=imaged, focused=focused
             )
 
-            self.scan_data.xy_sites_visited += 1
+            self.scan_data.xy_sites_visited = len(route_planner.path_history)
+            self.scan_data.xy_sites_imaged = len(route_planner.imaged_locations)
             if imaged:
                 self.scan_data.image_count += site_image_count
-                self.scan_data.xy_sites_imaged += 1
                 # Add it to the incremental zip
                 self.ongoing_scan.zip_files()
             self.ongoing_scan.save_scan_log(self)

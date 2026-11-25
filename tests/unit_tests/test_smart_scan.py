@@ -37,6 +37,7 @@ from openflexure_microscope_server.scan_directories import (
     ScanDirectory,
     ScanGalleryDBEngine,
 )
+from openflexure_microscope_server.scan_planners import RegularGridPlanner
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.scan_workflows import ScanWorkflow
 from openflexure_microscope_server.things.smart_scan import (
@@ -813,16 +814,16 @@ def test_scan_counts_background_sites_without_counting_them_as_imaged(
     scan_thing = scan_thing_mocked_for_scan_data
     workflow = scan_thing._workflow
     scan_thing._scan_data = scan_thing._collect_scan_data(workflow)
-    planner = workflow.new_scan_planner.return_value
-
-    # Mark the scan complete after the third xy site
-    type(planner).scan_complete = mocker.PropertyMock(side_effect=[False, False, True])
-    planner.get_next_location_and_z_estimate.return_value = ((1, 2), 3)
+    workflow.new_scan_planner.return_value = RegularGridPlanner(
+        (1, 2), {"x_count": 2, "y_count": 1, "dx": 1, "dy": 1, "style": "snake"}
+    )
 
     # Site 1 should be treated as background and not captured
     # Site 2 should be treated as sample, and a z stack of 3 images captured
     workflow.acquisition_routine.side_effect = [(False, None, 0), (True, 3, 3)]
-    mocker.patch.object(scan_thing, "_move_to_next_point", return_value=(1, 2, 3))
+    mocker.patch.object(
+        scan_thing, "_move_to_next_point", side_effect=[(1, 2, 3), (2, 2, 3)]
+    )
     mocker.patch.object(scan_thing, "_manage_stitching_threads")
     mocker.patch(
         "openflexure_microscope_server.things.smart_scan.check_free_disk_space"
