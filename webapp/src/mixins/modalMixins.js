@@ -9,14 +9,20 @@
 import UIkit from "uikit";
 import { useSettingsStore } from "@/stores/settings.js";
 
+let confirmationModal;
+
 export default {
   methods: {
     modalConfirm: function (modalText) {
+      if (confirmationModal?.isConnected) return Promise.reject();
+
       // force OK to be capitalised
       UIkit.modal.i18n = { ok: "OK", cancel: "Cancel" };
 
       var showModal = function (resolve, reject) {
-        UIkit.modal.confirm(modalText, { stack: true }).then(
+        const confirmation = UIkit.modal.confirm(modalText, { stack: true });
+        confirmationModal = confirmation.dialog.$el;
+        confirmation.then(
           function () {
             resolve();
           },
