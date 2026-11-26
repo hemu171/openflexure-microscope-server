@@ -14,7 +14,7 @@
     class="uk-button uk-button-default uk-width-1-1"
     @click="scheduleTourAfterRestart"
   >
-    Run Tour After Next Server Restart
+    Run Tour The Next Time Microscope Restarts
   </button>
 </template>
 
