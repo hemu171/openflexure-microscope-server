@@ -48,7 +48,9 @@ def test_timelapse_tab_description_and_ui_endpoint(timelapse_thing):
     assert tab_description.icon == "timelapse"
 
     # The endpoint with the full tab interface.
-    tab_ui = timelapse_thing.tab_ui().root
+    tab = timelapse_thing.tab_ui()
+    assert tab.iframe_url is None
+    tab_ui = tab.elements.root
 
     assert len(tab_ui) == 5
     assert isinstance(tab_ui[0], PropertyControl)

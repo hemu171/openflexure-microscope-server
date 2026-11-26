@@ -18,7 +18,8 @@
         "raster_workflow": "openflexure_microscope_server.things.scan_workflows:RasterWorkflow",
         "bg_color_channels_luv": "openflexure_microscope_server.things.background_detect:ColourChannelDetectLUV",
         "bg_channel_deviations_luv": "openflexure_microscope_server.things.background_detect:ChannelDeviationLUV",
-        "timelapse": "openflexure_microscope_server.things.timelapse:Timelapse"
+        "timelapse": "openflexure_microscope_server.things.timelapse:Timelapse",
+        "dummy": "openflexure_microscope_server.things.dummy:DummyThing"
     },
     "settings_folder": "./openflexure/settings/",
     "api_prefix": "/api/v3",

@@ -405,6 +405,17 @@ Accordion.model_rebuild()
 Container.model_rebuild()
 UIElementList.model_rebuild()
 
+
+class TabUI(BaseModel):
+    """Sidebar controls and main content for a server-specified tab."""
+
+    elements: UIElementList = UIElementList([])
+    """Controls to display in the sidebar; an empty list hides the sidebar."""
+
+    iframe_url: Optional[str] = None
+    """Main-view URL, relative to the API base or absolute; None uses the stream."""
+
+
 # These constant can be used as the value for the `responses` argument of lt.endpoint.
 # UIs cannot be sent as LabThings properties as they are recursive.
 UI_ELEMENT_RESPONSE = {
@@ -414,10 +425,9 @@ UI_ELEMENT_RESPONSE = {
     }
 }
 
-# This will change to have more options than just the UI elements
 WEBAPP_TAB_RESPONSE = {
     200: {
-        "description": "A list of UI element specifications.",
-        "model": UIElementList,
+        "description": "Sidebar UI elements and optional iframe main content.",
+        "model": TabUI,
     }
 }
