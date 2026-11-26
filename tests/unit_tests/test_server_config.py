@@ -3,7 +3,6 @@
 import os
 from argparse import Namespace
 
-import anyio
 import pytest
 
 from labthings_fastapi.server.config_model import ThingServerConfig
@@ -18,40 +17,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(THIS_DIR))
 FULL_CONFIG = os.path.join(REPO_ROOT, "ofm_config_full.json")
 SIM_CONFIG = os.path.join(REPO_ROOT, "ofm_config_simulation.json")
 MANUAL_CONFIG = os.path.join(REPO_ROOT, "ofm_config_manual.json")
-
-
-@pytest.mark.parametrize("side_effect", [None, RuntimeError("Mock")])
-def test_monkey_patched_handle_exit(side_effect, mocker):
-    """Test that handle exit is monkey_patched."""
-    mock_app = mocker.Mock()
-    # Setup the same for any side_effect
-    # Create mocks for FastAPI.Server, and for our custom shutdown function
-    mock_shutdown_func = mocker.AsyncMock(side_effect=side_effect)
-    mock_fastapi_server = mocker.patch.object(ofm_server, "Server")
-    mock_fastapi_server.shutdown = mocker.AsyncMock()
-    original_mock_shutdown = mock_fastapi_server.shutdown
-
-    ofm_server.set_shutdown_function(mock_shutdown_func)
-
-    if side_effect is None:
-        # In normal operation, both the custom shutdown function and the original
-        # handle_exit should be called
-        anyio.run(ofm_server.Server.shutdown, mock_app)
-
-        assert mock_shutdown_func.call_count == 1
-        assert original_mock_shutdown.call_count == 1
-        # Check arguments are propagated correctly.
-        assert original_mock_shutdown.call_args.args == (mock_app,)
-    else:
-        # Use an error side effect to check that our custom shutdown function is called
-        # before the standard `handle_exit`
-        with pytest.raises(RuntimeError, match="Mock"):
-            anyio.run(ofm_server.Server.shutdown, mock_app)
-        # The error was raised so we know our custom function was run, check that
-        # handle_exit wasn't.
-        # Note: that the non-mocked shutdown function is entirely wrapped in a
-        # try/except BaseException, so that handle_exit will always run.
-        assert original_mock_shutdown.call_count == 0
 
 
 def test_customise_server(mocker):

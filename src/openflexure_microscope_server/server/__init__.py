@@ -5,16 +5,13 @@ from __future__ import annotations
 import logging
 import os
 from argparse import Namespace
-from collections.abc import Awaitable, Callable
 from copy import copy
-from functools import wraps
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 import uvicorn
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from uvicorn.main import Server
 
 import labthings_fastapi as lt
 from labthings_fastapi.server import fallback
@@ -43,32 +40,6 @@ class OFMApplicationData(BaseModel):
     """The directory to save the logs in."""
     data_folder: str
     """The directory for Things to save data in."""
-
-
-def set_shutdown_function(shutdown_function: Callable[[], Awaitable[None]]) -> None:
-    """Ensure a function is called before the shutdown.
-
-    This monkey patches the Uvicorn Server's ``shutdown``. This is needed because
-    the uvicorn ``lifecycle`` events and FastAPI ``shutdown`` events only fire once
-    background tasks have completed.
-
-    Without this the system exits cleanly only if no client is receiving a
-    StreamingResponse. This patch is used to stop the async generators that
-    send streaming responses.
-
-    :param shutdown_function: A callable with no arguments or outputs. This
-        should stop any async generators that may be sending to streaming responses.
-    """
-    original_handler = Server.shutdown
-
-    @wraps(Server.shutdown)
-    async def shutdown(*args: Any, **kwargs: Any) -> None:
-        await shutdown_function()
-        await original_handler(*args, **kwargs)
-
-    # Ignore the MyPy doesn't want us monkey patching. We have to unless the
-    # FastAPI lifecycle is fixed.
-    Server.shutdown = shutdown  # type: ignore[method-assign]
 
 
 def customise_server(
@@ -120,21 +91,7 @@ def serve_from_cli(argv: Optional[list[str]] = None) -> None:
         customise_server(server, application_config)
         OFM_HANDLER.set_action_manager(server.action_manager)
 
-        async def shutdown_call() -> None:
-            try:
-                await server.message_broker.close_streams()
-            except BaseException as e:
-                # Catch anything and log as it is essential that this
-                # function cannot raise an unhandled exception or Uvicorn
-                # will never get a shutdown signal.
-                LOGGER.error(e, exc_info=True)
-
-        # Monkey patch uvicorn's exit handling to stop the MJPEG Streams
-        # before waiting for background tasks to complete.
-        set_shutdown_function(shutdown_call)
-
-        uvicorn.run(
-            server.app,
+        server.serve(
             host=args.host,
             port=args.port,
             log_config=log_config,
