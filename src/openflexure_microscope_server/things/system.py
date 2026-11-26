@@ -58,6 +58,7 @@ class OpenFlexureSystem(lt.Thing):
 
     def __enter__(self) -> None:
         """Apply any pending tour request after the server loads its settings."""
+        super().__enter__()
         if self.tour_on_next_boot:
             self.tour_required = True
             self.tour_on_next_boot = False

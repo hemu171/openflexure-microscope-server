@@ -6,7 +6,7 @@
     class="uk-button uk-button-default uk-width-1-1"
     @click="startTour"
   >
-    Take a tour
+    Take A Tour
   </button>
   <button
     id="tour-reset-button"
@@ -14,7 +14,7 @@
     class="uk-button uk-button-default uk-width-1-1"
     @click="scheduleTourAfterRestart"
   >
-    Run tour after next server restart
+    Run Tour After Next Server Restart
   </button>
 </template>
 
