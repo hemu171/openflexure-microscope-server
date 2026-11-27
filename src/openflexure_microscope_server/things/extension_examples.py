@@ -16,6 +16,19 @@ class IFrameThing(OFMThing):
         default=ui.TabDescription(title="IFrame", icon="science"), readonly=True
     )
 
+    def __init__(
+        self,
+        thing_server_interface: lt.ThingServerInterface,
+        iframe_url: str = "https://openflexure.org",
+    ) -> None:
+        """Initialise the Thing with the iframe URL supplied by configuration.
+
+        :param thing_server_interface: The interface supplied by the Thing server.
+        :param iframe_url: The initial URL to display in the iframe.
+        """
+        super().__init__(thing_server_interface=thing_server_interface)
+        self.iframe_url = iframe_url
+
     @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
     def tab_ui(self) -> ui.TabUI:
         """Return the UI specification for the IFrame tab."""
@@ -41,7 +54,7 @@ class IFrameWithSidebarThing(IFrameThing):
                     ui.TextBlock(
                         text="The IFrame With Sidebar Thing tab is rendering."
                     ),
-                    ui.property_control_for(self, "iframe_url", label="Iframe URL")
+                    ui.property_control_for(self, "iframe_url", label="Iframe URL"),
                 ]
             ),
             iframe_url=self.iframe_url,

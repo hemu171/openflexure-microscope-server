@@ -1,0 +1,19 @@
+{
+    "base_config_file": "ofm_config_simulation.json",
+    "patch": {
+        "things": {
+            "iframe": {
+                "class": "openflexure_microscope_server.things.extension_examples:IFrameThing",
+                "kwargs": {
+                    "iframe_url": "https://openflexure.org"
+                }
+            },
+            "iframeWithSidebar": {
+                "class": "openflexure_microscope_server.things.extension_examples:IFrameWithSidebarThing",
+                "kwargs": {
+                    "iframe_url": "https://openflexure.org/about/"
+                }
+            }
+        }
+    }
+}
