@@ -340,14 +340,13 @@ export default {
     },
     setTab: function (event, tab) {
       event?.preventDefault();
-    this.navigateToTab(tab);
+      this.navigateToTab(tab);
     },
     incrementTabBy: function (n) {
       if (this.tabOrder.length === 0) return;
       const currentIndex = this.currentTabIndex === -1 ? 0 : this.currentTabIndex;
       const newIndex =
-        (((currentIndex + n) % this.tabOrder.length) + this.tabOrder.length) %
-        this.tabOrder.length;
+        (((currentIndex + n) % this.tabOrder.length) + this.tabOrder.length) % this.tabOrder.length;
       this.navigateToTab(this.tabOrder[newIndex]);
     },
     forceStartCalModal() {
