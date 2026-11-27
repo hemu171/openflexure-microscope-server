@@ -1,7 +1,9 @@
 import { createRouter, createWebHashHistory } from "vue-router";
 
 /**
- * This file defines the components routes.
+ * This file defines the components routes by using vue-router.
+ * Each route is associated with a component that will be rendered when the route is accessed.
+ * The routes are defined in an array of objects, where each object represents a route and contains properties such as path, name, meta information, and the component to be rendered.
  * The router is used to navigate between the different tabs of the application.
  */
 
@@ -69,8 +71,7 @@ const routes = [
       },
       {
         path: "tour",
-        component: () =>
-          import("@/components/tabContentComponents/tourComponents/tourControl.vue"),
+        component: () => import("@/components/tabContentComponents/tourComponents/tourControl.vue"),
       },
     ],
   },

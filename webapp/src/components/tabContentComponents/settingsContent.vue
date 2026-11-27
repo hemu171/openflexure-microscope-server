@@ -62,6 +62,10 @@
 // Import generic components
 import tabIcon from "../genericComponents/tabIcon.vue";
 import tabContent from "../genericComponents/tabContent.vue";
+import tourControl from "@/components/tourComponents/tourControl.vue";
+import cameraSettings from "./settingsComponents/cameraSettings.vue";
+import stageSettings from "./settingsComponents/stageSettings.vue";
+import CSMSettings from "./settingsComponents/CSMSettings.vue";
 
 // Export main app
 export default {

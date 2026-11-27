@@ -91,6 +91,7 @@ import tabIcon from "./genericComponents/tabIcon.vue";
 import tabContent from "./genericComponents/tabContent.vue";
 import { eventBus } from "../eventBus.js";
 import { useSettingsStore } from "@/stores/settings.js";
+import { computed } from "vue";
 
 // Import modal components for device initialisation
 import calibrationWizard from "./modalComponents/calibrationWizard.vue";
@@ -225,21 +226,6 @@ export default {
 
     currentTabIndex: function () {
       return this.tabOrder.indexOf(this.currentTab);
-    },
-  },
-
-  watch: {
-    $route: {
-      handler() {
-        this.validateRoute();
-      },
-      immediate: true,
-    },
-    serverTabsLoaded() {
-      this.validateRoute();
-    },
-    tabOrder() {
-      this.validateRoute();
     },
   },
 
