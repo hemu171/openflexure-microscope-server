@@ -19,7 +19,8 @@
         "bg_color_channels_luv": "openflexure_microscope_server.things.background_detect:ColourChannelDetectLUV",
         "bg_channel_deviations_luv": "openflexure_microscope_server.things.background_detect:ChannelDeviationLUV",
         "timelapse": "openflexure_microscope_server.things.timelapse:Timelapse",
-        "dummy": "openflexure_microscope_server.things.dummy:DummyThing"
+        "iframe": "openflexure_microscope_server.things.extension_examples:IFrameThing",
+        "iframeWithSidebar": "openflexure_microscope_server.things.extension_examples:IFrameWithSidebarThing"
     },
     "settings_folder": "./openflexure/settings/",
     "api_prefix": "/api/v3",
