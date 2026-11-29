@@ -71,7 +71,7 @@ const routes = [
       },
       {
         path: "tour",
-        component: () => import("@/components/tabContentComponents/tourComponents/tourControl.vue"),
+        component: () => import("@/components/tourComponents/tourControl.vue"),
       },
     ],
   },

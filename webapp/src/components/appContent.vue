@@ -111,11 +111,14 @@ export default {
     return {
       // Use the live sidebar list so tours follow any changes to tab availability or order.
       // Include the sidebar ID so TourControl can open the right tab for each step.
-      componentTours: computed(() =>
-        this.allTabs.flatMap(({ id, component }) =>
-          component.tour ? [{ ...component.tour, tab: id }] : [],
-        ),
-      ),
+      componentTours: computed(() => {
+        const routesByPath = new Map(this.$router.getRoutes().map((r) => [r.path, r.meta?.tour]));
+
+        return this.allTabs.flatMap(({ id }) => {
+          const tour = routesByPath.get(`/${id}`);
+          return tour ? [{ ...tour, tab: id }] : [];
+        });
+      }),
     };
   },
   data: function () {

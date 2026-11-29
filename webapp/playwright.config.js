@@ -26,6 +26,10 @@ export default defineConfig({
     ["junit", { outputFile: "webapp_integration_results.xml" }],
   ],
   use: {
+    // Base URL for all tests, so we can use relative paths in `page.goto()`.
+    baseURL: "http://localhost:5000",
+
+    // Capture screenshots on test failure.
     // Options: 'off' | 'on' | 'only-on-failure'
     screenshot: "on",
 
