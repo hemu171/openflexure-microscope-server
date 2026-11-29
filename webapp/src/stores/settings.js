@@ -31,6 +31,8 @@ export const useSettingsStore = defineStore(
     const ready = ref(false);
     const waiting = ref(false);
     const error = ref("");
+    // Whether the app can currently reach the microscope server.
+    const networkAvailable = ref(true);
     const trackWindow = ref(true);
     const activeStreams = ref({});
     const microscopeHostname = ref("");
@@ -87,6 +89,7 @@ export const useSettingsStore = defineStore(
       ready,
       waiting,
       error,
+      networkAvailable,
       trackWindow,
       activeStreams,
       microscopeHostname,

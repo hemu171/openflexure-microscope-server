@@ -38,7 +38,7 @@ export const useWotStore = defineStore(
 
     async function fetchThingDescriptions(uri) {
       // Fetch thing descriptions from the given URI
-      const response = await axios.get(uri);
+      const response = await axios.get(uri, { timeout: 5000 });
       if (response.status !== 200) throw "Could not retrieve thing descriptions";
       for (const k in response.data) {
         let thingName = k.replace(/\/$/, "").replace(/^\//, "");

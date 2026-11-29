@@ -1,11 +1,17 @@
 <template>
   <div id="app" class="uk-height-1-1 uk-margin-remove uk-padding-remove" :class="handleTheme">
-    <portraitWarning />
+    <disconnectedScreen v-if="!networkAvailable" />
 
-    <!-- this stops the app loading until setConnected is committed in the store,
+    <!-- Hide the app without losing its current state. -->
+    <div v-show="networkAvailable" class="uk-height-1-1">
+      <portraitWarning />
+
+      <!-- this stops the app loading until setConnected is committed in the store,
          this means other components will not load until we have Thing Descriptions. -->
-    <loadingContent v-if="!ready" />
-    <appContent v-else />
+      <loadingContent v-if="!ready" />
+      <appContent v-else />
+    </div>
+
     <!-- Runtime modals -->
     <div id="modal-center" ref="keyboardManualModal" class="uk-flex-top" uk-modal>
       <div class="uk-modal-dialog uk-modal-body uk-margin-auto-vertical">
@@ -35,6 +41,7 @@ import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
 import portraitWarning from "./components/genericComponents/portraitWarning.vue";
+import disconnectedScreen from "./components/genericComponents/disconnectedScreen.vue";
 
 const move_keys = ["up", "down", "left", "right", "pageup", "pagedown"];
 
@@ -66,6 +73,7 @@ export default {
     appContent,
     loadingContent,
     portraitWarning,
+    disconnectedScreen,
   },
 
   data: function () {
@@ -79,6 +87,8 @@ export default {
       lastJogTime: 0,
       jogDistance: 600,
       jogTime: 300,
+      reconnectTimer: null,
+      connectionCheckInProgress: false,
     };
   },
 
@@ -90,6 +100,7 @@ export default {
       "microscopeHostname",
       "error",
       "waiting",
+      "networkAvailable",
     ]),
     ...mapState(useSettingsStore, ["ready", "baseUri"]),
 
@@ -121,6 +132,9 @@ export default {
     baseUri() {
       this.checkConnection();
     },
+    networkAvailable(isAvailable) {
+      if (!isAvailable && this.reconnectTimer === null) this.checkConnection();
+    },
   },
 
   mounted() {
@@ -150,6 +164,8 @@ export default {
     this.mql.removeEventListener("change", this.themeWatchdog);
     // Remove scrollwheel listener
     this.unbindHardwareInputs();
+    clearTimeout(this.reconnectTimer);
+    this.connectionCheckInProgress = false;
   },
 
   methods: {
@@ -229,29 +245,54 @@ export default {
     },
 
     async checkConnection() {
-      this.waiting = true;
+      if (this.connectionCheckInProgress) return;
+
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+      this.connectionCheckInProgress = true;
+      const baseUri = this.baseUri;
+      // Only show the loading screen when first starting the app.
+      if (!this.ready) {
+        this.waiting = true;
+      }
+
       const wotStore = useWotStore();
+
       try {
-        await wotStore.fetchThingDescriptions(`${this.baseUri}/thing_descriptions/`);
+        await wotStore.fetchThingDescriptions(`${baseUri}/thing_descriptions/`);
+
         for (let requiredThing of ["camera", "system"]) {
           if (!this.thingAvailable(requiredThing)) {
             throw new Error(`No ${requiredThing} found, the GUI won't work without one.`);
           }
         }
-        try {
-          let hostname = await this.readThingProperty("system", "hostname");
-          this.microscopeHostname = hostname;
-          document.title = `OpenFlexure Microscope: ${hostname}`;
-        } catch {
-          this.microscopeHostname = null;
-        }
+
+        if (!this.connectionCheckInProgress) return;
         this.setConnected();
         this.error = null;
+        this.networkAvailable = true;
       } catch (error) {
+        if (!this.connectionCheckInProgress) return;
         this.error = error;
+        this.networkAvailable = false;
+        return;
       } finally {
         this.waiting = false;
+        if (this.connectionCheckInProgress && !this.networkAvailable) {
+          this.reconnectTimer = setTimeout(this.checkConnection, 1000);
+        }
+        this.connectionCheckInProgress = false;
       }
+
+      let hostname;
+      try {
+        hostname = await this.readThingProperty("system", "hostname", true);
+      } catch {
+        hostname = null;
+      }
+      if (this.baseUri !== baseUri || !this.networkAvailable) return;
+      this.microscopeHostname = hostname ?? null;
+      if (hostname) document.title = `OpenFlexure Microscope: ${hostname}`;
     },
 
     handleExit() {},
