@@ -20,6 +20,8 @@ const native_move_keys = {
   PageDown: "pagedown",
 };
 
+// Setup variables
+// Moved from App.vue
 let lastJogTime = 0;
 const jogDistance = 600;
 const jogTime = 300;
@@ -29,6 +31,7 @@ const keysDown = new Set();
 const activeContexts = [];
 const getActiveContext = () => activeContexts[activeContexts.length - 1];
 
+// This is shown in the keyboard manual modal, which is opened by pressing Shift+?
 export const keyboardManual = [
   { shortcut: "←↑→↓", description: "Move the microscope stage" },
   { shortcut: "pgup / pgdn", description: "Move the microscope focus" },
