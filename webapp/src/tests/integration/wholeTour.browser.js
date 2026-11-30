@@ -6,6 +6,14 @@ test.describe("Guided Tour", () => {
       throw error;
     });
 
+    // Prevent CalibrationWizard and auto-tour from opening mid-test
+    await page.route("**/calibration_required", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "false" }),
+    );
+    await page.route("**/system/tour_required", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "false" }),
+    );
+
     await page.goto("/#/settings/display");
     await page.getByRole("button", { name: "Take A Tour" }).click();
   });
