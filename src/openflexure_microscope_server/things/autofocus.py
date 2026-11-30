@@ -1359,7 +1359,7 @@ class AutofocusThing(OFMThing):
 
         z_position = self._stage.position["z"]
 
-        self._cam.capture_and_save_to_path(save_path)
+        self._cam.capture_and_save_to_path(save_path, capture_mode="full")
 
         captures.append(
             ZStackCaptureData(
