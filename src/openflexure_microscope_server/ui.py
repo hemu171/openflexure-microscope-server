@@ -387,6 +387,33 @@ UIElementModels = (
 )
 
 
+class TabSpec(BaseModel):
+    """The data required for adding a tab to the WebApp."""
+
+    tab_spec: Literal["plain", "sidebar"]
+
+
+class PlainTabSpec(TabSpec):
+    """The data required for adding a plain tab to the WebApp."""
+
+    tab_spec: Literal["plain"] = "plain"
+    ui_elements: "UIElementList"
+
+
+class SidebarTabSpec(TabSpec):
+    """The data required for adding a sidebar tab to the WebApp."""
+
+    tab_spec: Literal["sidebar"] = "sidebar"
+    ui_elements_sidebar: "UIElementList"
+    ui_elements_main: "UIElementList"
+
+
+TabSpecResponse = Annotated[
+    PlainTabSpec | SidebarTabSpec,
+    Field(discriminator="tab_spec"),
+]
+
+
 class UIElementList(RootModel[list[UIElementModels]]):
     """A list of user interface elements.
 
@@ -414,10 +441,9 @@ UI_ELEMENT_RESPONSE = {
     }
 }
 
-# This will change to have more options than just the UI elements
 WEBAPP_TAB_RESPONSE = {
     200: {
-        "description": "A list of UI element specifications.",
-        "model": UIElementList,
+        "description": "The tab layout and UI element specifications.",
+        "model": TabSpecResponse,
     }
 }

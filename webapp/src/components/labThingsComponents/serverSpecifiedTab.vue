@@ -1,11 +1,19 @@
 <template>
-  <div uk-grid class="uk-height-1-1 uk-margin-remove uk-padding-remove">
+  <div
+    v-if="tabSpec === 'sidebar'"
+    uk-grid
+    class="uk-height-1-1 uk-margin-remove uk-padding-remove"
+  >
     <div class="control-component">
-      <server-specified-interface :elements="elements" />
+      <server-specified-interface :elements="elements_sidebar" />
     </div>
     <div class="view-component uk-width-expand">
+      <server-specified-interface :elements="elements_main" />
       <streamDisplay :stream-id="setStreamId" />
     </div>
+  </div>
+  <div v-else class="uk-height-1-1 uk-margin-remove uk-padding-remove">
+    <server-specified-interface :elements="elements" />
   </div>
 </template>
 
@@ -31,6 +39,9 @@ export default {
   data() {
     return {
       setStreamId: this.$options.name,
+      tabSpec: "plain",
+      elements_sidebar: [],
+      elements_main: [],
       elements: [],
       loading: true,
     };
@@ -45,9 +56,16 @@ export default {
         this.error = null;
 
         try {
-          this.elements = await this.getThingEndpoint(newThing, "tab_ui");
+          const tabSpec = await this.getThingEndpoint(newThing, "tab_ui");
+          this.tabSpec = tabSpec?.tab_spec ?? "plain";
+          this.elements_sidebar = tabSpec?.ui_elements_sidebar ?? [];
+          this.elements_main = tabSpec?.ui_elements_main ?? [];
+          this.elements = tabSpec?.ui_elements ?? [];
         } catch (error) {
           this.error = error;
+          this.tabSpec = "plain";
+          this.elements_sidebar = [];
+          this.elements_main = [];
           this.elements = [];
         } finally {
           this.loading = false;
