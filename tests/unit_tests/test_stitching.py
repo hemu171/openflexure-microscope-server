@@ -333,6 +333,7 @@ def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing
     base_info = {
         "duration": 20,
         "number_of_images": 10,
+        "xy_sites_visited": None,
         "xy_sites_imaged": 10,
         "stitch_available": False,
         "dzi": None,

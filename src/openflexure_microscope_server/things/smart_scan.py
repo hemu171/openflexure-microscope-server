@@ -119,6 +119,9 @@ class ActiveScanData(BaseScanData):
     ``workflow_settings`` into a dictionary.
     """
 
+    xy_sites_visited: int = 0
+    xy_sites_imaged: int = 0
+
     start_monotonic: float = Field(exclude=True)
     """The time when starting according to the monotonic clock, for durations.
 
