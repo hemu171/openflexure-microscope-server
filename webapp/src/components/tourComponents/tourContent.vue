@@ -12,6 +12,13 @@ export default {
     componentTours: { default: () => [] },
   },
 
+  props: {
+    tabOrder: {
+      type: Array,
+      required: true,
+    },
+  },
+
   data() {
     return {
       tour: null,
@@ -48,6 +55,7 @@ export default {
       }
     },
 
+    // In TourRunner.vue -> switchToStep(step)
     async switchToStep(step) {
       const tab = step?.data?.tab;
       const innerTab = step?.data?.innerTab;
@@ -91,7 +99,29 @@ export default {
       }
     },
 
-    buildTour() {
+    async resolveTabTours() {
+      const routesByPath = new Map(
+        this.$router.getRoutes().map((r) => [r.path, r.components?.default]),
+      );
+
+      // Get the ordered tab IDs (inject `tabOrder` from AppContent instead of `componentTours`)
+      const resolved = await Promise.all(
+        this.tabOrder.map(async (id) => {
+          const entry = routesByPath.get(`/${id}`);
+          if (!entry) return null;
+
+          // If it's a lazy loader function, call it to get the module; otherwise it's already resolved
+          const component = typeof entry === "function" ? (await entry()).default : entry;
+
+          return component?.tour ? { ...component.tour, tab: id } : null;
+        }),
+      );
+
+      return resolved.filter(Boolean);
+    },
+
+    async buildTour() {
+      const componentTours = await this.resolveTabTours();
       const welcome = {
         steps: [
           {
@@ -112,7 +142,7 @@ export default {
         ],
       };
 
-      return [welcome, ...this.componentTours, finish].flatMap(({ tab, steps }) => {
+      return [welcome, ...componentTours, finish].flatMap(({ tab, steps }) => {
         if (!Array.isArray(steps)) return [];
 
         return steps.map((step) => {
@@ -122,24 +152,22 @@ export default {
           const popover = {
             title: step.title,
             description: step.description,
+            ...(step.onNextClick ? { onNextClick: step.onNextClick } : {}),
           };
-          if (step.onNextClick) {
-            popover.onNextClick = step.onNextClick;
-          }
 
-          const driverStep = { data, popover };
-          if (step.element) {
-            driverStep.element = step.element;
-          }
-          return driverStep;
+          return {
+            data,
+            popover,
+            ...(step.element ? { element: step.element } : {}),
+          };
         });
       });
     },
 
-    startTour() {
+    async startTour() {
       if (this.tour) return;
 
-      const steps = this.buildTour();
+      const steps = await this.buildTour();
 
       this.exitConfirmation = false;
       this.navigationInProgress = false;

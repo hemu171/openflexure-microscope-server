@@ -29,11 +29,11 @@ test.describe("Application Router Navigation", () => {
   test("redirects '/settings' to '/settings/display' and loads all settings sub-routes", async ({
     page,
   }) => {
-    // 1. Test default child redirect
+    // Test default child redirect
     await page.goto("/#/settings");
     await expect(page).toHaveURL(/#\/settings\/display$/);
 
-    // 2. Test all nested child routes
+    // Test all nested child routes
     const settingsChildren = ["display", "stage-control", "camera", "stage", "mapping"];
 
     for (const child of settingsChildren) {
@@ -43,9 +43,9 @@ test.describe("Application Router Navigation", () => {
   });
 
   test("matches single-segment dynamic ':serverTab' routes", async ({ page }) => {
-    await page.goto("/#/custom-thing-tab");
+    await page.goto("/#/timelapse");
     // Should stay on the dynamic route and NOT redirect to /view
-    await expect(page).toHaveURL(/#\/custom-thing-tab$/);
+    await expect(page).toHaveURL(/#\/timelapse$/);
   });
 
   test("redirects unknown multi-segment paths to '#/view'", async ({ page }) => {

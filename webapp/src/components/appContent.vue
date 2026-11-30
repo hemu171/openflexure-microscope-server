@@ -5,7 +5,7 @@
       ref="calibrationWizard"
       @on-close-and-launch-tour="handleCalibrationCloseAndLaunchTour"
     ></calibrationWizard>
-    <TourContent />
+    <tourContent :tab-order="tabOrder" />
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div
@@ -116,12 +116,15 @@ export default {
     return {
       // Use the live sidebar list so tours follow any changes to tab availability or order.
       // Include the sidebar ID so TourControl can open the right tab for each step.
+      // Router requires a live reference to the tab component, so we use computed() to return a new array each time the sidebar changes.
       componentTours: computed(() => {
-        const routesByPath = new Map(this.$router.getRoutes().map((r) => [r.path, r.meta?.tour]));
+        const routesByPath = new Map(
+          this.$router.getRoutes().map((r) => [r.path, r.components?.default]),
+        );
 
         return this.allTabs.flatMap(({ id }) => {
-          const tour = routesByPath.get(`/${id}`);
-          return tour ? [{ ...tour, tab: id }] : [];
+          const component = routesByPath.get(`/${id}`);
+          return component?.tour ? [{ ...component.tour, tab: id }] : [];
         });
       }),
     };
