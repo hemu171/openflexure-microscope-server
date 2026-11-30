@@ -37,6 +37,7 @@ import cameraCalibrationTask from "./calibrationWizardComponents/cameraCalibrati
 import cameraStageMappingTask from "./calibrationWizardComponents/cameraStageMappingTask.vue";
 import finalStep from "./calibrationWizardComponents/finalStep.vue";
 import { markRaw } from "vue";
+import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/motionControl.js";
 
 export default {
   name: "CalibrationWizard",
@@ -81,6 +82,13 @@ export default {
     // before accessing this.availableCalibrationTasks.
     // This is a Promise, which will be resolved once the initial read is complete
     this.calibrationTasksReady = this.initialiseCalibrationTasks();
+    // Turn keys ON when connected
+    bindHardwareInputs(this);
+  },
+
+  beforeUnmount() {
+    // Remove scrollwheel listener
+    unbindHardwareInputs(this);
   },
 
   methods: {

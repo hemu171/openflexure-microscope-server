@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-// Base URL assumes your Playwright config sets `baseURL` (e.g., "http://localhost:5000")
+// Base URL on Playwright config sets `baseURL` to "http://localhost:5000"
 test.describe("Application Router Navigation", () => {
   test("redirects root '/' to '#/view'", async ({ page }) => {
     await page.goto("/");
