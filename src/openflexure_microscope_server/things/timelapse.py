@@ -326,7 +326,9 @@ class Timelapse(OFMThing):
                     ),
                 ],
             ),
-            ui_elements_main=ui.UIElementList([]),
+            ui_elements_main=ui.UIElementList(
+                [ui.StreamDisplay(stream_id="ServerSpecifiedTab")]
+            ),
         )
 
     dt: float = lt.setting(default=2.0, ge=0.2)

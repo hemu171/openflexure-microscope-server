@@ -375,6 +375,13 @@ class TabDescription(BaseModel):
     location: Literal["top", "bottom"] = "top"
 
 
+class StreamDisplay(BaseModel):
+    """The data required for creating a stream display in the UI."""
+
+    element_type: Literal["stream_display"] = "stream_display"
+    stream_id: str
+
+
 UIElementModels = (
     HeaderBlock
     | TextBlock
@@ -384,6 +391,7 @@ UIElementModels = (
     | DownloadButton
     | Accordion
     | Container
+    | StreamDisplay
 )
 
 
