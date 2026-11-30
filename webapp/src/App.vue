@@ -32,8 +32,11 @@ import portraitWarning from "./components/genericComponents/portraitWarning.vue"
 import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
-import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/motionControl.js";
-import { keyboardManual } from "./js_utils/motionControl.js";
+import {
+  bindHardwareInputs,
+  unbindHardwareInputs,
+  keyboardManual,
+} from "@/js_utils/motionControl.js";
 
 // Export main app
 export default {

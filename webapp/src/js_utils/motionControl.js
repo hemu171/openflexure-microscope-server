@@ -37,8 +37,9 @@ export const keyboardManual = [
   { shortcut: "shift+↑ / shift+↓", description: "Switch tab" },
 ];
 
-// Override Mousetrap's default stopCallback to allow global keyboard shortcuts even when an input is focused,
-// except for elements with the class "lightbox-link" or "mousetrap".
+// Override Mousetrap's default stopCallback: ignore shortcuts while typing in inputs,
+// selects, textareas, contenteditable elements and lightboxes, unless the element
+// has the "mousetrap" class.
 Mousetrap.prototype.stopCallback = function (e, element) {
   // if the element has the class "mousetrap" then no need to stop
   // (the capitalised "Mousetrap" is also accepted, as the previous version checked for it)
