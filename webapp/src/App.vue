@@ -33,6 +33,7 @@ import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
 import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/motionControl.js";
+import { keyboardManual } from "./js_utils/motionControl.js";
 
 // Export main app
 export default {
@@ -47,26 +48,14 @@ export default {
   data: function () {
     return {
       appAvailable: false,
-      arrowKeysDown: {},
-      keyboardManual: [],
+      keyboardManual,
       systemDark: undefined,
       themeObserver: undefined,
-      keysDown: new Set(),
-      lastJogTime: 0,
-      jogDistance: 600,
-      jogTime: 300,
     };
   },
 
   computed: {
-    ...mapWritableState(useSettingsStore, [
-      "appTheme",
-      "navigationStepSize",
-      "navigationInvert",
-      "microscopeHostname",
-      "error",
-      "waiting",
-    ]),
+    ...mapWritableState(useSettingsStore, ["appTheme", "microscopeHostname", "error", "waiting"]),
     ...mapState(useSettingsStore, ["ready", "baseUri"]),
 
     isSystemDark: function () {
