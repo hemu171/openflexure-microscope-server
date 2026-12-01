@@ -2,7 +2,7 @@ import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAnd
 import { createPinia, setActivePinia } from "pinia";
 
 /**
- * Test cases for motionControl.js
+ * Test cases for keyboardAndMouseControls.js
  * 1. Verify that the keyboard manual modal opens when Shift+? is pressed and closes when unbound.
  * 2. Verify that jogging works on arrow keydown and stops on keyup, and that it ignores keys when unbound.
  */

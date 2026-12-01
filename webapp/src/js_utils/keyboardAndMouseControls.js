@@ -20,18 +20,17 @@ const native_move_keys = {
   PageDown: "pagedown",
 };
 
-// Setup variables
-// Moved from App.vue
+const jogDistance = 600; // A step limit to the distance of a single jog command, to prevent a missing "stop" causing the stage to jog forever
+const jogTime = 300; // Minimum interval between keyboard jog requests in milliseconds.
 let lastJogTime = 0;
-const jogDistance = 600;
-const jogTime = 300;
-const keysDown = new Set();
+const keysDown = new Set(); // A set of keys being pressed, to allow simultaneous keys
 
 // Stack of active components; the top entry receives all hardware inputs
 const activeContexts = [];
 const getActiveContext = () => activeContexts[activeContexts.length - 1];
 
-// This is shown in the keyboard manual modal, which is opened by pressing Shift+?
+// This is shown in the keyboard manual modal, which is opened by pressing ? key
+// Note that this closes all other modals, and closing the manual doesn't reopen them
 export const keyboardManual = [
   { shortcut: "←↑→↓", description: "Move the microscope stage" },
   { shortcut: "pgup / pgdn", description: "Move the microscope focus" },
@@ -55,7 +54,7 @@ Mousetrap.prototype.stopCallback = function (e, element) {
     return true;
   }
 
-  // stop for input, select, and textarea
+  // don't fire shortcuts if in a form, text area or other control where keys are used to control or type
   return (
     element.tagName === "INPUT" ||
     element.tagName === "SELECT" ||
