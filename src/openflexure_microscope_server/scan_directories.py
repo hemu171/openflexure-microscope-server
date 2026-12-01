@@ -298,16 +298,16 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         scan_dir_obj = ScanDirectory(path, self._data_dir)
         data_file = scan_dir_obj.scan_data_path
 
-        h = hashlib.blake2b(digest_size=8)
+        hash_object = hashlib.blake2b(digest_size=8)
         if data_file is not None and os.path.exists(data_file):
             with open(data_file, "rb") as f_obj:
                 # Update hash object based on the scan info file and the folder
                 # modified time
-                h.update(f_obj.read())
-        h.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
-        h.update(SCAN_DATA_SCHEMA_VERSION.to_bytes(8, "little"))
+                hash_object.update(f_obj.read())
+        hash_object.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+        hash_object.update(SCAN_DATA_SCHEMA_VERSION.to_bytes(8, "little"))
 
-        return h.hexdigest()
+        return hash_object.hexdigest()
 
     def _generate_entry(
         self, path: str, gallery_added_data: Optional[dict] = None

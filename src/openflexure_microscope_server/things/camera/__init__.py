@@ -252,12 +252,12 @@ class CameraGalleryDBEngine(OFMGalleryDBEngine):
         stats = os.stat(self.normpath_to_fullpath(path))
 
         # create a hash object
-        h = hashlib.blake2b(digest_size=8)
+        hash_object = hashlib.blake2b(digest_size=8)
 
         # modify the hash object with the file size and modified time
-        h.update(stats.st_size.to_bytes(8, "little"))
-        h.update(int(stats.st_mtime).to_bytes(8, "little"))
-        return h.hexdigest()
+        hash_object.update(stats.st_size.to_bytes(8, "little"))
+        hash_object.update(int(stats.st_mtime).to_bytes(8, "little"))
+        return hash_object.hexdigest()
 
     def _generate_entry(
         self, path: str, gallery_added_data: Optional[dict] = None
