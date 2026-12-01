@@ -1,4 +1,4 @@
-import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/motionControl.js";
+import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
 import { createPinia, setActivePinia } from "pinia";
 
 /**

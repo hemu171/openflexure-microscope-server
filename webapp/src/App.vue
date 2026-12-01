@@ -36,7 +36,7 @@ import {
   bindHardwareInputs,
   unbindHardwareInputs,
   keyboardManual,
-} from "@/js_utils/motionControl.js";
+} from "@/js_utils/keyboardAndMouseControls.js";
 
 // Export main app
 export default {
