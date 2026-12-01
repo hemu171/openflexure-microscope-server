@@ -283,6 +283,7 @@ def legacy_scan(db_engine):
     # Recreate scan metadata from before the site counts were recorded.
     scan_data = fake_active_scan_data().model_dump()
     del scan_data["xy_sites_visited"]
+    scan_data["schema_version"] = 2
     del scan_data["xy_sites_imaged"]
     with open(scan_dir.scan_data_path, "w", encoding="utf-8") as json_file:
         json.dump(scan_data, json_file)

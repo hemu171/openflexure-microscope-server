@@ -1,5 +1,6 @@
 """Test the functionality in the scan_directories module."""
 
+import hashlib
 import json
 import time
 from copy import copy
@@ -8,7 +9,11 @@ from math import floor
 
 from pydantic import BaseModel
 
-from openflexure_microscope_server.scan_directories import HistoricScanData
+from openflexure_microscope_server.scan_directories import (
+    SCAN_DATA_SCHEMA_VERSION,
+    BaseScanData,
+    HistoricScanData,
+)
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.smart_scan import ActiveScanData
 
@@ -72,7 +77,6 @@ def fake_active_scan_data():
     The start time is now. Final properties are not added.
     """
     return ActiveScanData(
-        schema_version=2,
         scan_name="fake_scan_0001",
         starting_position={"x": 123, "y": 456, "z": 789},
         start_time=copy(MOCK_START_TIME),
@@ -124,6 +128,62 @@ def test_legacy_data_validates():
     # model
     assert scan_data.stitching_settings.correlation_resize == 0.25
     assert scan_data.stitching_settings.overlap == 0.1
+
+
+def test_scan_data_schema_is_versioned():
+    """Test that changes to the scan data schemas require a version bump.
+
+    This test compares the hash of the current BaseScanData (including dependencies)
+    with a manually recorded hash from when the version was updated. Instructions for updating are given below.
+    """
+    # Keep the hash for each released schema version. The assertion below
+    # supplies the entry to add after bumping SCAN_DATA_SCHEMA_VERSION.
+    expected_hashes = {
+        2: "997ec682bee84848b58e7365ecd493268bc7d04ca682d9c5ae1de8c076d112ce",
+        3: "6619d0766159f7919b7355b3f490e584a653499745f8b16172826cf40d0705cc",
+    }
+
+    # Hash the current scan schema with all its current versions and classes
+    schemas = {
+        model.__name__: model.model_json_schema(mode="serialization")
+        for model in (BaseScanData, ActiveScanData, HistoricScanData)
+    }
+    # Sort keys so dictionary order doesn't affect hash result
+    serialized = json.dumps(schemas, sort_keys=True, separators=(",", ":"))
+    hash_result = hashlib.sha256(serialized.encode()).hexdigest()
+
+    latest_version = max(expected_hashes)
+    assert latest_version >= SCAN_DATA_SCHEMA_VERSION, (
+        f"Scan data schema version {SCAN_DATA_SCHEMA_VERSION} is newer than the "
+        f"latest recorded version ({latest_version}). Add this entry to "
+        f'expected_hashes in this test: {SCAN_DATA_SCHEMA_VERSION}: "{hash_result}",'
+    )
+    assert expected_hashes.get(SCAN_DATA_SCHEMA_VERSION) == hash_result, (
+        f"The scan data schema hash changed for version {SCAN_DATA_SCHEMA_VERSION}. "
+        f"Bump SCAN_DATA_SCHEMA_VERSION to {latest_version + 1} and rerun this test "
+        "to get the new expected_hashes entry."
+    )
+
+
+def test_version_2_scan_data_migrates():
+    """Test that loading version 2 preserves recorded counts and missing counts."""
+    data = fake_active_scan_data().model_dump()
+    # Simulate scan metadata that recorded one count but omitted the other.
+    data["schema_version"] = 2
+    del data["xy_sites_imaged"]
+    data["xy_sites_visited"] = 0
+
+    migrated = HistoricScanData.model_validate(data)
+
+    assert migrated.schema_version == SCAN_DATA_SCHEMA_VERSION
+    assert migrated.xy_sites_visited == 0
+    assert migrated.xy_sites_imaged is None
+    # Loading old metadata must leave the source dictionary untouched.
+    assert data["schema_version"] == 2
+
+    # A recorded zero is valid and must survive the migration.
+    data["xy_sites_imaged"] = 0
+    assert HistoricScanData.model_validate(data).xy_sites_imaged == 0
 
 
 def test_set_final_data():
