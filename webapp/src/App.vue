@@ -28,35 +28,15 @@
 // Import components
 import appContent from "./components/appContent.vue";
 import loadingContent from "./components/loadingContent.vue";
-import Mousetrap from "mousetrap";
-
-import { eventBus } from "./eventBus.js";
+import portraitWarning from "./components/genericComponents/portraitWarning.vue";
 import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
-import portraitWarning from "./components/genericComponents/portraitWarning.vue";
-
-const move_keys = ["up", "down", "left", "right", "pageup", "pagedown"];
-
-Mousetrap.prototype.stopCallback = function (e, element) {
-  // if the element has the class "mousetrap" then no need to stop
-  if ((" " + element.className + " ").indexOf(" Mousetrap ") > -1) {
-    return false;
-  }
-
-  // if we're in a lightbox, stop mousetrap
-  if (element.classList.contains("lightbox-link")) {
-    return true;
-  }
-
-  // stop for input, select, and textarea
-  return (
-    element.tagName == "INPUT" ||
-    element.tagName == "SELECT" ||
-    element.tagName == "TEXTAREA" ||
-    (element.contentEditable && element.contentEditable == "true")
-  );
-};
+import {
+  bindHardwareInputs,
+  unbindHardwareInputs,
+  keyboardManual,
+} from "@/js_utils/keyboardAndMouseControls.js";
 
 // Export main app
 export default {
@@ -71,26 +51,14 @@ export default {
   data: function () {
     return {
       appAvailable: false,
-      arrowKeysDown: {},
-      keyboardManual: [],
+      keyboardManual,
       systemDark: undefined,
       themeObserver: undefined,
-      keysDown: new Set(),
-      lastJogTime: 0,
-      jogDistance: 600,
-      jogTime: 300,
     };
   },
 
   computed: {
-    ...mapWritableState(useSettingsStore, [
-      "appTheme",
-      "navigationStepSize",
-      "navigationInvert",
-      "microscopeHostname",
-      "error",
-      "waiting",
-    ]),
+    ...mapWritableState(useSettingsStore, ["appTheme", "microscopeHostname", "error", "waiting"]),
     ...mapState(useSettingsStore, ["ready", "baseUri"]),
 
     isSystemDark: function () {
@@ -141,92 +109,18 @@ export default {
   },
 
   created: function () {
-    window.addEventListener("beforeunload", this.handleExit);
-    this.bindHardwareInputs(); // Turn keys ON when connected
+    bindHardwareInputs(this); // Turn keys ON when connected
   },
 
   beforeUnmount: function () {
     // Disconnect the theme observer
     this.mql.removeEventListener("change", this.themeWatchdog);
     // Remove scrollwheel listener
-    this.unbindHardwareInputs();
+    unbindHardwareInputs(this);
   },
 
   methods: {
     ...mapActions(useSettingsStore, ["setConnected"]),
-
-    bindHardwareInputs() {
-      window.addEventListener("wheel", this.wheelMonitor);
-
-      Mousetrap.bind("?", () => {
-        this.toggleModalElement(this.$refs["keyboardManualModal"]);
-      });
-
-      Mousetrap.bind(
-        move_keys,
-        (event, key) => {
-          event.preventDefault();
-          this.keysDown.add(key);
-          this.updateJogFromKeys();
-        },
-        "keydown",
-      );
-
-      Mousetrap.bind(
-        move_keys,
-        (event, key) => {
-          event.preventDefault();
-          this.keysDown.delete(key);
-          this.updateJogFromKeys();
-        },
-        "keyup",
-      );
-
-      this.keyboardManual.push({
-        shortcut: "←↑→↓",
-        description: "Move the microscope stage",
-      });
-
-      this.keyboardManual.push({
-        shortcut: "pgup / pgdn",
-        description: "Move the microscope focus",
-      });
-      // The following signal is managed (on/off) by actionButton.vue at this.submitOnEvent.
-      Mousetrap.bind("c", () => {
-        eventBus.emit("globalCaptureEvent", {});
-      });
-      this.keyboardManual.push({
-        shortcut: "c",
-        description: "Take a capture",
-      });
-      // The following signal is managed (on/off) by actionButton.vue at this.submitOnEvent.
-      // There's no visual feedback when the event is triggered
-      Mousetrap.bind("a", () => {
-        eventBus.emit("globalFastAutofocusEvent", {});
-      });
-      this.keyboardManual.push({
-        shortcut: "a",
-        description: "Fast autofocus",
-      });
-      // This signal is managed on lifecycle mounted and unmounted optionsAPI at appContent.vue.
-      Mousetrap.bind("shift+down", () => {
-        eventBus.emit("globalIncrementTab", {});
-      });
-      // This signal is managed on lifecycle mounted and unmounted optionsAPI at appContent.vue.
-      Mousetrap.bind("shift+up", () => {
-        eventBus.emit("globalDecrementTab", {});
-      });
-      this.keyboardManual.push({
-        shortcut: "shift+↑ / shift+↓",
-        description: "Switch tab",
-      });
-    },
-
-    unbindHardwareInputs() {
-      window.removeEventListener("wheel", this.wheelMonitor);
-      Mousetrap.reset();
-      this.keyboardManual = [];
-    },
 
     async checkConnection() {
       this.waiting = true;
@@ -251,80 +145,6 @@ export default {
         this.error = error;
       } finally {
         this.waiting = false;
-      }
-    },
-
-    handleExit() {},
-
-    /**
-     *  Handle global mouse wheel events to be associated with navigation
-     */
-    wheelMonitor(event) {
-      if (
-        event.target.parentNode.classList.contains("scrollTarget") ||
-        event.target.classList.contains("scrollTarget")
-      ) {
-        const z_rel = event.deltaY / 100;
-        const z = z_rel * this.navigationStepSize.z;
-        this.invokeAction("stage", "jog", { x: 0, y: 0, z: z });
-        eventBus.emit("globalUpdatePositionEvent");
-      }
-    },
-
-    /**
-     * Jog for key-presses.
-     *
-     * This is a similar to the function in stageControlButtons.vue however it uses
-     * uses the key repeat to fire in case a key up is missed. It debounces any
-     * request to jog that is too recent after the last jog.
-     */
-    jog(x, y, z) {
-      const now = Date.now();
-      if (now - this.lastJogTime < this.jogTime) {
-        return;
-      }
-      this.lastJogTime = now;
-      this.invokeAction("stage", "jog", {
-        x: x * this.jogDistance * (this.navigationInvert.x ? -1 : 1),
-        y: y * this.jogDistance * (this.navigationInvert.y ? -1 : 1),
-        z: z * this.jogDistance,
-      });
-      eventBus.emit("globalUpdatePositionEvent");
-    },
-
-    /**
-     * Stop jogging on key-up
-     *
-     * This is also similar to the function in stageControlButtons.vue. It handles
-     * stopping jogging and resetting the `lastJogTime` so there is no delay when
-     * starting a new jog after an old jog finished.
-     */
-    jogStop() {
-      this.invokeAction("stage", "jog", { stop: true });
-      this.lastJogTime = 0;
-      setTimeout(() => {
-        eventBus.emit("globalUpdatePositionEvent");
-      }, 100);
-    },
-
-    /**
-     * Track which keys are still down on keypress (or key repeat).
-     */
-    updateJogFromKeys() {
-      let x = 0,
-        y = 0,
-        z = 0;
-      if (this.keysDown.has("left")) x -= 1;
-      if (this.keysDown.has("right")) x += 1;
-      if (this.keysDown.has("up")) y += 1;
-      if (this.keysDown.has("down")) y -= 1;
-      if (this.keysDown.has("pageup")) z += 1;
-      if (this.keysDown.has("pagedown")) z -= 1;
-
-      if (x || y || z) {
-        this.jog(x, y, z);
-      } else {
-        this.jogStop();
       }
     },
   },
