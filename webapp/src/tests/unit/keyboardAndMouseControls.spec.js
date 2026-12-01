@@ -40,20 +40,18 @@ const pressHelp = () =>
 
 // Test 1: Verify that the keyboard manual modal opens when Shift+? is pressed and closes when unbound
 it("loads and runs Mousetrap shortcuts when bound and stops when unbound", () => {
-  const ctx = {
-    toggleModalElement: vi.fn(),
-    $refs: { keyboardManualModal: {} },
-  };
+  const toggle = vi.fn();
+  const ctx = { $refs: { keyboardHelp: { toggle } } };
 
   bindHardwareInputs(ctx);
   pressHelp();
-  expect(ctx.toggleModalElement).toHaveBeenCalledTimes(1);
+  expect(toggle).toHaveBeenCalledTimes(1);
 
   unbindHardwareInputs(ctx);
   pressHelp();
   // if more than 1, then the unbind failed and the shortcut is still active
   // keep value at 1 to ensure the first call was made and the second was not
-  expect(ctx.toggleModalElement).toHaveBeenCalledTimes(1);
+  expect(toggle).toHaveBeenCalledTimes(1);
 });
 
 // Test 2: Verify that jogging works on arrow keydown and stops on keyup

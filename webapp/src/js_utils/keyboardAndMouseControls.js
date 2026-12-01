@@ -29,16 +29,6 @@ const keysDown = new Set(); // A set of keys being pressed, to allow simultaneou
 const activeContexts = [];
 const getActiveContext = () => activeContexts[activeContexts.length - 1];
 
-// This is shown in the keyboard manual modal, which is opened by pressing ? key
-// Note that this closes all other modals, and closing the manual doesn't reopen them
-export const keyboardManual = [
-  { shortcut: "←↑→↓", description: "Move the microscope stage" },
-  { shortcut: "pgup / pgdn", description: "Move the microscope focus" },
-  { shortcut: "c", description: "Take a capture" },
-  { shortcut: "a", description: "Fast autofocus" },
-  { shortcut: "shift+↑ / shift+↓", description: "Switch tab" },
-];
-
 // Override Mousetrap's default stopCallback: ignore shortcuts while typing in inputs,
 // selects, textareas, contenteditable elements and lightboxes, unless the element
 // has the "mousetrap" class.
@@ -123,9 +113,9 @@ export function bindHardwareInputs(context) {
   window.addEventListener("keyup", handleKeyUp);
 
   Mousetrap.bind("?", () => {
-    // Use the topmost active component that actually has the manual modal
-    const owner = [...activeContexts].reverse().find((ctx) => ctx.$refs?.["keyboardManualModal"]);
-    owner?.toggleModalElement?.(owner.$refs["keyboardManualModal"]);
+    // Use the most recently bound context that provides keyboard help.
+    const owner = [...activeContexts].reverse().find((ctx) => ctx.$refs?.keyboardHelp);
+    owner?.$refs.keyboardHelp.toggle();
   });
 
   Mousetrap.bind(
