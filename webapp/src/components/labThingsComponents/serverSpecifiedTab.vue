@@ -26,7 +26,7 @@ export default {
 
   components: {
     ServerSpecifiedInterface,
-    streamDisplay
+    streamDisplay,
   },
 
   props: {
