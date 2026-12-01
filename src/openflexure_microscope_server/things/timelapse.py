@@ -101,13 +101,13 @@ class TimelapseGalleryDBEngine(OFMGalleryDBEngine):
         """
         data_path = self.data_path_for(path)
 
-        h = hashlib.blake2b(digest_size=8)
+        hash_object = hashlib.blake2b(digest_size=8)
         with open(data_path, "rb") as f_obj:
             # Update hash object based on the scan info file and the folder
             # modified time
-            h.update(f_obj.read())
+            hash_object.update(f_obj.read())
 
-        return h.hexdigest()
+        return hash_object.hexdigest()
 
     def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DirectoryViewerData]:
         """Create the viewer data for the GalleryEntryModel.
