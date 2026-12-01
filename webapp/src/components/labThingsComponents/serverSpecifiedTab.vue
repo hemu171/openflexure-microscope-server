@@ -8,7 +8,8 @@
       <server-specified-interface :elements="elements_sidebar" />
     </div>
     <div class="view-component uk-width-expand">
-      <server-specified-interface :elements="elements_main" />
+      <streamDisplay v-if="elements_main.length === 0" :stream-id="setStreamId" />
+      <server-specified-interface v-else :elements="elements_main" />
     </div>
   </div>
   <div v-else class="uk-height-1-1 uk-margin-remove uk-padding-remove">
@@ -18,12 +19,14 @@
 
 <script>
 import ServerSpecifiedInterface from "./serverSpecifiedInterface.vue";
+import streamDisplay from "@/components/tabContentComponents/streamContent.vue";
 
 export default {
   name: "ServerSpecifiedTab",
 
   components: {
     ServerSpecifiedInterface,
+    streamDisplay
   },
 
   props: {
@@ -35,6 +38,7 @@ export default {
 
   data() {
     return {
+      setStreamId: this.$options.name,
       tabSpec: "plain",
       elements_sidebar: [],
       elements_main: [],
