@@ -6,37 +6,20 @@
          this means other components will not load until we have Thing Descriptions. -->
     <loadingContent v-if="!ready" />
     <appContent v-else />
-    <!-- Runtime modals -->
-    <div id="modal-center" ref="keyboardManualModal" class="uk-flex-top" uk-modal>
-      <div class="uk-modal-dialog uk-modal-body uk-margin-auto-vertical">
-        <button class="uk-modal-close-default" type="button" uk-close></button>
-        <div
-          v-for="shortcut in keyboardManual"
-          :key="shortcut.shortcut"
-          class="uk-margin-small"
-          uk-grid
-        >
-          <div class="uk-width-small">{{ shortcut.shortcut }}</div>
-          <div class="uk-width-expand">{{ shortcut.description }}</div>
-        </div>
-      </div>
-    </div>
+    <keyboardHelp ref="keyboardHelp" />
   </div>
 </template>
 
 <script>
 // Import components
 import appContent from "./components/appContent.vue";
+import keyboardHelp from "./components/modalComponents/keyboardHelp.vue";
 import loadingContent from "./components/loadingContent.vue";
 import portraitWarning from "./components/genericComponents/portraitWarning.vue";
 import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
-import {
-  bindHardwareInputs,
-  unbindHardwareInputs,
-  keyboardManual,
-} from "@/js_utils/keyboardAndMouseControls.js";
+import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
 // Export main app
 export default {
@@ -44,6 +27,7 @@ export default {
 
   components: {
     appContent,
+    keyboardHelp,
     loadingContent,
     portraitWarning,
   },
@@ -51,7 +35,6 @@ export default {
   data: function () {
     return {
       appAvailable: false,
-      keyboardManual,
       systemDark: undefined,
       themeObserver: undefined,
     };
