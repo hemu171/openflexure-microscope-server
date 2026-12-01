@@ -47,7 +47,7 @@ IMG_DIR_NAME = "images"
 SCAN_ZERO_PAD_DIGITS = 4
 
 STITCH_REGEX = re.compile(r"stitched\.jpe?g$")
-IMAGE_REGEX = re.compile(r"-?[0-9]+_-?[0-9]+\.jpe?g$")
+IMAGE_REGEX = re.compile(r"(-?[0-9]+)_(-?[0-9]+)(?:_-?[0-9]+)?\.jpe?g$")
 
 SCAN_DATA_FILENAME = "scan_data.json"
 SCAN_DATA_SCHEMA_VERSION = 2
@@ -65,6 +65,8 @@ class ScanGalleryInfo(BaseModel):
     stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
+    xy_sites_visited: Optional[int]
+    xy_sites_imaged: int
 
 
 class BaseScanData(BaseModel):
@@ -111,6 +113,12 @@ class BaseScanData(BaseModel):
 
     image_count: int = 0
     """The number of images taken."""
+
+    xy_sites_visited: Optional[int] = None
+    """The number of sites visited, including those skipped, or None if unrecorded."""
+
+    xy_sites_imaged: Optional[int] = None
+    """The number of scan sites with at least one capture, or None if unrecorded."""
 
     duration: Optional[timedelta] = None
     """The duration of the scan.
@@ -288,6 +296,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
                 # modified time
                 h.update(f_obj.read())
         h.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+        h.update(SCAN_DATA_SCHEMA_VERSION.to_bytes(8, "little"))
 
         return h.hexdigest()
 
@@ -377,7 +386,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         info = ScanGalleryInfo(**entry.gallery_info)
 
         # Can't stitch if there aren't enough images.
-        if info.number_of_images <= 1:
+        if info.xy_sites_imaged <= 1:
             return []
 
         # If a stitched image and DZI are available then there is nothing to stitch
@@ -653,9 +662,23 @@ class ScanDirectory:
             else scan_data.duration.total_seconds()
         )
 
+        xy_sites_imaged = None if scan_data is None else scan_data.xy_sites_imaged
+        if xy_sites_imaged is None:
+            # Scans have XY or XYZ filenames. Count all z slices at an xy
+            # coordinate as one site.
+            xy_sites_imaged = len(
+                {
+                    (int(match[1]), int(match[2]))
+                    for filename in scan_images
+                    if (match := IMAGE_REGEX.search(filename))
+                }
+            )
+
         return ScanGalleryInfo(
             duration=duration,
+            xy_sites_visited=None if scan_data is None else scan_data.xy_sites_visited,
             number_of_images=number_of_images,
+            xy_sites_imaged=xy_sites_imaged,
             stitch_available=stitch_available,
             dzi=dzi,
             stitched_jpeg=stitched_jpeg,
