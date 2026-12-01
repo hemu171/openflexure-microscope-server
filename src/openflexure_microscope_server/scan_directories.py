@@ -296,6 +296,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
                 # modified time
                 h.update(f_obj.read())
         h.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+        h.update(SCAN_DATA_SCHEMA_VERSION.to_bytes(8, "little"))
 
         return h.hexdigest()
 
