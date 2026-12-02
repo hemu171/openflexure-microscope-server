@@ -2,7 +2,7 @@
   <div class="uk-card">
     <div class="uk-card-body" :class="{ 'thumbnail-only-card': thumbnailOnly }">
       <div
-        class="uk-card-media-top uk-flex uk-flex-center uk-flex-middle"
+        class="gallery-thumbnail uk-card-media-top uk-flex uk-flex-center uk-flex-middle"
         :class="{ 'thumbnail-only-container': thumbnailOnly }"
       >
         <div class="uk-padding-remove">
@@ -217,6 +217,10 @@ ul {
 
 .thumbnail-only-card {
   width: auto;
+}
+
+.gallery-thumbnail {
+  height: 120px;
 }
 
 .thumbnail-only-container {
