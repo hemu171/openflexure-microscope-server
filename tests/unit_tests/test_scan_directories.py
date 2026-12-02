@@ -1,5 +1,6 @@
 """Test the functionality in the scan_directories module."""
 
+import hashlib
 import json
 import logging
 import math
@@ -331,6 +332,38 @@ def test_sync_recovers_legacy_site_counts(db_engine, legacy_scan):
     assert rebuilt.gallery_info["xy_sites_imaged"] == 2
     assert rebuilt.gallery_info["number_of_images"] == 3
     assert rebuilt.gallery_added_data == {"label": "keep"}
+
+
+def test_sync_rebuilds_row_with_pre_upgrade_hash(db_engine, legacy_scan):
+    """Test that startup sync replaces a hash from previous schema versioning."""
+    scan_dir, current_hash = legacy_scan
+    # Older servers hashed the scan JSON and mtime without the schema version.
+    with open(scan_dir.scan_data_path, "rb") as scan_data_file:
+        metadata = scan_data_file.read()
+    modified = int(scan_dir.get_modified_time()).to_bytes(8, "little")
+    old_hash = hashlib.blake2b(metadata + modified, digest_size=8).hexdigest()
+    with db_engine.session(write=True) as session:
+        entry = session.get(GalleryEntry, scan_dir.name)
+        entry.hash = old_hash
+        # Keep the cached data valid so the only difference is the hash mismatch
+        entry.gallery_info = {
+            **entry.gallery_info,
+            "xy_sites_visited": None,
+            "xy_sites_imaged": 0,
+        }
+
+    # Run the same filesystem sync the gallery uses at startup or refresh
+    db_engine.sync_db_with_file_system()
+
+    rebuilt = db_engine.get(scan_dir.name)
+    assert rebuilt.hash == current_hash
+    assert rebuilt.hash != old_hash
+    # Recompute the site count from disk and preserve gallery-added data.
+    assert rebuilt.gallery_info["xy_sites_imaged"] == 2
+    assert rebuilt.gallery_added_data == {"label": "keep"}
+    with open(scan_dir.scan_data_path, "rb") as scan_data_file:
+        # Rebuilding the cache must preserve the original scan metadata.
+        assert scan_data_file.read() == metadata
 
 
 def test_sync_reuses_persisted_site_counts(db_engine, legacy_scan, mocker):
