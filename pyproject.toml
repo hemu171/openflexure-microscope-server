@@ -18,7 +18,7 @@ classifiers = [
   "Operating System :: OS Independent",
 ]
 dependencies = [
-  "labthings-fastapi==0.3.0",
+  "labthings-fastapi @ https://github.com/labthings/labthings-fastapi/archive/refs/heads/mjpeg-monotonic-time.zip",
   "sangaboard~=0.4.1",
   "opencv-python-headless ~= 4.13.0",
   "openflexure-stitching[libvips]==0.3.1",

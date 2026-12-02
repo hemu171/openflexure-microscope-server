@@ -1,14 +1,11 @@
 """Test server booting and shut down."""
 
-import logging
-
 import pytest
 from fastapi import FastAPI
 
 # Import as ofm server to attempt to minimise confusion with server as a var in other
 # functions and also FastAPI `Server`.
 from openflexure_microscope_server import server as ofm_server
-from openflexure_microscope_server.things.camera import BaseCamera
 
 from .test_server_config import SIM_CONFIG
 
@@ -20,17 +17,15 @@ def test_no_config():
         ofm_server.serve_from_cli([])
 
 
-def test_successful_start(mocker, caplog):
+def test_successful_start(mocker):
     """Check some basic things from the microscope setup.
 
-    This test checks that logging is set up and that the actual function used for
-    handling shutdown events shuts down the mjpeg streams.
+    This test checks that `configure_logging` and `customise_server` are
+    called, and that the right logging configuration is passed to
+    `ThingServer.serve`.
     """
     mock_server = mocker.Mock()
-    # Create a mock for the camera so we can check the MJPEG streams are closed on
-    # shutdown.
-    mock_camera = mocker.Mock(spec=BaseCamera)
-    mock_server.things = {"camera": mock_camera}
+    mock_server.things = {}
     # Mock the LabThings function that returns the server so we have a mock server
     mocker.patch(
         "openflexure_microscope_server.server.lt.ThingServer.from_config",
@@ -40,40 +35,20 @@ def test_successful_start(mocker, caplog):
     mock_log_configure = mocker.patch.object(ofm_server, "configure_logging")
     # Also mock customisation or it will try to access the hard drive and make files.
     mock_customise = mocker.patch.object(ofm_server, "customise_server")
-    # And mock uvicorn.run as we don't want to start a server process
-    mock_uvicorn_run = mocker.patch("openflexure_microscope_server.server.uvicorn.run")
 
     # Run the mock CLI
     ofm_server.serve_from_cli(["-c", SIM_CONFIG])
 
-    # Check that the logging was configures, the server was customised, and uvicorn was
+    # Check that the logging was configured, the server was customised, and uvicorn was
     # run
     assert mock_log_configure.call_count == 1
     assert mock_customise.call_count == 1
-    assert mock_uvicorn_run.call_count == 1
+    assert mock_server.serve.call_count == 1
     # Read the log config that was set
-    log_config = mock_uvicorn_run.call_args.kwargs["log_config"]
+    log_config = mock_server.serve.call_args.kwargs["log_config"]
     # Check both uvicorn loggers were set to propagate
     assert log_config["loggers"]["uvicorn"]["propagate"]
     assert log_config["loggers"]["uvicorn.access"]["propagate"]
-
-    # Now Mock a shutdown signal being sent
-    ofm_server.Server.handle_exit(mock_server.app, "mock_signal", "mock_frame")
-
-    # Check
-    assert mock_camera.kill_mjpeg_streams.call_count == 1
-
-    # Mock shutdown again but with the MJPEG stream throwing a BaseException
-    mock_camera.kill_mjpeg_streams.side_effect = BaseException("mock-54321")
-
-    # This should log at error level but even a BaseException will not cause an error
-    # that stops the shutdown signal propagating
-    with caplog.at_level(logging.ERROR):
-        ofm_server.Server.handle_exit(mock_server.app, "mock_signal", "mock_frame")
-    # Assert there is one error log
-    assert len(caplog.records) == 1
-    # And that it is the message raised by the kill_mjpeg_streams mock
-    assert str(caplog.records[0].msg) == "mock-54321"
 
 
 def test_failed_customise(mocker):
