@@ -41,7 +41,6 @@ export default {
       osdViewer: null,
       isLoading: false,
       queuedIndex: null,
-      usingExistingFullscreen: false,
     };
   },
 
@@ -90,10 +89,9 @@ export default {
 
   methods: {
     handleFullscreenChange() {
-      // Check if the viewer was using an existing fullscreen
-      if (this.usingExistingFullscreen && !document.fullscreenElement) {
+      // Check if leaving fullscreen and make sure viewer is not full page
+      if (!document.fullscreenElement) {
         this.osdViewer?.setFullPage(false);
-        this.usingExistingFullscreen = false;
       }
     },
     visibilityChanged(isVisible) {
@@ -240,7 +238,6 @@ export default {
         // Wait a bit for DOM to resize
         this.$nextTick(() => {
           if (document.fullscreenElement) {
-            this.usingExistingFullscreen = true;
             this.osdViewer.setFullPage(true);
           } else {
             this.osdViewer.setFullScreen(true);
