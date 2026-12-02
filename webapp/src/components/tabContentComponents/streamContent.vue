@@ -92,14 +92,15 @@ export default {
     streamEnabled() {
       return this.ready && !this.disableStream;
     },
-
-    streamImgUri() {
+    streamImgUri: function () {
+      // Only request the real stream if it's enabled AND currently visible on screen
       if (this.isVisible && this.streamEnabled) {
         const url = new URL(`${this.baseUri}/camera/mjpeg_stream`);
         url.searchParams.append("streamId", this.streamId);
         return url.toString();
       }
 
+      // Force the browser to kill the connection by loading a 1 pixel image
       return ONE_PIXEL_FALLBACK;
     },
   },
@@ -133,7 +134,7 @@ export default {
 
     // Mutation observer
     this.sizeObserver = new ResizeObserver(() => {
-      this.handleResize(); // For any element attached to the observer, run handleResize to change
+      this.handleResize(); // For any element attached to the observer, run handleResize() on change
     });
 
     // Safely fetch the DOM element (handles both native HTML and Vue components)
@@ -178,6 +179,32 @@ export default {
   },
 
   methods: {
+    flashStream: function () {
+      // Run an animation that flashes the stream (for capture feedback)
+      let element = this.$refs.streamDisplay;
+
+      // Defensive check in case the ref isn't available
+      if (!element) return;
+
+      element.classList.remove("uk-animation-fade");
+      /* trigger reflow */
+      element.offsetHeight;
+      element.classList.add("uk-animation-fade");
+
+      // Clear the timer if flashStream is called again before the 800ms is up
+      if (this.flashTimeoutId) {
+        clearTimeout(this.flashTimeoutId);
+      }
+
+      // Track the timeout ID
+      this.flashTimeoutId = setTimeout(() => {
+        // Extra defensive check just in case
+        if (element && element.classList) {
+          element.classList.remove("uk-animation-fade");
+        }
+      }, 800);
+    },
+
     updateImageRect() {
       const container = this.$refs.streamDisplay;
       const img = this.$refs["click-frame"];
@@ -211,30 +238,6 @@ export default {
         width,
         height,
       };
-    },
-
-    flashStream() {
-      const element = this.$refs.streamDisplay;
-
-      if (!element) return;
-
-      element.classList.remove("uk-animation-fade");
-      /* trigger reflow */
-      element.offsetHeight;
-      element.classList.add("uk-animation-fade");
-
-      // Clear the timer if flashStream is called again before the 800ms is up
-      if (this.flashTimeoutId) {
-        clearTimeout(this.flashTimeoutId);
-      }
-
-      // Track the timeout ID
-      this.flashTimeoutId = setTimeout(() => {
-        // Extra defensive check just in case
-        if (element && element.classList) {
-          element.classList.remove("uk-animation-fade");
-        }
-      }, 800);
     },
 
     clickMonitor: function (event) {
