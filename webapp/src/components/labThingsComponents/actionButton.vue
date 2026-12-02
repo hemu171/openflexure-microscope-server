@@ -314,6 +314,10 @@ export default {
     },
 
     async startTask() {
+      // Clear the last invocation's display while the new request is pending.
+      this.log = [];
+      this.taskStatus = "";
+      this.progress = null;
       // Starts a new Action task
       this.$emit("submit", this.submitData);
       // Send a request to start a task
