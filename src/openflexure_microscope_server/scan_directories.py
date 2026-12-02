@@ -287,8 +287,9 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
     def _hash(self, path: str) -> str:
         """Create a unique hash for an item.
 
-        For the scan this is a hash of the json file (if it exists) plus the scan
-        modified timestamp.
+        Hash the scan JSON (if present), the scan modification time, and the
+        current schema version. A schema bump invalidates cached gallery entries
+        even when the scan files are unchanged.
 
         :param path: The normalised relative posixpath for the item to hash, in this
             case, the scan directory. This is the primary key of the GalleryEntry table.
