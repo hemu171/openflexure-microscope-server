@@ -374,6 +374,7 @@ def test_gallery_add(timelapse_thing):
 
     # Convert to the basemodel for the server to check viewer data
     gallery_entry_model = timelapse_thing.gallery_db_engine.entry_to_base_model(entry)
+    assert gallery_entry_model.id == f"{entry.created}:timelapse/fake_timelapse"
     assert gallery_entry_model.viewer_data.data_type == "Directory"
     assert gallery_entry_model.viewer_data.starting_index == 0
 
