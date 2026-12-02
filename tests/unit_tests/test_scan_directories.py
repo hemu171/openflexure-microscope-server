@@ -1,5 +1,6 @@
 """Test the functionality in the scan_directories module."""
 
+import hashlib
 import json
 import logging
 import math
@@ -273,6 +274,142 @@ def test_scan_info(db_engine):
     now = time.time()
     assert now - 5 < entry.created < now
     assert now - 5 < entry.modified < now
+
+
+@pytest.fixture
+def legacy_scan(db_engine):
+    """Create a scan and a matching cached database row without site counts."""
+    scan_dir = ScanDirectory.new_scan_dir("legacy_scan", BASE_SCAN_DIR)
+    name = scan_dir.name
+    # Recreate scan metadata from before the site counts were recorded.
+    scan_data = fake_active_scan_data().model_dump()
+    del scan_data["xy_sites_visited"]
+    scan_data["schema_version"] = 2
+    del scan_data["xy_sites_imaged"]
+    with open(scan_dir.scan_data_path, "w", encoding="utf-8") as json_file:
+        json.dump(scan_data, json_file)
+    # Two Z slices share the same XY site. The older XY-only name adds a site.
+    _add_fake_file(scan_dir, "img_-10_20_30.jpeg", in_im_dir=True)
+    _add_fake_file(scan_dir, "img_-10_20_40.jpeg", in_im_dir=True)
+    _add_fake_file(scan_dir, "image_50_60.jpg", in_im_dir=True)
+
+    # Give the legacy row a matching hash so missing fields trigger the rebuild.
+    original_hash = db_engine._hash(name)
+    with db_engine.session(write=True) as session:
+        session.add(
+            GalleryEntry(
+                path=name,
+                hash=original_hash,
+                created=scan_dir.created_time,
+                modified=scan_dir.get_modified_time(),
+                gallery_info={
+                    "duration": None,
+                    "number_of_images": 3,
+                    "stitch_available": False,
+                    "stitched_jpeg": None,
+                    "dzi": None,
+                },
+                gallery_added_data={"label": "keep"},
+            )
+        )
+
+    return scan_dir, original_hash
+
+
+def test_sync_recovers_legacy_site_counts(db_engine, legacy_scan):
+    """Test that missing site counts are recovered from a legacy scan."""
+    scan_dir, original_hash = legacy_scan
+
+    # Sync with the filesystem to rebuild the row whose site counts are missing.
+    db_engine.sync_db_with_file_system()
+
+    rebuilt = db_engine.get(scan_dir.name)
+    assert rebuilt.hash == original_hash
+    assert scan_dir.get_scan_data().xy_sites_imaged is None
+    # visited can't be known after the scan, and so remains as None
+    assert rebuilt.gallery_info["xy_sites_visited"] is None
+    # sites images can be solved from the images in the scan, and is updated
+    assert rebuilt.gallery_info["xy_sites_imaged"] == 2
+    assert rebuilt.gallery_info["number_of_images"] == 3
+    assert rebuilt.gallery_added_data == {"label": "keep"}
+
+
+def test_sync_rebuilds_row_with_pre_upgrade_hash(db_engine, legacy_scan):
+    """Test that startup sync replaces a hash from previous schema versioning."""
+    scan_dir, current_hash = legacy_scan
+    # Older servers hashed the scan JSON and mtime without the schema version.
+    with open(scan_dir.scan_data_path, "rb") as scan_data_file:
+        metadata = scan_data_file.read()
+    modified = int(scan_dir.get_modified_time()).to_bytes(8, "little")
+    old_hash = hashlib.blake2b(metadata + modified, digest_size=8).hexdigest()
+    with db_engine.session(write=True) as session:
+        entry = session.get(GalleryEntry, scan_dir.name)
+        entry.hash = old_hash
+        # Keep the cached data valid so the only difference is the hash mismatch
+        entry.gallery_info = {
+            **entry.gallery_info,
+            "xy_sites_visited": None,
+            "xy_sites_imaged": 0,
+        }
+
+    # Run the same filesystem sync the gallery uses at startup or refresh
+    db_engine.sync_db_with_file_system()
+
+    rebuilt = db_engine.get(scan_dir.name)
+    assert rebuilt.hash == current_hash
+    assert rebuilt.hash != old_hash
+    # Recompute the site count from disk and preserve gallery-added data.
+    assert rebuilt.gallery_info["xy_sites_imaged"] == 2
+    assert rebuilt.gallery_added_data == {"label": "keep"}
+    with open(scan_dir.scan_data_path, "rb") as scan_data_file:
+        # Rebuilding the cache must preserve the original scan metadata.
+        assert scan_data_file.read() == metadata
+
+
+def test_sync_reuses_persisted_site_counts(db_engine, legacy_scan, mocker):
+    """Test that an unchanged scan reuses the site counts saved in SQLite."""
+    scan_dir, _ = legacy_scan
+
+    # Sync with the filesystem to recover the counts and save them in SQLite.
+    db_engine.sync_db_with_file_system()
+    saved_hash = db_engine.get(scan_dir.name).hash
+    # A call to scan_info would read the scan files and recalculate the counts.
+    scan_info = mocker.spy(ScanDirectory, "scan_info")
+
+    # Sync again with the filesystem while the scan files are unchanged.
+    db_engine.sync_db_with_file_system()
+
+    cached = db_engine.get(scan_dir.name)
+    assert cached.hash == saved_hash
+    assert cached.gallery_info["xy_sites_visited"] is None
+    assert cached.gallery_info["xy_sites_imaged"] == 2
+    scan_info.assert_not_called()
+
+
+def test_sync_recounts_sites_when_images_change(db_engine, legacy_scan):
+    """Test that adding an image updates the site count and hash in SQLite."""
+    scan_dir, _ = legacy_scan
+
+    # Sync with the filesystem to start with a valid cached row.
+    db_engine.sync_db_with_file_system()
+    rebuilt = db_engine.get(scan_dir.name)
+
+    _add_fake_file(scan_dir, "img_70_80_90.jpeg", in_im_dir=True)
+    # Advance the directory mtime past the hash's whole-second resolution.
+    new_mtime = int(max(rebuilt.modified, scan_dir.get_modified_time())) + 1
+    os.utime(scan_dir.images_dir, (new_mtime, new_mtime))
+
+    # Sync again with the filesystem so the changed hash triggers a rebuild.
+    db_engine.sync_db_with_file_system()
+
+    refreshed = db_engine.get(scan_dir.name)
+    assert refreshed.hash != rebuilt.hash
+    assert refreshed.hash == db_engine._hash(scan_dir.name)
+    assert rebuilt.gallery_info["xy_sites_imaged"] == 2
+    assert refreshed.gallery_info["xy_sites_imaged"] == 3
+    assert scan_dir.get_scan_data().xy_sites_imaged is None
+    assert refreshed.gallery_info["number_of_images"] == 4
+    assert refreshed.gallery_added_data == {"label": "keep"}
 
 
 def test_get_final_stitch(db_engine):
