@@ -25,7 +25,6 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from datetime import datetime
 from threading import RLock
 from types import TracebackType
 from typing import (
@@ -95,17 +94,15 @@ class PicameraStreamOutput(Output):
         _audio: bool = False,
     ) -> None:
         """Add a frame to the stream's ringbuffer."""
+        # NB: `picamera2` uses timestamps in us, `MJPEGStream` works in `ns`.
         if timestamp is None or self.encoder.firsttimestamp is None:
-            frame_timestamp = None
+            self.stream.add_frame(frame)
         else:
-            # The difference between unix time and the CPU time. Do not cache this
-            # number as it can change with clock slew or other time adjustments.
-            cpu_dt = time.time() - time.monotonic()
-            # Reconstruct full CPU time of the frame in us
-            timestamp += self.encoder.firsttimestamp
-            # Convert to datetime
-            frame_timestamp = datetime.fromtimestamp(cpu_dt + timestamp / 1e6)
-        self.stream.add_frame(frame, frame_timestamp)
+            # The timestamp argument is microseconds since `self.encoder.firsttimestamp`.
+            # We add the first timestamp to get system monotonic time, then multiply by
+            # 1000 so that it matches `time.monotonic_ns()`.
+            ns = (timestamp + self.encoder.firsttimestamp) * 1000
+            self.stream.add_frame(frame, timestamp=ns)
 
 
 class PiCamera2StreamingMode(StreamingMode):

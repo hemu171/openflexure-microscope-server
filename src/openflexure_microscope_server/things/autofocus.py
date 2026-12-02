@@ -237,6 +237,10 @@ class SharpnessDataArrays(BaseModel):
     Each JPEG Size (representing a sharpness metric) has an associated timestamp,
     as does each stage position. The stage positions need to be interpolated so
     they correspond with the image timestamps.
+
+    Timestamps come from Python's `time.monotonic_ns()` and should therefore be
+    in units of nanoseconds. These times are only intended for relative use,
+    and zero has no fixed definition.
     """
 
     jpeg_times: NDArray
@@ -296,8 +300,8 @@ class JPEGSharpnessMonitor:
             )
         LOGGER.debug(f"Created sharpness monitor with {stage}, {camera}")
         self._stage_positions: list[Mapping[str, int]] = []
-        self._stage_times: list[float] = []
-        self._jpeg_times: list[float] = []
+        self._stage_times: list[int] = []
+        self._jpeg_times: list[int] = []
         self._jpeg_sizes: list[int] = []
         self._focus_foms: list[float] = []
 
@@ -312,13 +316,13 @@ class JPEGSharpnessMonitor:
         return self._stage_positions
 
     @property
-    def stage_times(self) -> Sequence[float]:
-        """The timestamps recorded for stage position updates."""
+    def stage_times(self) -> Sequence[int]:
+        """The timestamps recorded for stage position updates, in nanoseconds."""
         return self._stage_times
 
     @property
-    def jpeg_times(self) -> Sequence[float]:
-        """The timestamps recorded for captured JPEG frames."""
+    def jpeg_times(self) -> Sequence[int]:
+        """The timestamps recorded for captured JPEG frames, in nanoseconds."""
         return self._jpeg_times
 
     @property
@@ -347,7 +351,7 @@ class JPEGSharpnessMonitor:
         """Start monitoring sharpness metrics."""
         self.running = True
         async for frame in self.camera.lores_mjpeg_stream.frames():
-            self._jpeg_times.append(frame.timestamp.timestamp())
+            self._jpeg_times.append(frame.timestamp)
 
             # JPEG sharpness metric
             if self.record & SharpnessMethod.JPEG:
@@ -390,14 +394,14 @@ class JPEGSharpnessMonitor:
         collected.
         """
         # Store the start time and position
-        self._stage_times.append(time.time())
+        self._stage_times.append(time.monotonic_ns())
         self._stage_positions.append(self.stage.position)
 
         # Main move
         self.stage.move_relative(z=dz, block_cancellation=block_cancellation)
 
         # Store the end time and position
-        self._stage_times.append(time.time())
+        self._stage_times.append(time.monotonic_ns())
         self._stage_positions.append(self.stage.position)
 
         # Index of the data for this movement

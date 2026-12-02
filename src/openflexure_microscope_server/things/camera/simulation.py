@@ -12,7 +12,6 @@ import io
 import logging
 import re
 import time
-from datetime import datetime
 from threading import Thread
 from types import TracebackType
 from typing import Optional, Self, overload
@@ -469,7 +468,7 @@ class SimulatedCamera(BaseCamera):
                 time.sleep(wait_time)
             last_frame_t = time.monotonic()
 
-            timestamp = datetime.now()
+            timestamp = time.monotonic_ns()
             frame = self.generate_frame()
             self.mjpeg_stream.add_frame(_frame2bytes(frame), timestamp)
             ds_frame = frame.resize((320, 240), resample=Image.Resampling.NEAREST)
