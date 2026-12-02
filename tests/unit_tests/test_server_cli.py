@@ -1,8 +1,5 @@
 """Test server booting and shut down."""
 
-import logging
-
-import anyio
 import pytest
 from fastapi import FastAPI
 
@@ -20,16 +17,14 @@ def test_no_config():
         ofm_server.serve_from_cli([])
 
 
-def test_successful_start(mocker, caplog):
+def test_successful_start(mocker):
     """Check some basic things from the microscope setup.
 
-    This test checks that logging is set up and that the actual function used for
-    handling shutdown events shuts down the mjpeg streams.
+    This test checks that `configure_logging` and `customise_server` are
+    called, and that the right logging configuration is passed to
+    `ThingServer.serve`.
     """
     mock_server = mocker.Mock()
-    # Create a mock message broker so we can check streams are shut down
-    mock_server.message_broker = mocker.Mock()
-    mock_server.message_broker.close_streams = mocker.AsyncMock()
     mock_server.things = {}
     # Mock the LabThings function that returns the server so we have a mock server
     mocker.patch(
@@ -40,8 +35,6 @@ def test_successful_start(mocker, caplog):
     mock_log_configure = mocker.patch.object(ofm_server, "configure_logging")
     # Also mock customisation or it will try to access the hard drive and make files.
     mock_customise = mocker.patch.object(ofm_server, "customise_server")
-    # And mock uvicorn.run as we don't want to start a server process
-    mock_uvicorn_run = mocker.patch("openflexure_microscope_server.server.uvicorn.run")
 
     # Run the mock CLI
     ofm_server.serve_from_cli(["-c", SIM_CONFIG])
@@ -50,32 +43,12 @@ def test_successful_start(mocker, caplog):
     # run
     assert mock_log_configure.call_count == 1
     assert mock_customise.call_count == 1
-    assert mock_uvicorn_run.call_count == 1
+    assert mock_server.serve.call_count == 1
     # Read the log config that was set
-    log_config = mock_uvicorn_run.call_args.kwargs["log_config"]
+    log_config = mock_server.serve.call_args.kwargs["log_config"]
     # Check both uvicorn loggers were set to propagate
     assert log_config["loggers"]["uvicorn"]["propagate"]
     assert log_config["loggers"]["uvicorn.access"]["propagate"]
-
-    # Now Mock a shutdown signal being sent
-    mock_uvicorn_server = mocker.Mock()
-    mock_uvicorn_server.servers = []
-    mock_uvicorn_server.server_state.connections = []
-    mock_uvicorn_server.config.timeout_graceful_shutdown = 1
-    mock_uvicorn_server._wait_tasks_to_complete = mocker.AsyncMock()
-    anyio.run(ofm_server.Server.shutdown, mock_uvicorn_server)
-
-    # Mock shutdown again but with the MJPEG stream throwing a BaseException
-    mock_server.message_broker.close_streams.side_effect = BaseException("mock-54321")
-
-    # This should log at error level but even a BaseException will not cause an error
-    # that stops the shutdown signal propagating
-    with caplog.at_level(logging.ERROR):
-        anyio.run(ofm_server.Server.shutdown, mock_uvicorn_server)
-    # Assert there is one error log
-    assert len(caplog.records) == 1
-    # And that it is the message raised by the kill_mjpeg_streams mock
-    assert str(caplog.records[0].msg) == "mock-54321"
 
 
 def test_failed_customise(mocker):
