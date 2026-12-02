@@ -138,7 +138,10 @@ export default {
       return `${this.baseUri}/data`;
     },
     thumbnailPath() {
-      return `${this.dataUri}/${this.itemData.thumbnail_source}`;
+      const { modified, thumbnail_source } = this.itemData;
+      // The thumbnail path can be reused. Version it with the item's modification time.
+      const version = new URLSearchParams({ version: String(modified) });
+      return `${this.dataUri}/${thumbnail_source}?${version}`;
     },
     /**
      * Return True if there is a viewer available for this card's data.
