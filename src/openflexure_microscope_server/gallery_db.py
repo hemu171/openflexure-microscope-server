@@ -131,6 +131,9 @@ class GalleryCardMessages(BaseModel):
 class GalleryEntryModel(BaseModel):
     """The data required for each entry in the gallery."""
 
+    id: str
+    """Identify an item by its mounted path and creation time."""
+
     name: str
     """The display name for the item in the gallery."""
 
@@ -418,9 +421,11 @@ class OFMGalleryDBEngine(ABC):
             if entry.thumbnail_source is None
             else self._mounted_path(entry.thumbnail_source)
         )
+        path = self._mounted_path(entry.path)
         return GalleryEntryModel(
+            id=f"{entry.created}:{path}",
             name=entry.path,
-            path=self._mounted_path(entry.path),
+            path=path,
             thing=self._thing.name,
             delete_endpoint=self._delete_endpoint(entry.path),
             created=entry.created,

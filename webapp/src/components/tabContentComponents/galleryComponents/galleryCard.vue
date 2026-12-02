@@ -2,7 +2,7 @@
   <div class="uk-card">
     <div class="uk-card-body" :class="{ 'thumbnail-only-card': thumbnailOnly }">
       <div
-        class="uk-card-media-top uk-flex uk-flex-center uk-flex-middle"
+        class="gallery-thumbnail uk-card-media-top uk-flex uk-flex-center uk-flex-middle"
         :class="{ 'thumbnail-only-container': thumbnailOnly }"
       >
         <div class="uk-padding-remove">
@@ -138,7 +138,10 @@ export default {
       return `${this.baseUri}/data`;
     },
     thumbnailPath() {
-      return `${this.dataUri}/${this.itemData.thumbnail_source}`;
+      const { modified, thumbnail_source } = this.itemData;
+      // The thumbnail path can be reused. Version it with the item's modification time.
+      const version = new URLSearchParams({ version: String(modified) });
+      return `${this.dataUri}/${thumbnail_source}?${version}`;
     },
     /**
      * Return True if there is a viewer available for this card's data.
@@ -214,6 +217,10 @@ ul {
 
 .thumbnail-only-card {
   width: auto;
+}
+
+.gallery-thumbnail {
+  height: 120px;
 }
 
 .thumbnail-only-container {
