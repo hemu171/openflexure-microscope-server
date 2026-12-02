@@ -50,7 +50,15 @@ export default {
 
   methods: {
     toggle() {
-      UIkit.modal(this.$refs.modal).toggle();
+      const help = this.$refs.modal;
+      // Let the shortcut close this dialog, but avoid replacing another overlay.
+      const openOverlay = document.querySelector(
+        ".uk-modal.uk-open, .uk-lightbox.uk-open, dialog[open], .driver-active",
+      );
+      if (!help.classList.contains("uk-open") && openOverlay) {
+        return;
+      }
+      UIkit.modal(help).toggle();
     },
   },
 };
