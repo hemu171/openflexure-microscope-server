@@ -238,7 +238,7 @@ class SharpnessDataArrays(BaseModel):
     as does each stage position. The stage positions need to be interpolated so
     they correspond with the image timestamps.
 
-    Timestamps come from Python's `time.monotonic_ns()` and should therefore be
+    Timestamps come from Python's ``time.monotonic_ns()`` and should therefore be
     in units of nanoseconds. These times are only intended for relative use,
     and zero has no fixed definition.
     """
