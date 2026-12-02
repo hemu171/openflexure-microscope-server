@@ -14,6 +14,13 @@
       @dblclick="clickMonitor"
     />
 
+    <graticuleOverlay
+      v-if="showGraticule && isVisible && streamEnabled && imageRect"
+      :image-rect="imageRect"
+      :vertical-lines="graticuleVerticalLines"
+      :horizontal-lines="graticuleHorizontalLines"
+    />
+
     <div v-if="!streamEnabled" class="uk-height-1-1">
       <div v-if="waiting" class="uk-position-center">
         <div uk-spinner="ratio: 4.5"></div>
@@ -35,12 +42,17 @@ import { eventBus } from "../../eventBus.js";
 import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState } from "pinia";
+import graticuleOverlay from "./streamComponents/Graticule.vue";
 
 const ONE_PIXEL_FALLBACK = "data:image/PNG;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
 // Export main app
 export default {
   name: "StreamDisplay",
+
+  components: {
+    graticuleOverlay,
+  },
 
   props: {
     streamId: {
@@ -62,12 +74,22 @@ export default {
       displaySize: [0, 0],
       displayPosition: [0, 0],
       resizeTimeoutId: null,
+      imageRect: null,
     };
   },
 
   computed: {
-    ...mapState(useSettingsStore, ["ready", "baseUri", "disableStream", "waiting"]),
-    streamEnabled: function () {
+    ...mapState(useSettingsStore, [
+      "ready",
+      "baseUri",
+      "disableStream",
+      "waiting",
+      "showGraticule",
+      "graticuleVerticalLines",
+      "graticuleHorizontalLines",
+    ]),
+
+    streamEnabled() {
       return this.ready && !this.disableStream;
     },
     streamImgUri: function () {
@@ -80,6 +102,16 @@ export default {
 
       // Force the browser to kill the connection by loading a 1 pixel image
       return ONE_PIXEL_FALLBACK;
+    },
+  },
+
+  watch: {
+    streamEnabled() {
+      this.$nextTick(this.updateImageRect);
+    },
+
+    isVisible() {
+      this.$nextTick(this.updateImageRect);
     },
   },
 
@@ -173,6 +205,41 @@ export default {
       }, 800);
     },
 
+    updateImageRect() {
+      const container = this.$refs.streamDisplay;
+      const img = this.$refs["click-frame"];
+
+      if (
+        !container ||
+        !img ||
+        !this.isVisible ||
+        !this.streamEnabled ||
+        !img.naturalWidth ||
+        !img.naturalHeight
+      ) {
+        this.imageRect = null;
+        return;
+      }
+
+      const containerRect = container.getBoundingClientRect();
+      const imgRect = img.getBoundingClientRect();
+
+      // Match object-fit: contain using the actual stream aspect ratio.
+      const scale = Math.min(imgRect.width / img.naturalWidth, imgRect.height / img.naturalHeight);
+
+      const width = img.naturalWidth * scale;
+      const height = img.naturalHeight * scale;
+
+      // Center the graticule over the rendered image.
+      // The image is centered by its container's available box.
+      this.imageRect = {
+        left: imgRect.left - containerRect.left + (imgRect.width - width) / 2,
+        top: imgRect.top - containerRect.top + (imgRect.height - height) / 2,
+        width,
+        height,
+      };
+    },
+
     clickMonitor: function (event) {
       // Calculate steps from event coordinates
       let xCoordinate = event.offsetX;
@@ -207,6 +274,8 @@ export default {
     handleDoneResize: function () {
       // Recalculate size
       this.recalculateSize();
+      this.$nextTick(this.updateImageRect);
+
       // Handle closed stream
       if (this.displaySize[0] == 0 && this.displaySize[1] == 0) {
         // If this stream was previously active
@@ -245,6 +314,7 @@ export default {
           this.store.setCameraStreamAspectRatio(img.naturalWidth, img.naturalHeight);
         }
       }
+      this.$nextTick(this.updateImageRect);
     },
   },
 };
@@ -252,12 +322,16 @@ export default {
 
 <style scoped lang="less">
 .stream-display img {
+  display: block;
+  width: 100%;
   height: 100%;
-  text-align: center;
+  margin-left: auto;
+  margin-right: auto;
   object-fit: contain;
 }
 
 .stream-display {
+  position: relative;
   width: 100%;
   height: 100%;
 }
