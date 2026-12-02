@@ -47,10 +47,13 @@ IMG_DIR_NAME = "images"
 SCAN_ZERO_PAD_DIGITS = 4
 
 STITCH_REGEX = re.compile(r"stitched\.jpe?g$")
-IMAGE_REGEX = re.compile(r"-?[0-9]+_-?[0-9]+\.jpe?g$")
+IMAGE_REGEX = re.compile(r"(-?[0-9]+)_(-?[0-9]+)(?:_-?[0-9]+)?\.jpe?g$")
 
 SCAN_DATA_FILENAME = "scan_data.json"
-SCAN_DATA_SCHEMA_VERSION = 2
+SCAN_DATA_SCHEMA_VERSION = 3
+# This schema version covers BaseScanData, ActiveScanData and HistoricScanData.
+# If these fields are updated, increment the version number and follow the instructions
+# in tests/unit_tests/test_scan_data.py::test_scan_data_schema_is_versioned to update
 
 
 class ScanGalleryInfo(BaseModel):
@@ -65,10 +68,15 @@ class ScanGalleryInfo(BaseModel):
     stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
+    xy_sites_visited: Optional[int]
+    xy_sites_imaged: int
 
 
 class BaseScanData(BaseModel):
     """Data about a scan not including workflow specific data.
+
+    Bump SCAN_DATA_SCHEMA_VERSION and update the historic migration when
+    changing the schema of this model or any of its subclasses.
 
     For including workflow specific data see also:
 
@@ -111,6 +119,12 @@ class BaseScanData(BaseModel):
 
     image_count: int = 0
     """The number of images taken."""
+
+    xy_sites_visited: Optional[int] = None
+    """The number of sites visited, including those skipped, or None if unrecorded."""
+
+    xy_sites_imaged: Optional[int] = None
+    """The number of scan sites with at least one capture, or None if unrecorded."""
 
     duration: Optional[timedelta] = None
     """The duration of the scan.
@@ -215,12 +229,15 @@ class HistoricScanData(BaseScanData):
     @model_validator(mode="before")
     @classmethod
     def coerce_legacy(cls, data: dict) -> dict:
-        """Coerce any scan data from before version 2 into the version 2 format."""
-        # Before the current version no schema_version was set
+        """Upgrade unversioned and version 2 scan metadata for validation."""
         if "schema_version" in data:
+            if data["schema_version"] == 2:
+                # Missing site counts remain unknown and can be recovered where possible.
+                return {**data, "schema_version": 3}
             return data
 
-        if "correlation_resize" and "overlap" in data:
+        data = {**data, "schema_version": 3}
+        if "correlation_resize" in data and "overlap" in data:
             correlation_resize = data.pop("correlation_resize")
             # Note we don't pop overlap, as it is a setting for the legacy workflow as well
             # as a stitching setting.
@@ -281,15 +298,16 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         scan_dir_obj = ScanDirectory(path, self._data_dir)
         data_file = scan_dir_obj.scan_data_path
 
-        h = hashlib.blake2b(digest_size=8)
+        hash_object = hashlib.blake2b(digest_size=8)
         if data_file is not None and os.path.exists(data_file):
             with open(data_file, "rb") as f_obj:
                 # Update hash object based on the scan info file and the folder
                 # modified time
-                h.update(f_obj.read())
-        h.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+                hash_object.update(f_obj.read())
+        hash_object.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+        hash_object.update(SCAN_DATA_SCHEMA_VERSION.to_bytes(8, "little"))
 
-        return h.hexdigest()
+        return hash_object.hexdigest()
 
     def _generate_entry(
         self, path: str, gallery_added_data: Optional[dict] = None
@@ -377,7 +395,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         info = ScanGalleryInfo(**entry.gallery_info)
 
         # Can't stitch if there aren't enough images.
-        if info.number_of_images <= 1:
+        if info.xy_sites_imaged <= 1:
             return []
 
         # If a stitched image and DZI are available then there is nothing to stitch
@@ -653,9 +671,23 @@ class ScanDirectory:
             else scan_data.duration.total_seconds()
         )
 
+        xy_sites_imaged = None if scan_data is None else scan_data.xy_sites_imaged
+        if xy_sites_imaged is None:
+            # Scans have XY or XYZ filenames. Count all z slices at an xy
+            # coordinate as one site.
+            xy_sites_imaged = len(
+                {
+                    (int(match[1]), int(match[2]))
+                    for filename in scan_images
+                    if (match := IMAGE_REGEX.search(filename))
+                }
+            )
+
         return ScanGalleryInfo(
             duration=duration,
+            xy_sites_visited=None if scan_data is None else scan_data.xy_sites_visited,
             number_of_images=number_of_images,
+            xy_sites_imaged=xy_sites_imaged,
             stitch_available=stitch_available,
             dzi=dzi,
             stitched_jpeg=stitched_jpeg,
