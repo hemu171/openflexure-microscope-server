@@ -297,30 +297,37 @@ class Timelapse(OFMThing):
     )
 
     @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
-    def tab_ui(self) -> ui.UIElementList:
+    def tab_ui(self) -> ui.SidebarTabSpec:
         """Return the UI specification for the tab in the webapp."""
-        return ui.UIElementList(
-            [
-                ui.property_control_for(
-                    self, "duration", label="Total Duration", input_style="DurationHMS"
-                ),
-                ui.property_control_for(
-                    self, "dt", label="Time Between Captures (seconds)"
-                ),
-                ui.property_control_for(
-                    self, "autofocus_enabled", label="Autofocus Before Each Capture"
-                ),
-                ui.property_control_for(
-                    self, "autofocus_dz", label="Autofocus Range (steps)"
-                ),
-                ui.action_button_for(
-                    self,
-                    "capture_timelapse",
-                    submit_label="Capture Timelapse",
-                    can_terminate=True,
-                    requires_confirmation=False,
-                ),
-            ],
+        return ui.SidebarTabSpec(
+            ui_elements_sidebar=ui.UIElementList(
+                [
+                    ui.property_control_for(
+                        self,
+                        "duration",
+                        label="Total Duration",
+                        input_style="DurationHMS",
+                    ),
+                    ui.property_control_for(
+                        self, "dt", label="Time Between Captures (seconds)"
+                    ),
+                    ui.property_control_for(
+                        self, "autofocus_enabled", label="Autofocus Before Each Capture"
+                    ),
+                    ui.property_control_for(
+                        self, "autofocus_dz", label="Autofocus Range (steps)"
+                    ),
+                    ui.action_button_for(
+                        self,
+                        "capture_timelapse",
+                        submit_label="Capture Timelapse",
+                        can_terminate=True,
+                        requires_confirmation=False,
+                    ),
+                ],
+            ),
+            # An empty UIElementList in ui_elements_main provides only a stream as the main view
+            ui_elements_main=ui.UIElementList([]),
         )
 
     dt: float = lt.setting(default=2.0, ge=0.2)
