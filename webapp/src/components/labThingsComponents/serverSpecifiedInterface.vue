@@ -34,6 +34,10 @@
         @changed="propertyChanged(index, $event)"
       />
     </simple-accordion>
+    <stream-display
+      v-else-if="element.element_type === 'stream_display'"
+      :stream-id="element.stream_id"
+    />
     <div v-else-if="element.element_type === 'container'" :class="element.css_class">
       <server-specified-interface
         :elements="element.children"
@@ -48,6 +52,7 @@
 import SimpleAccordion from "../genericComponents/simpleAccordion.vue";
 import ServerSpecifiedPropertyControl from "./serverSpecifiedPropertyControl.vue";
 import ServerSpecifiedActionButton from "./serverSpecifiedActionButton.vue";
+import StreamDisplay from "@/components/tabContentComponents/streamContent.vue";
 
 export default {
   name: "ServerSpecifiedInterface",
@@ -56,6 +61,7 @@ export default {
     SimpleAccordion,
     ServerSpecifiedPropertyControl,
     ServerSpecifiedActionButton,
+    StreamDisplay,
   },
 
   props: {

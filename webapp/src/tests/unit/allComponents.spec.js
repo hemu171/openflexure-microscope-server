@@ -166,7 +166,16 @@ describe("Unit Test", () => {
             }),
             thingList: () => [],
             getOngoingAction: () => Promise.resolve(),
-            getThingEndpoint: () => Promise.resolve([]),
+            getThingEndpoint: (_thing, endpoint) =>
+              Promise.resolve(
+                endpoint === "tab_ui"
+                  ? {
+                      tab_spec: "sidebar",
+                      ui_elements_sidebar: [],
+                      ui_elements_main: [],
+                    }
+                  : [],
+              ),
             modalError: "",
             ...(override.global?.mocks || {}),
             ...(override.mocks || {}),

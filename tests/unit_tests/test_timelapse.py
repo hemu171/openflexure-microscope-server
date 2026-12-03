@@ -48,24 +48,27 @@ def test_timelapse_tab_description_and_ui_endpoint(timelapse_thing):
     assert tab_description.icon == "timelapse"
 
     # The endpoint with the full tab interface.
-    tab_ui = timelapse_thing.tab_ui().root
+    tab_ui = timelapse_thing.tab_ui()
 
-    assert len(tab_ui) == 5
-    assert isinstance(tab_ui[0], PropertyControl)
-    assert tab_ui[0].property_name == "duration"
-    assert tab_ui[0].label == "Total Duration"
-    assert isinstance(tab_ui[1], PropertyControl)
-    assert tab_ui[1].property_name == "dt"
-    assert tab_ui[1].label == "Time Between Captures (seconds)"
-    assert isinstance(tab_ui[2], PropertyControl)
-    assert tab_ui[2].property_name == "autofocus_enabled"
-    assert tab_ui[2].label == "Autofocus Before Each Capture"
-    assert isinstance(tab_ui[3], PropertyControl)
-    assert tab_ui[3].property_name == "autofocus_dz"
-    assert tab_ui[3].label == "Autofocus Range (steps)"
-    assert isinstance(tab_ui[4], ActionButton)
-    assert tab_ui[4].action == "capture_timelapse"
-    assert tab_ui[4].submit_label == "Capture Timelapse"
+    assert tab_ui.tab_spec == "sidebar"
+    assert len(tab_ui.ui_elements_sidebar.root) == 5
+    assert len(tab_ui.ui_elements_main.root) == 0
+    sidebar = tab_ui.ui_elements_sidebar.root
+    assert isinstance(sidebar[0], PropertyControl)
+    assert sidebar[0].property_name == "duration"
+    assert sidebar[0].label == "Total Duration"
+    assert isinstance(sidebar[1], PropertyControl)
+    assert sidebar[1].property_name == "dt"
+    assert sidebar[1].label == "Time Between Captures (seconds)"
+    assert isinstance(sidebar[2], PropertyControl)
+    assert sidebar[2].property_name == "autofocus_enabled"
+    assert sidebar[2].label == "Autofocus Before Each Capture"
+    assert isinstance(sidebar[3], PropertyControl)
+    assert sidebar[3].property_name == "autofocus_dz"
+    assert sidebar[3].label == "Autofocus Range (steps)"
+    assert isinstance(sidebar[4], ActionButton)
+    assert sidebar[4].action == "capture_timelapse"
+    assert sidebar[4].submit_label == "Capture Timelapse"
 
 
 @dataclass
