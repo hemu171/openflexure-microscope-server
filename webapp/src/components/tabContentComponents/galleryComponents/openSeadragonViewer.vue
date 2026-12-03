@@ -67,7 +67,6 @@ export default {
   },
 
   async mounted() {
-    document.addEventListener("fullscreenchange", this.handleFullscreenChange);
     useIntersectionObserver(
       this.$refs.osdViewerContainer,
       ([{ isIntersecting }]) => {
@@ -78,7 +77,6 @@ export default {
   },
 
   beforeUnmount() {
-    document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
     // Remove global signal listener to perform a gallery refresh
     if (this.osdViewer) {
       this.osdViewer.setFullPage(false);
@@ -88,12 +86,6 @@ export default {
   },
 
   methods: {
-    handleFullscreenChange() {
-      // Check if leaving fullscreen and make sure viewer is not full page
-      if (!document.fullscreenElement) {
-        this.osdViewer?.setFullPage(false);
-      }
-    },
     visibilityChanged(isVisible) {
       // adding this check to avoid error when the viewer is not yet initialized.
       if (isVisible) {
