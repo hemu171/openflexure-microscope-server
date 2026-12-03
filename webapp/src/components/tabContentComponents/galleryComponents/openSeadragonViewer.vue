@@ -79,7 +79,6 @@ export default {
   beforeUnmount() {
     // Remove global signal listener to perform a gallery refresh
     if (this.osdViewer) {
-      this.osdViewer.setFullPage(false);
       this.osdViewer.destroy();
       this.osdViewer = null;
     }
