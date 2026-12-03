@@ -4,6 +4,7 @@ import { useSettingsStore } from "@/stores/settings";
 
 /**
  * Bind hardware input listeners (mouse wheel and keyboard shortcuts) to the app.
+ * If these are updated, ensure that the manual in keyboardHelp.vue is also updated.
  *
  */
 
