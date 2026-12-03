@@ -46,6 +46,9 @@ This phase focuses on planning the release and, crucially, getting any major inf
     * [ ] Final OS changes merged
 * [ ] **Test default frontend settings with frozen features** (eg scan settings)
 * [ ] **Communication:** Inform the team that all new feature work should target the *next* milestone.
+* [ ] **Update:** If any Webapp keyboard shortcuts were changed in this cycle:
+  * [ ] Ensure these are added to the handbook
+  * [ ] Ensure the Webapp keyboard help modal (launched with the ? key) is updated
 * [ ] **Final Server Repo Commit:** Create a (hopefully) final commit to the server before building the OS with the new version and updated changelog. This commit should include the following:
     * [ ] **Adjusted default frontend settings if required** (eg scan settings)
     * [ ] Update version string in:
