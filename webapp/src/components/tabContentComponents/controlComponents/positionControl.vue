@@ -72,7 +72,18 @@ and zero position buttons. It also includes the d-pad.
       </li>
     </ul>
 
-    <stageControlButtons id="stage-direction-controls" />
+    <div class="stage-direction-controls uk-flex uk-flex-column uk-flex-middle uk-margin">
+      <stageControlButtons
+        id="stage-xy-controls"
+        class="uk-margin-remove"
+        :show-focus-controls="false"
+      />
+      <stageControlButtons
+        id="stage-z-controls"
+        class="uk-margin-remove"
+        :show-dpad="false"
+      />
+    </div>
   </div>
 </template>
 
@@ -230,16 +241,25 @@ export default {
     id: "position-control",
     steps: [
       {
-        element: "#stage-direction-controls",
-        title: "Stage movement",
+        element: "#stage-xy-controls",
+        title: "XY stage movement",
         description:
-          "Use the directional buttons to move the microscope stage horizontally and vertically. Use the focus buttons to move the stage up and down.<br><br>You can also expand the Position section to enter coordinates, move to a specific position, or set the current position as zero.",
+          "Use the directional buttons to move the microscope stage in the XY plane."
+      },
+      {
+        element: "#stage-z-controls",
+        title: "Manual focus",
+        description: "Use the focus buttons to move the objective up and down.",
       },
     ],
   },
 };
 </script>
 <style scoped>
+.stage-direction-controls {
+  gap: 22px;
+}
+
 .input-and-buttons-container {
   display: flex;
   flex-flow: column wrap;
