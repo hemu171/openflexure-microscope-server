@@ -123,8 +123,8 @@ class BaseScanData(BaseModel):
     xy_sites_visited: Optional[int] = None
     """The number of sites visited, including those skipped, or None if unrecorded."""
 
-    xy_sites_imaged: Optional[int] = None
-    """The number of scan sites with at least one capture, or None if unrecorded."""
+    xy_sites_imaged: int
+    """The number of scan sites with at least one capture."""
 
     duration: Optional[timedelta] = None
     """The duration of the scan.
@@ -215,6 +215,10 @@ class BaseScanData(BaseModel):
         return "Unknown" if value is None else value
 
 
+class NoXYSiteError(Exception):
+    """Historical scan metadata is missing the imaged XY site count."""
+
+
 class HistoricScanData(BaseScanData):
     """A Model for the scan data that has been loaded from disk.
 
@@ -228,8 +232,12 @@ class HistoricScanData(BaseScanData):
 
     @model_validator(mode="before")
     @classmethod
-    def coerce_legacy(cls, data: dict) -> dict:
+    def coerce_legacy(cls, data: Any) -> Any:
         """Upgrade unversioned and version 2 scan metadata for validation."""
+        if not isinstance(data, dict):
+            return data
+        if "xy_sites_imaged" not in data:
+            raise NoXYSiteError
         if "schema_version" in data:
             if data["schema_version"] == 2:
                 # Missing site counts remain unknown and can be recovered where possible.
@@ -639,17 +647,34 @@ class ScanDirectory:
             LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
 
+    @staticmethod
+    def _count_imaged_sites(scan_files: list[str]) -> int:
+        """Count each XY position."""
+        return len(
+            {
+                (int(match[1]), int(match[2]))
+                for filename in scan_files
+                if (match := IMAGE_REGEX.search(filename))
+            }
+        )
+
     def get_scan_data(self) -> Optional[HistoricScanData]:
         """Return the scan data from the json file as a HistoricScanData model.
 
         :return: The data as a HistoricScanData model or None if it couldn't be loaded or
-            valdiated.
+            validated.
         """
         data_dict = self._get_scan_data_dict()
         if data_dict is None:
             return None
         try:
-            return HistoricScanData(**data_dict)
+            try:
+                return HistoricScanData.model_validate(data_dict)
+            except NoXYSiteError:
+                # Older scans can recover this count from their filenames.
+                scan_files = self.get_scan_files()
+                data_dict["xy_sites_imaged"] = self._count_imaged_sites(scan_files)
+                return HistoricScanData.model_validate(data_dict)
         except ValidationError:
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
@@ -672,17 +697,11 @@ class ScanDirectory:
             else scan_data.duration.total_seconds()
         )
 
-        xy_sites_imaged = None if scan_data is None else scan_data.xy_sites_imaged
-        if xy_sites_imaged is None:
-            # Scans have XY or XYZ filenames. Count all z slices at an xy
-            # coordinate as one site.
-            xy_sites_imaged = len(
-                {
-                    (int(match[1]), int(match[2]))
-                    for filename in scan_images
-                    if (match := IMAGE_REGEX.search(filename))
-                }
-            )
+        xy_sites_imaged = (
+            self._count_imaged_sites(scan_images)
+            if scan_data is None
+            else scan_data.xy_sites_imaged
+        )
 
         return ScanGalleryInfo(
             duration=duration,

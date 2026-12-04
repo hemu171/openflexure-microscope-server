@@ -7,12 +7,14 @@ from copy import copy
 from datetime import datetime, timedelta
 from math import floor
 
-from pydantic import BaseModel
+import pytest
+from pydantic import BaseModel, ValidationError
 
 from openflexure_microscope_server.scan_directories import (
     SCAN_DATA_SCHEMA_VERSION,
     BaseScanData,
     HistoricScanData,
+    NoXYSiteError,
 )
 from openflexure_microscope_server.stitching import StitchingSettings
 from openflexure_microscope_server.things.smart_scan import ActiveScanData
@@ -45,6 +47,7 @@ def _fake_legacy_scan_data(**kwargs) -> HistoricScanData:
     """
     data_dict = {
         "scan_name": "fake_scan_0001",
+        "xy_sites_imaged": 0,
         "starting_position": {"x": 123, "y": 456, "z": 789},
         "overlap": 0.1,
         "max_dist": 100000,
@@ -140,7 +143,7 @@ def test_scan_data_schema_is_versioned():
     # supplies the entry to add after bumping SCAN_DATA_SCHEMA_VERSION.
     expected_hashes = {
         2: "997ec682bee84848b58e7365ecd493268bc7d04ca682d9c5ae1de8c076d112ce",
-        3: "6619d0766159f7919b7355b3f490e584a653499745f8b16172826cf40d0705cc",
+        3: "8a94533d209fdbef68dcc7989c776cdc11a30990675aac2b78921266ddc115dc",
     }
 
     # Hash the current scan schema with all its current versions and classes
@@ -166,24 +169,29 @@ def test_scan_data_schema_is_versioned():
 
 
 def test_version_2_scan_data_migrates():
-    """Test that loading version 2 preserves recorded counts and missing counts."""
+    """Test that loading version 2 preserves recorded counts."""
     data = fake_active_scan_data().model_dump()
     # Simulate scan metadata that recorded one count but omitted the other.
     data["schema_version"] = 2
     del data["xy_sites_imaged"]
     data["xy_sites_visited"] = 0
 
+    with pytest.raises(NoXYSiteError):
+        HistoricScanData.model_validate(data)
+
+    # A recorded zero is valid.
+    data["xy_sites_imaged"] = 0
     migrated = HistoricScanData.model_validate(data)
 
     assert migrated.schema_version == SCAN_DATA_SCHEMA_VERSION
     assert migrated.xy_sites_visited == 0
-    assert migrated.xy_sites_imaged is None
+    assert migrated.xy_sites_imaged == 0
     # Loading old metadata must leave the source dictionary untouched.
     assert data["schema_version"] == 2
 
-    # A recorded zero is valid and must survive the migration.
-    data["xy_sites_imaged"] = 0
-    assert HistoricScanData.model_validate(data).xy_sites_imaged == 0
+    data["xy_sites_imaged"] = None
+    with pytest.raises(ValidationError, match="xy_sites_imaged"):
+        HistoricScanData.model_validate(data)
 
 
 def test_set_final_data():
