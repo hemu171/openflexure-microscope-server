@@ -239,7 +239,6 @@ def action_button_for(thing: lt.Thing, action_name: str, **kwargs: Any) -> Actio
     if action_name not in thing.actions:
         thing.logger.error(f"{thing.name} has no action {action_name}")
         kwargs["broken"] = True
-
     return ActionButton(thing=thing.name, action=action_name, **kwargs)
 
 
