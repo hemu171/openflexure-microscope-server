@@ -228,7 +228,11 @@ export default {
         this.$emit("entering-fullscreen");
         // Wait a bit for DOM to resize
         this.$nextTick(() => {
-          this.osdViewer.setFullScreen(true);
+          if (document.fullscreenElement) {
+            this.osdViewer.setFullPage(true);
+          } else {
+            this.osdViewer.setFullScreen(true);
+          }
         });
       }
     },
