@@ -145,6 +145,10 @@ export default {
      * Change the tile source image, this will queue if another source is loading.
      */
     async requestNewImage(index) {
+      if (!this.osdViewer || !Array.isArray(this.src)) {
+        return;
+      }
+
       // if Something is already loading queue this request (overwriting anything queued)
       if (this.isLoading) {
         this.queuedIndex = index;
@@ -175,6 +179,10 @@ export default {
      */
     async loadImage(index) {
       const viewer = this.osdViewer;
+
+      if (!viewer || !Array.isArray(this.src)) {
+        return;
+      }
 
       const oldItem = viewer.world.getItemCount()
         ? viewer.world.getItemAt(viewer.world.getItemCount() - 1)
