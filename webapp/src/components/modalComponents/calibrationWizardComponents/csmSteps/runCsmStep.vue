@@ -20,7 +20,6 @@
 </template>
 
 <script>
-//import actionButton from "@/components/labThingsComponents/actionButton.vue";
 import actionButtonWithLog from "@/components/labThingsComponents/actionButtonWithLog.vue";
 import stepTemplateWithStream from "../stepTemplateWithStream.vue";
 
@@ -28,7 +27,6 @@ export default {
   name: "CSMMainCalibrationStep",
 
   components: {
-    //actionButton,
     actionButtonWithLog,
     stepTemplateWithStream,
   },
