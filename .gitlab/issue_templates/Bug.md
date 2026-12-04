@@ -3,6 +3,7 @@
 - [ ] I have searched existing issues to ensure this hasn't been reported.
 
 ### Short summary
+
 <!--
 In 1–2 sentences, describe:
 - what the problem is
@@ -10,13 +11,16 @@ In 1–2 sentences, describe:
 - what use case is affected
 -->
 
-**Expected Behaviour**:
+**Expected Behaviour:**
+
 <!-- Summarise the behaviour you would expect / want to see -->
 
-**Current Behaviour**:
+**Current Behaviour:**
+
 <!-- Summarise what happened instead -->
 
-**Suggested fix (optional)**:
+**Suggested fix (optional):**
+
 <!--
 If you have ideas for how this could be resolved, describe them here.
 Examples:
@@ -28,6 +32,7 @@ Examples:
 -->
 
 ## Steps to reproduce
+
 <!--How to reproduce the issue - this is very important-->
 <!--Be very clear about what condition triggers the bug. This is especially important for intermittent bugs.-->
 
@@ -44,6 +49,7 @@ To reproduce this bug:
 - [ ] **One-off:** Only happened once so far.
 
 ## Configuration
+
 <!-- Adjust as appropriate. -->
 
 | Component    | Value |
