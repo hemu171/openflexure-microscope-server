@@ -42,6 +42,59 @@ In the future, a tool will be created for crating custom microscope configuratio
 
 The settings folder holds the state of your microscope, including the calibrations. The settings folder is, by default, `/var/openflexure/settings/` if running on a Raspberry Pi, or `./settings/` if run elsewhere. It can be changed in the configuration file. This holds every other persistent setting. Camera settings, calibration data, default capture settings, stream resolution and so on. There is one folder per `Thing`, each with their own file. The settings files can change very regularly, and if you need to reset your settings, it's usually these files that you should remove or reset. If you delete one settings file this should reset the corresponding `Thing`, you don't have to delete the whole folder.
 
+## Running in a Docker container
+
+This servers the use case for encapsulated development across OS and systems.
+
+### Requirements
+
+* Docker installed. [Docker installers](https://www.docker.com/get-started/)
+* VSCode IDE [Installers](https://code.visualstudio.com/Download)
+* VSCode Dev Containers Extension [Information](https://code.visualstudio.com/docs/devcontainers/containers)
+
+### 1. Build the Docker Image
+To build the standard image using the default `v3` branch, run the following command in the directory containing the `Dockerfile`:
+
+```bash
+docker build -t openflexure-server .
+```
+
+### 2. Run the server
+
+This will start the image. 
+You can access the webapp at localhost:8080
+
+```bash
+docker run --name ofm-dev-server -it -p 8080:8080 openflexure-server
+```
+
+### 3. Optional commandline arguments
+
+Branch name builds an image for a specific branch. Good for having multiple UIs side to side for A/B testing.
+build-arg gives some values at image build time.
+
+```bash
+docker build \
+  --build-arg BRANCH_NAME=v3 \
+  --build-arg RUN_PYTEST=true \
+  --build-arg GIT_USER="jj" \
+  --build-arg GIT_EMAIL="jj@notemail.com"
+  -t openflexure-server .
+```
+
+### 4. Connect vscode to the container
+
+* In VSCode, press Ctrl+Shift+P (or Cmd+Shift+P on Mac) to open the Command Palette.
+
+* Type and select: Dev Containers: Attach to Running Container...
+
+* Select ofm-dev-server container from the list.
+
+### 5. Workflow
+
+* If the container closes the next time it runs will keep the changes.
+* Use version control, Dev Containers uses your host credentials for authentication.
+
 ## Development
 
 For development please see our [developer documentation](https://openflexure.gitlab.io/openflexure-microscope-server/dev/index.html).
