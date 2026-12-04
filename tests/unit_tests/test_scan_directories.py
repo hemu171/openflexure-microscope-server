@@ -325,7 +325,7 @@ def test_sync_recovers_legacy_site_counts(db_engine, legacy_scan):
 
     rebuilt = db_engine.get(scan_dir.name)
     assert rebuilt.hash == original_hash
-    assert scan_dir.get_scan_data().xy_sites_imaged is None
+    assert scan_dir.get_scan_data().xy_sites_imaged == 2
     # visited can't be known after the scan, and so remains as None
     assert rebuilt.gallery_info["xy_sites_visited"] is None
     # sites images can be solved from the images in the scan, and is updated
@@ -407,7 +407,7 @@ def test_sync_recounts_sites_when_images_change(db_engine, legacy_scan):
     assert refreshed.hash == db_engine._hash(scan_dir.name)
     assert rebuilt.gallery_info["xy_sites_imaged"] == 2
     assert refreshed.gallery_info["xy_sites_imaged"] == 3
-    assert scan_dir.get_scan_data().xy_sites_imaged is None
+    assert scan_dir.get_scan_data().xy_sites_imaged == 3
     assert refreshed.gallery_info["number_of_images"] == 4
     assert refreshed.gallery_added_data == {"label": "keep"}
 
