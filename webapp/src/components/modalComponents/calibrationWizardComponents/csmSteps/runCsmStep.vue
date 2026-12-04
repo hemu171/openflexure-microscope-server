@@ -5,32 +5,31 @@
     </p>
     <p>If it is not in focus, click back and re-focus.</p>
     <template #below-stream>
-      <div class="action-button-container">
-        <action-button
-          :button-primary="true"
-          :can-terminate="true"
-          thing="camera_stage_mapping"
-          action="calibrate_xy"
-          :submit-label="'Auto-Calibrate Using Camera'"
-          :display-log="true"
-          @error="modalError"
-          @task-started="$emit('prevent-navigation', true)"
-          @finished="csmFinished"
-        />
-      </div>
+      <action-button-with-log
+        :button-primary="true"
+        :can-terminate="true"
+        thing="camera_stage_mapping"
+        action="calibrate_xy"
+        :submit-label="'Auto-Calibrate Using Camera'"
+        @error="modalError"
+        @task-started="$emit('prevent-navigation', true)"
+        @finished="csmFinished"
+      />
     </template>
   </stepTemplateWithStream>
 </template>
 
 <script>
-import actionButton from "@/components/labThingsComponents/actionButton.vue";
+//import actionButton from "@/components/labThingsComponents/actionButton.vue";
+import actionButtonWithLog from "@/components/labThingsComponents/actionButtonWithLog.vue";
 import stepTemplateWithStream from "../stepTemplateWithStream.vue";
 
 export default {
   name: "CSMMainCalibrationStep",
 
   components: {
-    actionButton,
+    //actionButton,
+    actionButtonWithLog,
     stepTemplateWithStream,
   },
 
@@ -64,11 +63,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.action-button-container {
-  padding: 4px;
-  display: flex;
-  justify-content: center;
-}
-</style>

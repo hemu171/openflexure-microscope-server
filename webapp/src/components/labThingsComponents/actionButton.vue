@@ -1,6 +1,5 @@
 <template>
   <div class="uk-padding-remove">
-    <action-log-display v-if="displayLog" :log="log" :task-status="taskStatus" />
     <button
       ref="actionButton"
       type="button"
@@ -25,7 +24,6 @@
       :task-started="taskStarted"
       :task-status="taskStatus"
       :display-stream="modalProgress && streamWithModal"
-      :display-log="displayLog"
       @terminate-task="terminateTask"
       @action-modal-closed="$emit('actionModalClosed')"
     />
@@ -33,7 +31,6 @@
 </template>
 
 <script>
-import ActionLogDisplay from "@/components/labThingsComponents/actionLogDisplay.vue";
 import ActionProgressBar from "./actionProgressBar.vue";
 import ActionStatusModal from "./actionStatusModal.vue";
 import { eventBus } from "../../eventBus.js";
@@ -45,7 +42,6 @@ export default {
   components: {
     ActionProgressBar,
     ActionStatusModal,
-    ActionLogDisplay,
   },
 
   props: {
@@ -137,10 +133,6 @@ export default {
     tooltip: {
       type: String,
       default: null,
-    },
-    displayLog: {
-      type: Boolean,
-      default: false,
     },
   },
 

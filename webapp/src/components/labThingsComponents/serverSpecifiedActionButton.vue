@@ -1,5 +1,6 @@
 <template>
-  <action-button
+  <component
+    :is="actionData.display_log ? 'ActionButtonWithLog' : 'ActionButton'"
     :thing="actionData.thing"
     :action="actionData.action"
     :submit-data="actionData.submit_data"
@@ -14,7 +15,6 @@
     :stream-with-modal="actionData.stream_with_modal"
     :is-broken="actionData.broken"
     :tooltip="actionData.tooltip"
-    :display-log="actionData.display_log"
     @task-started="actionStarted"
     @response="actionResponse"
     @error="modalError"
@@ -25,6 +25,7 @@
 
 <script>
 import ActionButton from "./actionButton.vue";
+import ActionButtonWithLog from "./actionButtonWithLog.vue";
 
 // Export main app
 export default {
@@ -32,6 +33,7 @@ export default {
 
   components: {
     ActionButton,
+    ActionButtonWithLog,
   },
 
   props: {
