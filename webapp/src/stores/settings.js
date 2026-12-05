@@ -28,8 +28,10 @@ export const useSettingsStore = defineStore(
   () => {
     // State
     const baseUri = ref(getOriginFromLocation());
+    // Ready means the thingDescriptions are loaded
     const ready = ref(false);
-    const waiting = ref(false);
+    // Waiting is waiting for the very first connection.
+    const waiting = ref(true);
     const error = ref("");
     const trackWindow = ref(true);
     const activeStreams = ref({});
@@ -58,7 +60,6 @@ export const useSettingsStore = defineStore(
 
     // Actions
     function resetState() {
-      waiting.value = false;
       ready.value = false;
       // On resetState there is no connection.
       error.value = "Microscope is not connected.";
