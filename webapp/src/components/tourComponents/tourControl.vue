@@ -98,7 +98,6 @@ export default {
         await this.switchToStep(destinationStep);
 
         // Now move Driver.js to the destination.
-
         if (direction > 0) {
           this.tour.moveNext();
         } else {
@@ -177,8 +176,10 @@ export default {
           allowClose: true,
           allowKeyboardControl: true,
           popoverClass: "openflexure-tour",
+
           // Clicking the overlay should not close the tour.
           overlayClickBehavior: "none",
+
           steps,
 
           // Override Driver.js navigation so tabs are switched
@@ -197,7 +198,6 @@ export default {
 
             popover.previousButton?.classList.add("uk-button", "uk-button-default");
             // Add the OpenFlexure logo beside the title.
-
             if (!popover.wrapper.querySelector(".openflexure-tour-logo")) {
               const logo = document.createElement("img");
               logo.className = "openflexure-tour-logo";
@@ -215,6 +215,7 @@ export default {
               });
 
               const title = popover.wrapper.querySelector(".driver-popover-title");
+
               if (title) {
                 title.style.paddingRight = "44px";
                 title.style.boxSizing = "border-box";
