@@ -50,7 +50,20 @@ export default {
 
   methods: {
     toggle() {
-      UIkit.modal(this.$refs.modal).toggle();
+      const helpModal = this.$refs.modal;
+      // If this modal is open then toggle so that it closes
+      if (helpModal.classList.contains("uk-open")) {
+        UIkit.modal(helpModal).toggle();
+        return;
+      }
+      // If closed, avoid replacing another overlay.
+      const openOverlay = document.querySelector(
+        ".uk-modal.uk-open, .uk-lightbox.uk-open, dialog[open], .driver-active",
+      );
+      if (openOverlay) {
+        return;
+      }
+      UIkit.modal(helpModal).toggle();
     },
   },
 };
