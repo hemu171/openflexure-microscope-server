@@ -151,13 +151,11 @@ class BulletBlock(BaseModel):
     """A list of text elements (can include basic HTML tags)."""
 
 
-class ActionButton(BaseModel):
+class ActionButtonBase(BaseModel):
     """The data required for creating an actionButton in Vue.
 
     Currently this cannot be used to submitData, or to submitOnEvent.
     """
-
-    element_type: Literal["action_button"] = "action_button"
 
     thing: str
     """The Thing "path" for the Thing instance."""
@@ -223,8 +221,11 @@ class ActionButton(BaseModel):
     broken: bool = False
     """If True the action button is broken. There is no corresponding action."""
 
-    display_log: bool = False
-    """If True the action button will display an action log."""
+
+class ActionButton(ActionButtonBase):
+    """Inherits from ActionButtonBase to add the element_type for the webapp."""
+
+    element_type: Literal["action_button"] = "action_button"
 
 
 def action_button_for(thing: lt.Thing, action_name: str, **kwargs: Any) -> ActionButton:
@@ -240,6 +241,29 @@ def action_button_for(thing: lt.Thing, action_name: str, **kwargs: Any) -> Actio
         thing.logger.error(f"{thing.name} has no action {action_name}")
         kwargs["broken"] = True
     return ActionButton(thing=thing.name, action=action_name, **kwargs)
+
+
+class ActionButtonWithLog(ActionButtonBase):
+    """Inherits from ActionButtonBase and adds a log display when rendered in the webapp."""
+
+    element_type: Literal["action_button_with_log"] = "action_button_with_log"
+
+
+def action_button_with_log_for(
+    thing: lt.Thing, action_name: str, **kwargs: Any
+) -> ActionButtonWithLog:
+    """Create a ActionButtonWithLog data for the specified Thing Action.
+
+    :param thing:  The instance of the thing that has the action.
+    :param action_name: The name of the action to create a button for.
+    :param kwargs: Any attribute of `ActionButton` except for ``thing`` or ``action``.
+    :return: An ActionButtonWithLog (Pydantic Model) object with all the information the
+        webapp needs to create the action button.
+    """
+    if action_name not in thing.actions:
+        thing.logger.error(f"{thing.name} has no action {action_name}")
+        kwargs["broken"] = True
+    return ActionButtonWithLog(thing=thing.name, action=action_name, **kwargs)
 
 
 class PropertyControl(BaseModel):
@@ -395,6 +419,7 @@ UIElementModels = (
     | Accordion
     | Container
     | StreamDisplay
+    | ActionButtonWithLog
 )
 
 

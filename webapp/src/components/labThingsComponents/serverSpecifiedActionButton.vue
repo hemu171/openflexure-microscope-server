@@ -1,6 +1,5 @@
 <template>
-  <component
-    :is="actionData.display_log ? 'ActionButtonWithLog' : 'ActionButton'"
+  <action-button
     :thing="actionData.thing"
     :action="actionData.action"
     :submit-data="actionData.submit_data"
@@ -25,7 +24,6 @@
 
 <script>
 import ActionButton from "./actionButton.vue";
-import ActionButtonWithLog from "./actionButtonWithLog.vue";
 
 // Export main app
 export default {
@@ -33,7 +31,6 @@ export default {
 
   components: {
     ActionButton,
-    ActionButtonWithLog,
   },
 
   props: {
