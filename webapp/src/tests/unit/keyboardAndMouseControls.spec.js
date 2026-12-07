@@ -59,11 +59,11 @@ it("loads and runs Mousetrap shortcuts when bound and stops when unbound", () =>
 
 // Verify that an open modal or tour blocks keyboard help modal from opening.
 it("blocks keyboard help from opening over a modal or tour", () => {
-  const help = document.createElement("div");
+  const helpModal = document.createElement("div");
   const overlay = document.createElement("div");
-  const toggle = vi.fn(() => help.classList.toggle("uk-open"));
+  const toggle = vi.fn(() => helpModal.classList.toggle("uk-open"));
   // Run the component's guard directly. The shortcut binding is tested above.
-  const toggleHelp = () => KeyboardHelp.methods.toggle.call({ $refs: { modal: help } });
+  const toggleHelp = () => KeyboardHelp.methods.toggle.call({ $refs: { modal: helpModal } });
   document.body.append(overlay);
 
   const modal = vi.spyOn(UIkit, "modal").mockReturnValue({ toggle });
@@ -84,9 +84,9 @@ it("blocks keyboard help from opening over a modal or tour", () => {
     overlay.className = "";
 
     toggleHelp();
-    expect(help.classList.contains("uk-open")).toBe(true);
+    expect(helpModal.classList.contains("uk-open")).toBe(true);
     toggleHelp();
-    expect(help.classList.contains("uk-open")).toBe(false);
+    expect(helpModal.classList.contains("uk-open")).toBe(false);
     expect(toggle).toHaveBeenCalledTimes(2);
   } finally {
     modal.mockRestore();
