@@ -65,6 +65,7 @@ export default {
       if (tab) {
         document.getElementById(`${tab}-tab-icon`)?.click();
         await nextTick();
+
         // Allow Vue and the browser to update the visible tab.
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
@@ -72,6 +73,7 @@ export default {
       if (innerTab) {
         document.getElementById(`setting-${innerTab}-tab-icon`)?.click();
         await nextTick();
+
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
     },
