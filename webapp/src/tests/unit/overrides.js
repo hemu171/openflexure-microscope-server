@@ -105,6 +105,14 @@ export const componentOverrides = {
       thing: "test-thing",
     },
   },
+  "serverSpecifiedActionButtonWithLog.vue": {
+    props: {
+      actionData: {
+        thing: "test-thing",
+        action: "test-action",
+      },
+    },
+  },
   "serverSpecifiedDownloadButton.vue": {
     props: {
       buttonData: {
