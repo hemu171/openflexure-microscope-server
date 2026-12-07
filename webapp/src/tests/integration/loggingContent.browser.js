@@ -22,15 +22,11 @@ test.describe("Logging", () => {
     await page.route("**/system/tour_required*", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "false" }),
     );
-
-    await page.goto("http://localhost:5000/index.html");
-    await page.getByRole("link", { name: /Logging/ }).click();
   });
 
   test("test", async ({ page }) => {
-    await page.goto("http://localhost:5000/index.html");
     /** Navigate to the Logging tab */
-    await page.getByRole("link", { name: /Logging/ }).click();
+    await page.goto("http://localhost:5000/#/logging");
 
     /** Modify combobox state and validate ARIA snapshot for WARNING selection
      * https://playwright.dev/docs/aria-snapshots
