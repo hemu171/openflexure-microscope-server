@@ -223,6 +223,9 @@ class ActionButton(BaseModel):
     broken: bool = False
     """If True the action button is broken. There is no corresponding action."""
 
+    display_log: bool = False
+    """If True the action button will display an action log."""
+
 
 def action_button_for(thing: lt.Thing, action_name: str, **kwargs: Any) -> ActionButton:
     """Create a ActionButton data for the specified Thing Action.

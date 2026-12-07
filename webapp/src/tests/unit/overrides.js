@@ -158,4 +158,7 @@ export const componentOverrides = {
       }),
     },
   },
+  "actionButtonWithLog.vue": {
+    props: { action: "test-action", thing: "test-thing" },
+  },
 };
