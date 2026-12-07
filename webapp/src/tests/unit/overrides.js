@@ -7,6 +7,11 @@ import { markRaw } from "vue";
  * If a component has unmet props or global mocks setup.js is set to fail the test
  **/
 export const componentOverrides = {
+  "tourControl.vue": {
+    props: {
+      tabOrder: [],
+    },
+  },
   "galleryContent.vue": {
     global: {
       mocks: {
