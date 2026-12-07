@@ -75,6 +75,9 @@ export default {
       displayPosition: [0, 0],
       resizeTimeoutId: null,
       imageRect: null,
+      clickToMoveLock: false,
+      // Flag to track if the component is unmounted
+      isUnmounted: false,
     };
   },
 
@@ -88,7 +91,9 @@ export default {
       "graticuleVerticalLines",
       "graticuleHorizontalLines",
     ]),
-
+    canClickToMove() {
+      return this.thingAvailable("stage") && this.thingAvailable("camera_stage_mapping");
+    },
     streamEnabled() {
       return this.ready && !this.disableStream;
     },
@@ -151,6 +156,7 @@ export default {
   },
 
   beforeUnmount() {
+    this.isUnmounted = true;
     // Kill the resize timeout
     clearTimeout(this.resizeTimeoutId);
 
@@ -205,6 +211,37 @@ export default {
       }, 800);
     },
 
+    async moveInImageCoordinatesRequest(x, y) {
+      // Return if movement is locked.
+      if (this.clickToMoveLock) return;
+
+      const response = await this.invokeAction(
+        "camera_stage_mapping",
+        "move_in_image_coordinates",
+        {
+          x: x,
+          y: y,
+        },
+      );
+      // Lock move requests
+      this.clickToMoveLock = true;
+
+      // If the component has been unmounted, we should not attempt to poll for completion
+      if (this.isUnmounted) return;
+
+      this.pollUntilComplete(
+        response.data.href,
+        null, // Nothing to do while ongoing
+        this.finishMove,
+        200,
+      );
+    },
+
+    async finishMove() {
+      this.clickToMoveLock = false;
+      eventBus.emit("globalUpdatePositionEvent"); // Update position if loaded.
+    },
+
     updateImageRect() {
       const container = this.$refs.streamDisplay;
       const img = this.$refs["click-frame"];
@@ -241,6 +278,9 @@ export default {
     },
 
     clickMonitor: function (event) {
+      // Return if there is no stage or camera stage mapping
+      if (!this.canClickToMove) return;
+
       // Calculate steps from event coordinates
       let xCoordinate = event.offsetX;
       let yCoordinate = event.offsetY;
@@ -258,11 +298,8 @@ export default {
       let xRelative = (0.5 * event.target.offsetWidth - xCoordinate) * scale;
       let yRelative = (0.5 * event.target.offsetHeight - yCoordinate) * scale;
 
-      // Emit a signal to move, acted on by paneControl.vue
-      eventBus.emit("globalMoveInImageCoordinatesEvent", {
-        x: -xRelative,
-        y: -yRelative,
-      });
+      // Start a move
+      this.moveInImageCoordinatesRequest(-xRelative, -yRelative);
     },
 
     handleResize: function () {
