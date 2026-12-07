@@ -5,7 +5,7 @@
       ref="calibrationWizard"
       @on-close-and-launch-tour="handleCalibrationCloseAndLaunchTour"
     ></calibrationWizard>
-    <TourControl :tab-orders="tabOrder"></TourControl>
+    <TourControl :tab-order="tabOrder"></TourControl>
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div

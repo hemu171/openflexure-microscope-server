@@ -42,24 +42,3 @@ export default {
   },
 };
 </script>
-
-<style>
-/* Keep the UIkit confirmation modal above the Driver.js tour. */
-.driver-overlay {
-  z-index: 1000 !important;
-}
-
-.driver-popover {
-  z-index: 1001 !important;
-}
-
-.driver-active .uk-modal {
-  z-index: 2000 !important;
-}
-
-/* Allow the modal and its buttons to receive clicks during the tour. */
-.driver-active .uk-modal,
-.driver-active .uk-modal * {
-  pointer-events: auto !important;
-}
-</style>
