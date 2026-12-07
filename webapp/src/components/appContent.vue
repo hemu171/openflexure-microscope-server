@@ -5,6 +5,7 @@
       ref="calibrationWizard"
       @on-close-and-launch-tour="handleCalibrationCloseAndLaunchTour"
     ></calibrationWizard>
+    <tourContent :tab-order="tabOrder" />
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div
@@ -65,19 +66,21 @@
       class="uk-padding-remove uk-height-1-1 uk-width-expand"
     >
       <tabContent
-        v-for="item in allTabs"
-        :id="item.id + '-tab-content'"
-        :key="item.id + '-tab-content'"
-        :tab-i-d="item.id"
+        :id="currentTab + '-tab-content'"
+        :tab-i-d="currentTab"
         :require-connection="true"
         :current-tab="currentTab"
       >
-        <component
-          :is="item.component"
-          v-bind="item.props"
-          v-on="item.events"
-          @scroll-top="scrollToTop"
-        ></component>
+        <router-view v-slot="{ Component }">
+          <component
+            :is="Component"
+            v-if="Component && activeTab"
+            :key="currentTab"
+            v-bind="activeTab.props || {}"
+            v-on="activeTab.events || {}"
+            @scroll-top="scrollToTop"
+          />
+        </router-view>
       </tabContent>
     </div>
   </div>
@@ -87,23 +90,15 @@
 // Import generic components
 import tabIcon from "./genericComponents/tabIcon.vue";
 import tabContent from "./genericComponents/tabContent.vue";
-import ServerSpecifiedTab from "./labThingsComponents/serverSpecifiedTab.vue";
-
-// Import new content components
-import aboutContent from "./tabContentComponents/aboutContent.vue";
-import controlContent from "./tabContentComponents/controlContent.vue";
-import loggingContent from "./tabContentComponents/loggingContent.vue";
-import powerContent from "./tabContentComponents/powerContent.vue";
-import galleryContent from "./tabContentComponents/galleryContent.vue";
-import settingsContent from "./tabContentComponents/settingsContent.vue";
-import slideScanContent from "./tabContentComponents/slideScanContent.vue";
-import viewContent from "./tabContentComponents/viewContent.vue";
-import { computed, markRaw } from "vue";
 import { eventBus } from "../eventBus.js";
 import { useSettingsStore } from "@/stores/settings.js";
+import { computed } from "vue";
 
 // Import modal components for device initialisation
 import calibrationWizard from "./modalComponents/calibrationWizard.vue";
+
+// Import tour components
+import TourContent from "@/components/tourComponents/tourContent.vue";
 
 // Export main app
 export default {
@@ -113,6 +108,7 @@ export default {
     tabIcon,
     tabContent,
     calibrationWizard,
+    TourContent,
   },
   provide() {
     // A tab can define its own tour, like the View tab in viewContent.vue.
@@ -120,22 +116,26 @@ export default {
     return {
       // Use the live sidebar list so tours follow any changes to tab availability or order.
       // Include the sidebar ID so TourControl can open the right tab for each step.
-      componentTours: computed(() =>
-        this.allTabs.flatMap(({ id, component }) =>
-          component.tour ? [{ ...component.tour, tab: id }] : [],
-        ),
-      ),
+      // Router requires a live reference to the tab component, so we use computed() to return a new array each time the sidebar changes.
+      componentTours: computed(() => {
+        const routesByPath = new Map(
+          this.$router.getRoutes().map((r) => [r.path, r.components?.default]),
+        );
+
+        return this.allTabs.flatMap(({ id }) => {
+          const component = routesByPath.get(`/${id}`);
+          return component?.tour ? [{ ...component.tour, tab: id }] : [];
+        });
+      }),
     };
   },
   data: function () {
     return {
-      currentTab: "view",
       bottomTabs: [
         {
           id: "settings",
           title: "Settings",
           icon: "settings",
-          component: markRaw(settingsContent),
           class: "uk-margin-auto-top",
           events: {
             startCalModal: this.forceStartCalModal,
@@ -145,21 +145,18 @@ export default {
           id: "logging",
           title: "Logging",
           icon: "assignment_late",
-          component: markRaw(loggingContent),
           events: {},
         },
         {
           id: "about",
           title: "About",
           icon: "info",
-          component: markRaw(aboutContent),
           events: {},
         },
         {
           id: "power",
           title: "Power",
           icon: "power_settings_new",
-          component: markRaw(powerContent),
           events: {},
         },
       ],
@@ -168,7 +165,6 @@ export default {
           id: "view",
           title: "View",
           icon: "visibility",
-          component: markRaw(viewContent),
           requiredThings: [],
           events: {},
         },
@@ -176,7 +172,6 @@ export default {
           id: "control",
           title: "Control",
           icon: "gamepad",
-          component: markRaw(controlContent),
           requiredThings: [],
           events: {},
         },
@@ -184,7 +179,6 @@ export default {
           id: "slide-scan",
           title: "Slide Scan",
           icon: "settings_overscan",
-          component: markRaw(slideScanContent),
           requiredThings: ["smart_scan"],
           events: {},
         },
@@ -192,24 +186,31 @@ export default {
           id: "gallery",
           title: "Gallery",
           icon: "photo_library",
-          component: markRaw(galleryContent),
           requiredThings: ["gallery"],
           events: {},
         },
       ],
       serverTabs: {},
+      serverTabsLoaded: false,
       tourRequired: false,
     };
   },
 
   computed: {
-    tabOrder() {
+    currentTab: function () {
+      if (this.$route.name === "ServerTab") {
+        return this.$route.params.serverTab;
+      }
+      const topLevelPath = this.$route.matched[0]?.path;
+      return topLevelPath ? topLevelPath.replace(/^\//, "") : "view";
+    },
+
+    tabOrder: function () {
       return this.allTabs.map((tab) => tab.id);
     },
 
     topTabs: function () {
-      // Filter core top tabs based on available Things. Once Things can specify a
-      // custom tab those will need to be added here
+      // Filter core top tabs based on available Things, then append server-defined tabs
       const availableCoreTopTabs = this.coreTopTabs.filter((tab) => {
         if (!tab.requiredThings || tab.requiredThings.length === 0) return true;
         return tab.requiredThings.every((thing) => this.thingAvailable(thing));
@@ -219,18 +220,38 @@ export default {
           id: tab.title.toLowerCase().replace(/[^a-z0-9]/g, "_"),
           title: tab.title,
           icon: tab.icon,
-          component: markRaw(ServerSpecifiedTab),
           props: { thing: thing },
           events: {},
         });
       }
       return availableCoreTopTabs;
     },
+
     allTabs() {
       return [...this.topTabs, ...this.bottomTabs];
     },
+
+    activeTab() {
+      return this.allTabs.find((tab) => tab.id === this.currentTab) || null;
+    },
+
     currentTabIndex: function () {
       return this.tabOrder.indexOf(this.currentTab);
+    },
+  },
+
+  watch: {
+    $route: {
+      handler() {
+        this.validateRoute();
+      },
+      immediate: true,
+    },
+    serverTabsLoaded() {
+      this.validateRoute();
+    },
+    tabOrder() {
+      this.validateRoute();
     },
   },
 
@@ -260,25 +281,53 @@ export default {
 
   methods: {
     async set_server_tabs() {
-      const thingsWithTabs = this.thingList().filter((thing) => {
-        return this.thingPropertyAvailable(thing, "tab_description");
-      });
+      try {
+        const thingsWithTabs = this.thingList().filter((thing) => {
+          return this.thingPropertyAvailable(thing, "tab_description");
+        });
 
-      const entries = await Promise.all(
-        thingsWithTabs.map((thing) =>
-          this.readThingProperty(thing, "tab_description")
-            // pair description with the thing name
-            .then((description) => [thing, description]),
-        ),
-      );
-      // Create an object of {thing: tabDescription}
-      this.serverTabs = Object.fromEntries(entries);
+        const entries = await Promise.all(
+          thingsWithTabs.map((thing) =>
+            this.readThingProperty(thing, "tab_description")
+              // pair description with the thing name
+              .then((description) => [thing, description]),
+          ),
+        );
+        // Create an object of {thing: tabDescription}
+        this.serverTabs = Object.fromEntries(entries);
+      } finally {
+        this.serverTabsLoaded = true;
+      }
     },
+
+    validateRoute() {
+      // Wait for async server tab discovery before rejecting a /:serverTab route
+      if (this.$route.name === "ServerTab" && !this.serverTabsLoaded) {
+        return;
+      }
+      if (this.currentTab !== "view" && !this.tabOrder.includes(this.currentTab)) {
+        this.$router.replace("/view");
+      }
+    },
+
+    navigateToTab(tabID) {
+      if (!tabID) return;
+      // Avoid resetting nested routes (e.g. /settings/camera -> /settings/display)
+      // when navigating to the already-active top-level tab
+      if (!tabID.includes("/") && this.currentTab === tabID) {
+        return;
+      }
+      const path = tabID.startsWith("/") ? tabID : `/${tabID}`;
+      if (this.$route.path !== path) {
+        this.$router.push(path);
+      }
+    },
+
     // These methods are used for opening and closing signals.
     // They are used instead of anonymous arrow functions so we can
     // call close on the same function called with open.
     handleGlobalSwitchTab: function (tabID) {
-      this.currentTab = tabID;
+      this.navigateToTab(tabID);
     },
     handleGlobalIncrementTab: function () {
       this.incrementTabBy(1);
@@ -287,16 +336,15 @@ export default {
       this.incrementTabBy(-1);
     },
     setTab: function (event, tab) {
-      if (!(this.currentTab == tab)) {
-        this.currentTab = tab;
-      }
+      event?.preventDefault();
+      this.navigateToTab(tab);
     },
     incrementTabBy: function (n) {
+      if (this.tabOrder.length === 0) return;
+      const currentIndex = this.currentTabIndex === -1 ? 0 : this.currentTabIndex;
       const newIndex =
-        (((this.currentTabIndex + n) % this.tabOrder.length) + this.tabOrder.length) %
-        this.tabOrder.length;
-      const newId = this.tabOrder[newIndex];
-      this.currentTab = newId;
+        (((currentIndex + n) % this.tabOrder.length) + this.tabOrder.length) % this.tabOrder.length;
+      this.navigateToTab(this.tabOrder[newIndex]);
     },
     forceStartCalModal() {
       this.$refs.calibrationWizard.force_show();
@@ -310,7 +358,7 @@ export default {
       }
     },
     scrollToTop() {
-      this.$refs.containerLeft.scrollTo({ top: 0 });
+      this.$refs.containerLeft?.scrollTo({ top: 0 });
     },
   },
 };

@@ -113,6 +113,8 @@ import scanSettingsModal from "./slideScanComponents/scanSettingsModal.vue";
 import { formatDuration } from "@/js_utils/formatter.mjs";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
+import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/motionControl.js";
+
 export default {
   name: "SlideScanContent",
 
@@ -169,12 +171,17 @@ export default {
     },
   },
 
+  mounted: function () {
+    bindHardwareInputs(this); // Turn keys ON when connected
+  },
+
   beforeUnmount() {
     this.isUnmounted = true;
     if (this.pollTimeoutId) {
       clearTimeout(this.pollTimeoutId);
       this.pollTimeoutId = null;
     }
+    unbindHardwareInputs(this);
   },
 
   methods: {

@@ -10,16 +10,32 @@ import { test, expect } from "@playwright/test";
  */
 
 test("test", async ({ page }) => {
-  await page.goto("http://localhost:5000/index.html");
+  await page.goto("http://localhost:5000/#/logging");
 
-  /** Dismiss the calibration wizard, then exit the tour it launches.
-   */
-  await page.getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "OK" }).click();
-  await page.locator(".driver-popover").getByRole("button", { name: "Close" }).click();
-  await page.getByRole("button", { name: "Confirm Exit" }).click();
-  await expect(page.locator(".driver-overlay")).toBeHidden();
-  await page.getByRole("link", { name: "assignment_late Logging" }).click();
+  /** Dismiss the calibration wizard and resulting tour if triggered on startup */
+  const calibrationModal = page.locator("#modal-example");
+  const isWizardOpen = await calibrationModal
+    .waitFor({ state: "visible", timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+
+  if (isWizardOpen) {
+    await calibrationModal.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "OK" }).click();
+    await expect(calibrationModal).toBeHidden();
+
+    const tourPopover = page.locator(".driver-popover");
+    const isTourOpen = await tourPopover
+      .waitFor({ state: "visible", timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
+
+    if (isTourOpen) {
+      await tourPopover.getByRole("button", { name: "Close" }).click();
+      await page.getByRole("button", { name: "Confirm Exit" }).click();
+      await expect(page.locator(".driver-overlay")).toBeHidden();
+    }
+  }
 
   /** Modify combobox state and validate ARIA snapshot for WARNING selection
    * https://playwright.dev/docs/aria-snapshots
