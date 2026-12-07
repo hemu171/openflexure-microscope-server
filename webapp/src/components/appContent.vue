@@ -5,6 +5,7 @@
       ref="calibrationWizard"
       @on-close-and-launch-tour="handleCalibrationCloseAndLaunchTour"
     ></calibrationWizard>
+    <TourControl :tab-orders="tabOrder"></TourControl>
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div
@@ -104,6 +105,7 @@ import { useSettingsStore } from "@/stores/settings.js";
 
 // Import modal components for device initialisation
 import calibrationWizard from "./modalComponents/calibrationWizard.vue";
+import TourControl from "./tourComponents/tourControl.vue";
 
 // Export main app
 export default {
@@ -113,6 +115,7 @@ export default {
     tabIcon,
     tabContent,
     calibrationWizard,
+    TourControl,
   },
   provide() {
     // A tab can define its own tour, like the View tab in viewContent.vue.
