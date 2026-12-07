@@ -13,7 +13,6 @@
 <script>
 import paneControl from "./controlComponents/paneControl.vue";
 import streamDisplay from "./streamContent.vue";
-import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
 export default {
   name: "ControlContent",
@@ -28,16 +27,6 @@ export default {
       // This adds the parent name as value for prop streamId
       setStreamId: this.$options.name,
     };
-  },
-
-  mounted: function () {
-    // Turn keys ON when connected
-    bindHardwareInputs(this);
-  },
-
-  beforeUnmount: function () {
-    // Remove scrollwheel listener
-    unbindHardwareInputs(this);
   },
 
   tour: {
