@@ -20,6 +20,7 @@
 import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState } from "pinia";
+import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
 const ONE_PIXEL_FALLBACK = "data:image/PNG;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
@@ -68,6 +69,7 @@ export default {
   },
 
   mounted() {
+    bindHardwareInputs(this);
     const { stop } = useIntersectionObserver(
       this.$refs.streamDisplay,
       ([{ isIntersecting }]) => {
@@ -95,6 +97,7 @@ export default {
   },
 
   beforeUnmount() {
+    unbindHardwareInputs(this);
     clearTimeout(this.observerTimeout); // Clean up the timer!
     if (this.stopIntersectionObserver) {
       this.stopIntersectionObserver();

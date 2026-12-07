@@ -9,7 +9,6 @@
 
 <script>
 import streamDisplay from "./streamContent.vue";
-import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
 export default {
   name: "ViewContent",
@@ -23,15 +22,6 @@ export default {
       // This adds the parent name as value for prop streamId
       setStreamId: this.$options.name,
     };
-  },
-
-  mounted: function () {
-    bindHardwareInputs(this); // Turn keys ON when connected
-  },
-
-  beforeUnmount: function () {
-    // Remove scrollwheel listener
-    unbindHardwareInputs(this);
   },
 
   // Tour information for the View tab.

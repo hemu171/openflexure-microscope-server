@@ -43,6 +43,7 @@ import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState } from "pinia";
 import graticuleOverlay from "./streamComponents/Graticule.vue";
+import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
 const ONE_PIXEL_FALLBACK = "data:image/PNG;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
@@ -124,6 +125,8 @@ export default {
     // Initial Timeout
     this.resizeTimeoutId = setTimeout(this.handleDoneResize, 500);
 
+    bindHardwareInputs(this);
+
     // set up an intersection observer
     // We capture the 'stop' function returned by VueUse so we can kill it later
     const { stop } = useIntersectionObserver(
@@ -151,10 +154,6 @@ export default {
     }
   },
 
-  created: function () {
-    // Do nothing: preview stream now runs all the time
-  },
-
   beforeUnmount() {
     this.isUnmounted = true;
     // Kill the resize timeout
@@ -164,6 +163,8 @@ export default {
     if (this.flashTimeoutId) {
       clearTimeout(this.flashTimeoutId);
     }
+
+    unbindHardwareInputs(this);
 
     // Kill the Intersection Observer
     if (this.stopIntersectionObserver) {
