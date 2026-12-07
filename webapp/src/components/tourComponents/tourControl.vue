@@ -1,23 +1,3 @@
-<template>
-  <!-- Button used to start the guided tour. -->
-  <button
-    id="tour-launch-button"
-    type="button"
-    class="uk-button uk-button-default uk-width-1-1"
-    @click="startTour"
-  >
-    Take A Tour
-  </button>
-  <button
-    id="tour-reset-button"
-    type="button"
-    class="uk-button uk-button-default uk-width-1-1"
-    @click="scheduleTourAfterRestart"
-  >
-    Run Tour After Next Reboot
-  </button>
-</template>
-
 <script>
 import { markRaw, nextTick } from "vue";
 import { driver } from "driver.js";
@@ -29,7 +9,6 @@ export default {
   name: "TourControl",
 
   inject: {
-    // AppContent provides the tab tours in sidebar order. Each has a tab ID and steps.
     componentTours: { default: () => [] },
   },
 
@@ -42,7 +21,10 @@ export default {
     };
   },
 
-  // Clean up if the Vue component is removed while the tour is running.
+  mounted() {
+    eventBus.on("startTour", this.startTour);
+  },
+
   beforeUnmount() {
     if (this.focusFrame !== null) {
       cancelAnimationFrame(this.focusFrame);
@@ -57,24 +39,8 @@ export default {
     eventBus.off("startTour", this.startTour);
   },
 
-  mounted() {
-    eventBus.on("startTour", this.startTour);
-  },
-
   methods: {
-    async scheduleTourAfterRestart() {
-      try {
-        await this.writeThingProperty("system", "tour_on_next_boot", true);
-        this.modalNotify(
-          "Tour scheduled for the next time you open the webapp after the server restarts.",
-        );
-      } catch (error) {
-        this.modalError(error);
-      }
-    },
-
     async closeTour() {
-      // Only clear the tour requirement after completion or exit.
       await this.writeThingProperty("system", "tour_required", false);
 
       if (this.tour) {
@@ -82,37 +48,29 @@ export default {
       }
     },
 
-    // Switch to the tab containing the destination step before
-    // asking Driver.js to highlight that step.
     async switchToStep(step) {
-      // A step can name a main tab and a tab inside it.
       const tab = step?.data?.tab;
       const innerTab = step?.data?.innerTab;
 
       if (tab) {
         document.getElementById(`${tab}-tab-icon`)?.click();
         await nextTick();
-
-        // Allow Vue and the browser to update the visible tab.
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
 
       if (innerTab) {
         document.getElementById(`setting-${innerTab}-tab-icon`)?.click();
         await nextTick();
-
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
     },
 
-    // Handle both forward and backward tour navigation.
     async navigateTour(direction, currentIndex, steps) {
       if (this.navigationInProgress || !this.tour) return;
 
       const destinationIndex = currentIndex + direction;
       const destinationStep = steps[destinationIndex];
 
-      // If there is no next step, finish the tour.
       if (!destinationStep) {
         if (direction > 0) {
           await this.closeTour();
@@ -123,10 +81,8 @@ export default {
       this.navigationInProgress = true;
 
       try {
-        // Make the destination element visible first.
         await this.switchToStep(destinationStep);
 
-        // Now move Driver.js to the destination.
         if (direction > 0) {
           this.tour.moveNext();
         } else {
@@ -158,41 +114,33 @@ export default {
         ],
       };
 
-      // Add the two standalone screens around the tabs, then make one list of steps.
       return [welcome, ...this.componentTours, finish].flatMap(({ tab, steps }) => {
         if (!Array.isArray(steps)) return [];
 
-        // Standalone screens have no target. Other steps need an element to highlight.
         const availableSteps = steps.filter((step) => {
           return !step.element || document.querySelector(step.element) !== null;
         });
 
         return availableSteps.map((step) => {
-          // Use the tour's tab as the default. Individual steps can add or override details.
           const navigation = tab ? { tab } : {};
           const data = { ...navigation, ...step.data };
 
-          // Driver.js uses these fields to show the message and handle the Next button.
           const popover = {
             title: step.title,
             description: step.description,
+            ...(step.onNextClick ? { onNextClick: step.onNextClick } : {}),
           };
-          if (step.onNextClick) {
-            popover.onNextClick = step.onNextClick;
-          }
 
-          // Give Driver.js a target only when the step highlights an element.
-          const driverStep = { data, popover };
-          if (step.element) {
-            driverStep.element = step.element;
-          }
-          return driverStep;
+          return {
+            data,
+            popover,
+            ...(step.element ? { element: step.element } : {}),
+          };
         });
       });
     },
 
     startTour() {
-      // Prevent multiple instances of the tour running at once.
       if (this.tour) return;
 
       const steps = this.buildTour();
@@ -200,7 +148,6 @@ export default {
       this.exitConfirmation = false;
       this.navigationInProgress = false;
 
-      // Create the Driver.js instance.
       this.tour = markRaw(
         driver({
           showProgress: true,
@@ -208,14 +155,9 @@ export default {
           allowClose: true,
           allowKeyboardControl: true,
           popoverClass: "openflexure-tour",
-
-          // Clicking the overlay should not close the tour.
           overlayClickBehavior: "none",
-
           steps,
 
-          // Override Driver.js navigation so tabs are switched
-          // before the destination step is highlighted.
           onNextClick: (element, step, options) => {
             this.navigateTour(1, options.index, steps);
           },
@@ -224,12 +166,10 @@ export default {
             this.navigateTour(-1, options.index, steps);
           },
 
-          // Apply UIkit styling, add the logo and focus Next.
           onPopoverRender: (popover) => {
             popover.nextButton?.classList.add("uk-button", "uk-button-primary");
-
             popover.previousButton?.classList.add("uk-button", "uk-button-default");
-            // Add the OpenFlexure logo beside the title.
+
             if (!popover.wrapper.querySelector(".openflexure-tour-logo")) {
               const logo = document.createElement("img");
               logo.className = "openflexure-tour-logo";
@@ -247,7 +187,6 @@ export default {
               });
 
               const title = popover.wrapper.querySelector(".driver-popover-title");
-
               if (title) {
                 title.style.paddingRight = "44px";
                 title.style.boxSizing = "border-box";
@@ -256,7 +195,6 @@ export default {
               popover.wrapper.appendChild(logo);
             }
 
-            // Cancel any previous scheduled focus operation.
             if (this.focusFrame !== null) {
               cancelAnimationFrame(this.focusFrame);
             }
@@ -267,7 +205,6 @@ export default {
             });
           },
 
-          // Decide whether the tour can be destroyed.
           onDestroyStarted: (element, step, options) => {
             const { driver: driverInstance, reason } = options;
 
@@ -276,11 +213,9 @@ export default {
               return;
             }
 
-            // Allow normal destruction, including completing the tour.
             driverInstance.destroy();
           },
 
-          // Clean up when the tour has actually been destroyed.
           onDestroyed: () => {
             if (this.focusFrame !== null) {
               cancelAnimationFrame(this.focusFrame);
@@ -297,9 +232,7 @@ export default {
       this.tour.drive();
     },
 
-    // Ask the user to confirm before ending the tour.
     confirmExit() {
-      // Prevent multiple confirmation dialogs from opening.
       if (this.exitConfirmation) return;
 
       this.exitConfirmation = true;
@@ -315,11 +248,8 @@ export default {
       );
 
       const modal = confirmation.dialog;
-
-      // Keep the confirmation above the Driver.js overlay.
       modal.$el.style.zIndex = "2000";
 
-      // Focus Confirm Exit when the modal has finished opening.
       UIkit.util.on(modal.$el, "shown", () => {
         modal.$el.style.zIndex = "2000";
         modal.$el.querySelector(".uk-button-primary")?.focus();
@@ -327,15 +257,12 @@ export default {
 
       confirmation.then(
         () => {
-          // The user confirmed: close the tour.
           this.exitConfirmation = false;
           return this.closeTour();
         },
         () => {
-          // The user chose Continue tour: keep the tour running.
           this.exitConfirmation = false;
 
-          // Return keyboard focus to the tour's Next button.
           requestAnimationFrame(() => {
             document.querySelector(".driver-popover-next-btn")?.focus();
           });
@@ -343,26 +270,9 @@ export default {
       );
     },
   },
+
+  render() {
+    return null;
+  },
 };
 </script>
-
-<style>
-/* Keep the UIkit confirmation modal above the Driver.js tour. */
-.driver-overlay {
-  z-index: 1000 !important;
-}
-
-.driver-popover {
-  z-index: 1001 !important;
-}
-
-.driver-active .uk-modal {
-  z-index: 2000 !important;
-}
-
-/* Allow the modal and its buttons to receive clicks during the tour. */
-.driver-active .uk-modal,
-.driver-active .uk-modal * {
-  pointer-events: auto !important;
-}
-</style>
