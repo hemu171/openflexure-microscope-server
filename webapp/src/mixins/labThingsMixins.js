@@ -154,5 +154,14 @@ export default {
         return undefined;
       }
     },
+    csmIsAvailable() {
+      return this.thingAvailable("camera_stage_mapping");
+    },
+    stageIsAvailable() {
+      return this.thingAvailable("stage");
+    },
+    autofocusIsAvailable() {
+      return this.thingAvailable("autofocus");
+    },
   },
 };

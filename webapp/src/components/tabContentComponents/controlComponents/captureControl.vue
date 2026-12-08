@@ -16,7 +16,6 @@
         action="capture"
         :submit-data="submitData"
         submit-label="Capture"
-        :submit-on-event="'globalCaptureEvent'"
         @response="handleCaptureResponse"
         @error="modalError"
       />

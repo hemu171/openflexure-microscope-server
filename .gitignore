@@ -99,3 +99,8 @@ openflexure/
 
 # Hypothesis
 .hypothesis
+
+# Files created by webapp tests
+webapp/webapp_integration_results.xml
+webapp/playwright-report/
+webapp/test-results/

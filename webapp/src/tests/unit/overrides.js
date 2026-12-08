@@ -33,9 +33,17 @@ export const componentOverrides = {
   },
   "miniStreamDisplay.vue": {
     props: { streamId: "testProp" },
+    mocks: {
+      stageIsAvailable: () => true,
+      autofocusIsAvailable: () => true,
+    },
   },
   "streamContent.vue": {
     props: { streamId: "testProp" },
+    mocks: {
+      stageIsAvailable: () => true,
+      autofocusIsAvailable: () => true,
+    },
   },
   "paginateLinks.vue": {
     props: { totalPages: 5, currentPage: 1 },
@@ -161,6 +169,12 @@ export const componentOverrides = {
           calibrate_z_direction: {},
         },
       }),
+    },
+  },
+  "paneControl.vue": {
+    mocks: {
+      stageIsAvailable: () => true,
+      autofocusIsAvailable: () => true,
     },
   },
 };

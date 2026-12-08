@@ -9,7 +9,6 @@
         :submit-data="{ dz: 2000 }"
         :submit-label="'Autofocus'"
         :button-primary="true"
-        :submit-on-event="'globalFastAutofocusEvent'"
         @task-started="onAutofocus"
         @finished="afterAutofocus"
         @error="modalError"
