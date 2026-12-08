@@ -23,6 +23,11 @@
       :action-data="element"
       @request-update="$emit('requestUpdate')"
     />
+    <server-specified-action-button-with-log
+      v-else-if="element.element_type === 'action_button_with_log'"
+      :action-data="element"
+      @request-update="$emit('requestUpdate')"
+    />
     <simple-accordion
       v-else-if="element.element_type === 'accordion'"
       :title="element.title"
@@ -52,6 +57,7 @@
 import SimpleAccordion from "../genericComponents/simpleAccordion.vue";
 import ServerSpecifiedPropertyControl from "./serverSpecifiedPropertyControl.vue";
 import ServerSpecifiedActionButton from "./serverSpecifiedActionButton.vue";
+import ServerSpecifiedActionButtonWithLog from "./serverSpecifiedActionButtonWithLog.vue";
 import StreamDisplay from "@/components/tabContentComponents/streamContent.vue";
 
 export default {
@@ -61,6 +67,7 @@ export default {
     SimpleAccordion,
     ServerSpecifiedPropertyControl,
     ServerSpecifiedActionButton,
+    ServerSpecifiedActionButtonWithLog,
     StreamDisplay,
   },
 
