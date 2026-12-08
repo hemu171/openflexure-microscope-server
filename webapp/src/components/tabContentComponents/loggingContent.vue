@@ -16,7 +16,7 @@
         class="uk-navbar-left uk-padding-remove-top uk-padding-remove-bottom"
       >
         <select id="logging-filter-level" v-model="filterLevel" class="uk-select">
-          <option v-for="level in allLevels" :key="level">{{ level }}</option>
+          <option v-for="level in filterOptions" :key="level">{{ level }}</option>
         </select>
       </div>
 
@@ -122,6 +122,9 @@ export default {
 
   computed: {
     ...mapState(useSettingsStore, ["baseUri"]),
+    filterOptions() {
+      return this.allLevels.filter((level) => level !== "CRITICAL");
+    },
     filteredGroups() {
       const cutoff = this.allLevels.indexOf(this.filterLevel);
       return this.groups.filter((g) => {
