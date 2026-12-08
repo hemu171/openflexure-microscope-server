@@ -98,6 +98,8 @@ import { useSettingsStore } from "@/stores/settings.js";
 import calibrationWizard from "./modalComponents/calibrationWizard.vue";
 import TourControl from "./tourComponents/tourControl.vue";
 
+import { bindAppInputs, unbindAppInputs } from "@/js_utils/keyboardAndMouseControls.js";
+
 // Export main app
 export default {
   name: "AppContent",
@@ -252,6 +254,7 @@ export default {
 
   async mounted() {
     const store = useSettingsStore();
+    bindAppInputs(this);
     // set_server_tabs is async, it will trigger the tab list to refresh when updated
     this.set_server_tabs();
     // A global signal listener to switch tab
@@ -272,6 +275,7 @@ export default {
     eventBus.off("globalSwitchTab", this.handleGlobalSwitchTab);
     eventBus.off("globalIncrementTab", this.handleGlobalIncrementTab);
     eventBus.off("globalDecrementTab", this.handleGlobalDecrementTab);
+    unbindAppInputs();
   },
 
   methods: {

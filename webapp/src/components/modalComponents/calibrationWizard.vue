@@ -83,7 +83,6 @@ export default {
     this.calibrationTasksReady = this.initialiseCalibrationTasks();
   },
 
-
   methods: {
     /**
      * Check all calibratable Things to see which require calibration.
