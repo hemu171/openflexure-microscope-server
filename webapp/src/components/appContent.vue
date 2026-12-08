@@ -100,6 +100,8 @@ import calibrationWizard from "./modalComponents/calibrationWizard.vue";
 import TourControl from "./tourComponents/tourControl.vue";
 import keyboardHelp from "@/components/modalComponents/keyboardHelp.vue";
 
+import router from "@/router/index.js";
+
 import { bindAppInputs, unbindAppInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
 // Export main app
@@ -134,28 +136,69 @@ export default {
       bottomTabs: [
         {
           id: "settings",
+          path: "/settings",
           title: "Settings",
+          component: () => import("@/components/tabContentComponents/settingsContent.vue"),
           icon: "settings",
           class: "uk-margin-auto-top",
           events: {
             startCalModal: this.forceStartCalModal,
           },
+          // Redirect to the first tab by default when they click the main Settings icon
+          redirect: "/settings/display",
+          children: [
+            {
+              path: "display",
+              component: () =>
+                import("@/components/tabContentComponents/settingsComponents/displaySettings.vue"),
+            },
+            {
+              path: "stage-control",
+              component: () =>
+                import("@/components/tabContentComponents/settingsComponents/stageControlSettings.vue"),
+            },
+            {
+              path: "camera",
+              component: () =>
+                import("@/components/tabContentComponents/settingsComponents/cameraSettings.vue"),
+            },
+            {
+              path: "stage",
+              component: () =>
+                import("@/components/tabContentComponents/settingsComponents/stageSettings.vue"),
+            },
+            {
+              path: "mapping",
+              component: () =>
+                import("@/components/tabContentComponents/settingsComponents/CSMSettings.vue"),
+            },
+            {
+              path: "tour",
+              component: () => import("@/components/tourComponents/tourControl.vue"),
+            },
+          ],
         },
         {
           id: "logging",
+          path: "/logging",
           title: "Logging",
+          component: () => import("@/components/tabContentComponents/loggingContent.vue"),
           icon: "assignment_late",
           events: {},
         },
         {
           id: "about",
+          path: "/about",
           title: "About",
+          component: () => import("@/components/tabContentComponents/aboutContent.vue"),
           icon: "info",
           events: {},
         },
         {
           id: "power",
+          path: "/power",
           title: "Power",
+          component: () => import("@/components/tabContentComponents/powerContent.vue"),
           icon: "power_settings_new",
           events: {},
         },
@@ -163,28 +206,36 @@ export default {
       coreTopTabs: [
         {
           id: "view",
+          path: "/view",
           title: "View",
+          component: () => import("@/components/tabContentComponents/viewContent.vue"),
           icon: "visibility",
           requiredThings: [],
           events: {},
         },
         {
           id: "control",
+          path: "/control",
           title: "Control",
+          component: () => import("@/components/tabContentComponents/controlContent.vue"),
           icon: "gamepad",
           requiredThings: [],
           events: {},
         },
         {
           id: "slide-scan",
+          path: "/slide-scan",
           title: "Slide Scan",
+          component: () => import("@/components/tabContentComponents/slideScanContent.vue"),
           icon: "settings_overscan",
           requiredThings: ["smart_scan"],
           events: {},
         },
         {
           id: "gallery",
+          path: "/gallery",
           title: "Gallery",
+          component: () => import("@/components/tabContentComponents/galleryContent.vue"),
           icon: "photo_library",
           requiredThings: ["gallery"],
           events: {},
@@ -198,9 +249,6 @@ export default {
 
   computed: {
     currentTab: function () {
-      if (this.$route.name === "ServerTab") {
-        return this.$route.params.serverTab;
-      }
       const topLevelPath = this.$route.matched[0]?.path;
       return topLevelPath ? topLevelPath.replace(/^\//, "") : "view";
     },
@@ -219,6 +267,8 @@ export default {
         availableCoreTopTabs.push({
           id: tab.title.toLowerCase().replace(/[^a-z0-9]/g, "_"),
           title: tab.title,
+          path: tab.path,
+          component: tab.component,
           icon: tab.icon,
           props: { thing: thing },
           events: {},
@@ -258,8 +308,8 @@ export default {
   async mounted() {
     const store = useSettingsStore();
     bindAppInputs(this);
-    // set_server_tabs is async, it will trigger the tab list to refresh when updated
-    this.set_server_tabs();
+    // await server tabs so they are added to gallery
+    await this.setServerTabs();
     // A global signal listener to switch tab
     eventBus.on("globalSwitchTab", this.handleGlobalSwitchTab);
     // A global signal listener to increment tab
@@ -271,6 +321,11 @@ export default {
 
       this.startCalModalIfNeeded();
     }
+
+    this.allTabs.forEach((tab) => {
+      this.addTabRoute(tab);
+    });
+    this.serverTabsLoaded = true;
   },
 
   beforeUnmount() {
@@ -282,29 +337,58 @@ export default {
   },
 
   methods: {
-    async set_server_tabs() {
-      try {
-        const thingsWithTabs = this.thingList().filter((thing) => {
-          return this.thingPropertyAvailable(thing, "tab_description");
-        });
+    /**
+     * Add the router route for each tab including children
+     */
+    addTabRoute(tab, parentName = null) {
+      const route = {
+        path: tab.path,
+        name: tab.title,
+        component: tab.component,
+        ...(tab.redirect && { redirect: tab.redirect }),
+      };
 
-        const entries = await Promise.all(
-          thingsWithTabs.map((thing) =>
-            this.readThingProperty(thing, "tab_description")
-              // pair description with the thing name
-              .then((description) => [thing, description]),
-          ),
-        );
-        // Create an object of {thing: tabDescription}
-        this.serverTabs = Object.fromEntries(entries);
-      } finally {
-        this.serverTabsLoaded = true;
+      if (parentName) {
+        router.addRoute(parentName, route);
+      } else {
+        router.addRoute(route);
+      }
+
+      // Recursively register children
+      if (tab.children?.length) {
+        tab.children.forEach((child) => {
+          this.addTabRoute(child, tab.title);
+        });
       }
     },
+    async setServerTabs() {
+      const thingsWithTabs = this.thingList().filter((thing) => {
+        return this.thingPropertyAvailable(thing, "tab_description");
+      });
 
-    validateRoute() {
-      // Wait for async server tab discovery before rejecting a /:serverTab route
-      if (this.$route.name === "ServerTab" && !this.serverTabsLoaded) {
+      const entries = await Promise.all(
+        thingsWithTabs.map((thing) =>
+          this.readThingProperty(thing, "tab_description")
+            // pair description with the thing name
+            .then((description) => [
+              thing,
+              {
+                ...description,
+                component: () => import("@/components/labThingsComponents/serverSpecifiedTab.vue"),
+              },
+            ]),
+        ),
+      );
+      // Create an object of {thing: tabDescription}
+      this.serverTabs = Object.fromEntries(entries);
+    },
+
+    async validateRoute() {
+      // If the tabs are not yet loaded, try again 100ms later
+      if (!this.serverTabsLoaded) {
+        setTimeout(() => {
+          this.$router.replace(this.$route.fullPath);
+        }, 100);
         return;
       }
       if (this.currentTab !== "view" && !this.tabOrder.includes(this.currentTab)) {
