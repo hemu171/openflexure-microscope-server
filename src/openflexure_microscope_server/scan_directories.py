@@ -658,6 +658,21 @@ class ScanDirectory:
             }
         )
 
+    def _validate_scan_data(self, data_dict: dict[str, Any]) -> HistoricScanData:
+        """Validate scan metadata, recovering a missing XY site count from filenames.
+
+        :param data_dict: The metadata read from the scan JSON file.
+        :return: The validated scan metadata.
+        :raises ValidationError: If the metadata is still invalid after recovering
+            a missing count, if needed.
+        """
+        try:
+            return HistoricScanData.model_validate(data_dict)
+        except NoXYSiteError:
+            scan_files = self.get_scan_files()
+            data_dict["xy_sites_imaged"] = self._count_imaged_sites(scan_files)
+            return HistoricScanData.model_validate(data_dict)
+
     def get_scan_data(self) -> Optional[HistoricScanData]:
         """Return the scan data from the json file as a HistoricScanData model.
 
@@ -668,13 +683,7 @@ class ScanDirectory:
         if data_dict is None:
             return None
         try:
-            try:
-                return HistoricScanData.model_validate(data_dict)
-            except NoXYSiteError:
-                # Older scans can recover this count from their filenames.
-                scan_files = self.get_scan_files()
-                data_dict["xy_sites_imaged"] = self._count_imaged_sites(scan_files)
-                return HistoricScanData.model_validate(data_dict)
+            return self._validate_scan_data(data_dict)
         except ValidationError:
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
