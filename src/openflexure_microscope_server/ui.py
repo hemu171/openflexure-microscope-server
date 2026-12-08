@@ -372,6 +372,7 @@ class TabDescription(BaseModel):
 
     title: str
     icon: str
+    path: str
     location: Literal["top", "bottom"] = "top"
 
 

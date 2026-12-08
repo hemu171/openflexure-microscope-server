@@ -293,7 +293,10 @@ class Timelapse(OFMThing):
 
     # Create a tab in the UI
     tab_description: ui.TabDescription = lt.property(
-        default=ui.TabDescription(title="Timelapse", icon="timelapse"), readonly=True
+        default=ui.TabDescription(
+            title="Timelapse", icon="timelapse", path="/timelapse"
+        ),
+        readonly=True,
     )
 
     @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
