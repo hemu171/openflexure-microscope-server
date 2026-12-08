@@ -56,6 +56,9 @@ pytest_report.xml
 .coverage.picamera
 .coverage.main
 picamera_test_hashes.json
+playwright-report
+test-results
+webapp_integration_results.xml
 
 # Translations
 *.mo
