@@ -287,7 +287,8 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
                 # Update hash object based on the scan info file and the folder
                 # modified time
                 h.update(f_obj.read())
-        h.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+        # Preserve fractional seconds so a same-second rewrite refreshes the database entry.
+        h.update(scan_dir_obj.get_modified_time().hex().encode("ascii"))
 
         return h.hexdigest()
 
@@ -600,8 +601,19 @@ class ScanDirectory:
         return stitches[0]
 
     def get_modified_time(self) -> float:
-        """Return the modified time of the directory."""
-        return max(os.stat(root).st_mtime for root, _, _ in os.walk(self.dir_path))
+        """Return the newest mtime of the images folder or its non-captured images."""
+        folder = self.images_dir or self.dir_path
+        modified = os.path.getmtime(folder)
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                if IMAGE_REGEX.search(entry.name):
+                    continue
+                try:
+                    if entry.is_file():
+                        modified = max(modified, entry.stat().st_mtime)
+                except FileNotFoundError:
+                    continue
+        return modified
 
     def _get_scan_data_dict(self) -> Optional[dict[str, Any]]:
         """Return the scan data from the json file as a dictionary.
