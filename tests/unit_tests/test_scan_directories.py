@@ -9,6 +9,7 @@ import random
 import shutil
 import tempfile
 import time
+from pathlib import Path
 
 import pytest
 
@@ -486,6 +487,55 @@ def test_empty_scan_info(db_engine):
     assert info.number_of_images == 0
     assert not info.stitch_available
     assert info.dzi is None
+
+
+@pytest.mark.parametrize(
+    ("filename", "counts"),
+    [
+        ("preview.jpg", True),
+        ("image_-10_20.jpeg", False),
+        ("scan.dzi", True),
+        ("scan_files/0/0_0.jpg", False),
+        ("subfolder/nested.jpg", False),
+    ],
+)
+def test_modified_time_checks_top_level_files_except_captures(
+    tmp_path, filename, counts
+):
+    """Top-level files other than captures can override the folder timestamp."""
+    scan_dir = ScanDirectory.new_scan_dir("scan", str(tmp_path))
+    images = Path(scan_dir.dir_path) / "images"
+    image = images / filename
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.touch()
+
+    folder_time = 1_700_000_000
+    image_time = folder_time + 1
+    os.utime(images, (folder_time, folder_time))
+    os.utime(image, (image_time, image_time))
+
+    assert scan_dir.get_modified_time() == (image_time if counts else folder_time)
+
+
+def test_sync_refreshes_thumbnail_modified_time_after_in_place_write(db_engine):
+    """Test that a same-second thumbnail rewrite refreshes the gallery cache version."""
+    scan_dir = ScanDirectory.new_scan_dir("scan", BASE_SCAN_DIR)
+    images = Path(scan_dir.dir_path) / "images"
+    thumbnail = images / "stitched_thumbnail.jpg"
+    thumbnail.write_bytes(b"original thumbnail")
+
+    original_time = 1_700_000_000
+    os.utime(thumbnail, (original_time, original_time))
+    os.utime(images, (original_time, original_time))
+    db_engine.add(scan_dir.name)
+
+    thumbnail.write_bytes(b"new thumbnail")
+    updated_time = original_time + 0.05
+    os.utime(thumbnail, (updated_time, updated_time))
+    db_engine.sync_db_with_file_system()
+
+    refreshed = db_engine.get(scan_dir.name)
+    assert db_engine.entry_to_base_model(refreshed).modified == updated_time
 
 
 def test_zipping_scan_data(db_engine):
