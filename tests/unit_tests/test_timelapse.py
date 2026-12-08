@@ -24,7 +24,7 @@ from openflexure_microscope_server.things.timelapse import (
     TimelapseCaptureData,
     TimelapseGalleryInfo,
 )
-from openflexure_microscope_server.ui import ActionButton, PropertyControl
+from openflexure_microscope_server.ui import ActionButton, PropertyControl, TextBlock
 
 
 @pytest.fixture
@@ -51,24 +51,27 @@ def test_timelapse_tab_description_and_ui_endpoint(timelapse_thing):
     tab_ui = timelapse_thing.tab_ui()
 
     assert tab_ui.tab_spec == "sidebar"
-    assert len(tab_ui.ui_elements_sidebar.root) == 5
     assert len(tab_ui.ui_elements_main.root) == 0
-    sidebar = tab_ui.ui_elements_sidebar.root
-    assert isinstance(sidebar[0], PropertyControl)
-    assert sidebar[0].property_name == "duration"
-    assert sidebar[0].label == "Total Duration"
-    assert isinstance(sidebar[1], PropertyControl)
-    assert sidebar[1].property_name == "dt"
-    assert sidebar[1].label == "Time Between Captures (seconds)"
-    assert isinstance(sidebar[2], PropertyControl)
-    assert sidebar[2].property_name == "autofocus_enabled"
-    assert sidebar[2].label == "Autofocus Before Each Capture"
-    assert isinstance(sidebar[3], PropertyControl)
-    assert sidebar[3].property_name == "autofocus_dz"
-    assert sidebar[3].label == "Autofocus Range (steps)"
-    assert isinstance(sidebar[4], ActionButton)
-    assert sidebar[4].action == "capture_timelapse"
-    assert sidebar[4].submit_label == "Capture Timelapse"
+    intro, duration, interval, autofocus, autofocus_range, capture = (
+        tab_ui.ui_elements_sidebar.root
+    )
+    assert isinstance(intro, TextBlock)
+    assert "still images" in intro.text
+    assert isinstance(duration, PropertyControl)
+    assert duration.property_name == "duration"
+    assert duration.label == "Total Capture Duration"
+    assert isinstance(interval, PropertyControl)
+    assert interval.property_name == "dt"
+    assert interval.label == "Seconds Between Each Capture"
+    assert isinstance(autofocus, PropertyControl)
+    assert autofocus.property_name == "autofocus_enabled"
+    assert autofocus.label == "Autofocus Before Each Capture"
+    assert isinstance(autofocus_range, PropertyControl)
+    assert autofocus_range.property_name == "autofocus_dz"
+    assert autofocus_range.label == "Autofocus Range (steps)"
+    assert isinstance(capture, ActionButton)
+    assert capture.action == "capture_timelapse"
+    assert capture.submit_label == "Capture Timelapse"
 
 
 @dataclass
