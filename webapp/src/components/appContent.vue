@@ -6,6 +6,7 @@
       @on-close-and-launch-tour="handleCalibrationCloseAndLaunchTour"
     ></calibrationWizard>
     <TourControl :tab-order="tabOrder"></TourControl>
+    <keyboardHelp ref="keyboardHelp" />
     <!-- Vertical tab bar -->
     <div id="switcher-left-container">
       <div
@@ -97,6 +98,7 @@ import { useSettingsStore } from "@/stores/settings.js";
 // Import modal components for device initialisation
 import calibrationWizard from "./modalComponents/calibrationWizard.vue";
 import TourControl from "./tourComponents/tourControl.vue";
+import keyboardHelp from "@/components/modalComponents/keyboardHelp.vue";
 
 import { bindAppInputs, unbindAppInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
@@ -109,6 +111,7 @@ export default {
     tabContent,
     calibrationWizard,
     TourControl,
+    keyboardHelp,
   },
   provide() {
     // A tab can define its own tour, like the View tab in viewContent.vue.
