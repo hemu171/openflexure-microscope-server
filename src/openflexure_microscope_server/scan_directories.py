@@ -47,10 +47,13 @@ IMG_DIR_NAME = "images"
 SCAN_ZERO_PAD_DIGITS = 4
 
 STITCH_REGEX = re.compile(r"stitched\.jpe?g$")
-IMAGE_REGEX = re.compile(r"-?[0-9]+_-?[0-9]+\.jpe?g$")
+IMAGE_REGEX = re.compile(r"(-?[0-9]+)_(-?[0-9]+)(?:_-?[0-9]+)?\.jpe?g$")
 
 SCAN_DATA_FILENAME = "scan_data.json"
-SCAN_DATA_SCHEMA_VERSION = 2
+SCAN_DATA_SCHEMA_VERSION = 3
+# This schema version covers BaseScanData, ActiveScanData and HistoricScanData.
+# If these fields are updated, increment the version number and follow the instructions
+# in tests/unit_tests/test_scan_data.py::test_scan_data_schema_is_versioned to update
 
 
 class ScanGalleryInfo(BaseModel):
@@ -65,10 +68,15 @@ class ScanGalleryInfo(BaseModel):
     stitched_jpeg: Optional[str]
     dzi: Optional[str]
     thing: str = "smart_scan"
+    xy_sites_visited: Optional[int]
+    xy_sites_imaged: int
 
 
 class BaseScanData(BaseModel):
     """Data about a scan not including workflow specific data.
+
+    Bump SCAN_DATA_SCHEMA_VERSION and update the historic migration when
+    changing the schema of this model or any of its subclasses.
 
     For including workflow specific data see also:
 
@@ -111,6 +119,12 @@ class BaseScanData(BaseModel):
 
     image_count: int = 0
     """The number of images taken."""
+
+    xy_sites_visited: Optional[int] = None
+    """The number of sites visited, including those skipped, or None if unrecorded."""
+
+    xy_sites_imaged: int
+    """The number of scan sites with at least one capture."""
 
     duration: Optional[timedelta] = None
     """The duration of the scan.
@@ -201,6 +215,10 @@ class BaseScanData(BaseModel):
         return "Unknown" if value is None else value
 
 
+class NoXYSiteError(Exception):
+    """Historical scan metadata is missing the imaged XY site count."""
+
+
 class HistoricScanData(BaseScanData):
     """A Model for the scan data that has been loaded from disk.
 
@@ -214,13 +232,20 @@ class HistoricScanData(BaseScanData):
 
     @model_validator(mode="before")
     @classmethod
-    def coerce_legacy(cls, data: dict) -> dict:
-        """Coerce any scan data from before version 2 into the version 2 format."""
-        # Before the current version no schema_version was set
+    def coerce_legacy(cls, data: Any) -> Any:
+        """Upgrade unversioned and version 2 scan metadata for validation."""
+        if not isinstance(data, dict):
+            return data
+        if "xy_sites_imaged" not in data:
+            raise NoXYSiteError
         if "schema_version" in data:
+            if data["schema_version"] == 2:
+                # Missing site counts remain unknown and can be recovered where possible.
+                return {**data, "schema_version": 3}
             return data
 
-        if "correlation_resize" and "overlap" in data:
+        data = {**data, "schema_version": 3}
+        if "correlation_resize" in data and "overlap" in data:
             correlation_resize = data.pop("correlation_resize")
             # Note we don't pop overlap, as it is a setting for the legacy workflow as well
             # as a stitching setting.
@@ -270,8 +295,9 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
     def _hash(self, path: str) -> str:
         """Create a unique hash for an item.
 
-        For the scan this is a hash of the json file (if it exists) plus the scan
-        modified timestamp.
+        Hash the scan JSON (if present), the scan modification time, and the
+        current schema version. A schema bump invalidates cached gallery entries
+        even when the scan files are unchanged.
 
         :param path: The normalised relative posixpath for the item to hash, in this
             case, the scan directory. This is the primary key of the GalleryEntry table.
@@ -281,15 +307,16 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         scan_dir_obj = ScanDirectory(path, self._data_dir)
         data_file = scan_dir_obj.scan_data_path
 
-        h = hashlib.blake2b(digest_size=8)
+        hash_object = hashlib.blake2b(digest_size=8)
         if data_file is not None and os.path.exists(data_file):
             with open(data_file, "rb") as f_obj:
                 # Update hash object based on the scan info file and the folder
                 # modified time
-                h.update(f_obj.read())
-        h.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+                hash_object.update(f_obj.read())
+        hash_object.update(int(scan_dir_obj.get_modified_time()).to_bytes(8, "little"))
+        hash_object.update(SCAN_DATA_SCHEMA_VERSION.to_bytes(8, "little"))
 
-        return h.hexdigest()
+        return hash_object.hexdigest()
 
     def _generate_entry(
         self, path: str, gallery_added_data: Optional[dict] = None
@@ -377,7 +404,7 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
         info = ScanGalleryInfo(**entry.gallery_info)
 
         # Can't stitch if there aren't enough images.
-        if info.number_of_images <= 1:
+        if info.xy_sites_imaged <= 1:
             return []
 
         # If a stitched image and DZI are available then there is nothing to stitch
@@ -620,17 +647,43 @@ class ScanDirectory:
             LOGGER.warning(f"Could not load scan data for {self.name}.")
             return None
 
+    @staticmethod
+    def _count_imaged_sites(scan_files: list[str]) -> int:
+        """Count each XY position."""
+        return len(
+            {
+                (int(match[1]), int(match[2]))
+                for filename in scan_files
+                if (match := IMAGE_REGEX.search(filename))
+            }
+        )
+
+    def _validate_scan_data(self, data_dict: dict[str, Any]) -> HistoricScanData:
+        """Validate scan metadata, recovering a missing XY site count from filenames.
+
+        :param data_dict: The metadata read from the scan JSON file.
+        :return: The validated scan metadata.
+        :raises ValidationError: If the metadata is still invalid after recovering
+            a missing count, if needed.
+        """
+        try:
+            return HistoricScanData.model_validate(data_dict)
+        except NoXYSiteError:
+            scan_files = self.get_scan_files()
+            data_dict["xy_sites_imaged"] = self._count_imaged_sites(scan_files)
+            return HistoricScanData.model_validate(data_dict)
+
     def get_scan_data(self) -> Optional[HistoricScanData]:
         """Return the scan data from the json file as a HistoricScanData model.
 
         :return: The data as a HistoricScanData model or None if it couldn't be loaded or
-            valdiated.
+            validated.
         """
         data_dict = self._get_scan_data_dict()
         if data_dict is None:
             return None
         try:
-            return HistoricScanData(**data_dict)
+            return self._validate_scan_data(data_dict)
         except ValidationError:
             LOGGER.warning(f"Could not validate scan data for {self.name}.")
             return None
@@ -653,9 +706,17 @@ class ScanDirectory:
             else scan_data.duration.total_seconds()
         )
 
+        xy_sites_imaged = (
+            self._count_imaged_sites(scan_images)
+            if scan_data is None
+            else scan_data.xy_sites_imaged
+        )
+
         return ScanGalleryInfo(
             duration=duration,
+            xy_sites_visited=None if scan_data is None else scan_data.xy_sites_visited,
             number_of_images=number_of_images,
+            xy_sites_imaged=xy_sites_imaged,
             stitch_available=stitch_available,
             dzi=dzi,
             stitched_jpeg=stitched_jpeg,
