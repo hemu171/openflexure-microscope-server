@@ -22,6 +22,7 @@ skip = node_modules,
        CHANGELOG.md,
        ./webapp/src/tests/fixtures/*,
        ./webapp/coverage/*,
+       ./webapp/playwright-report/*,
        *.svg,
 
 # Ignores split by |
