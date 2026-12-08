@@ -154,7 +154,9 @@ class BulletBlock(BaseModel):
 class ActionButtonBase(BaseModel):
     """The data required for creating an actionButton in Vue.
 
-    Currently this cannot be used to submitData, or to submitOnEvent.
+    This is a base class for elements that contain an action button, any child classes
+    should set the ``element_type``. Currently this cannot be used to submitData, or
+    to submitOnEvent.
     """
 
     thing: str
