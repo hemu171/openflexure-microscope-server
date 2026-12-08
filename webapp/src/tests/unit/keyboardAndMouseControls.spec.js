@@ -1,4 +1,9 @@
-import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
+import {
+  bindAppInputs,
+  unbindAppInputs,
+  bindMovementInputs,
+  unbindMovementInputs,
+} from "@/js_utils/keyboardAndMouseControls.js";
 import { createPinia, setActivePinia } from "pinia";
 
 /**
@@ -43,11 +48,11 @@ it("loads and runs Mousetrap shortcuts when bound and stops when unbound", () =>
   const toggle = vi.fn();
   const ctx = { $refs: { keyboardHelp: { toggle } } };
 
-  bindHardwareInputs(ctx);
+  bindAppInputs(ctx);
   pressHelp();
   expect(toggle).toHaveBeenCalledTimes(1);
 
-  unbindHardwareInputs(ctx);
+  unbindAppInputs(ctx);
   pressHelp();
   // if more than 1, then the unbind failed and the shortcut is still active
   // keep value at 1 to ensure the first call was made and the second was not
@@ -59,9 +64,11 @@ it("jogs on arrow keydown, stops on keyup, and ignores keys when unbound", () =>
   const ctx = {
     $options: { name: "TestComponent" },
     invokeAction: vi.fn(),
+    stageIsAvailable: vi.fn().mockReturnValue(true),
+    autofocusIsAvailable: vi.fn().mockReturnValue(true),
   };
 
-  bindHardwareInputs(ctx);
+  bindMovementInputs(ctx);
 
   // ArrowRight (which: 39) -> jog +x
   dispatchKey("keydown", "ArrowRight", 39);
@@ -72,7 +79,7 @@ it("jogs on arrow keydown, stops on keyup, and ignores keys when unbound", () =>
   expect(ctx.invokeAction).toHaveBeenLastCalledWith("stage", "jog", { stop: true });
 
   const callsBeforeUnbind = ctx.invokeAction.mock.calls.length;
-  unbindHardwareInputs(ctx);
+  unbindMovementInputs(ctx);
 
   dispatchKey("keydown", "ArrowRight", 39);
   expect(ctx.invokeAction).toHaveBeenCalledTimes(callsBeforeUnbind);

@@ -43,7 +43,7 @@ import { useIntersectionObserver } from "@vueuse/core";
 import { useSettingsStore } from "@/stores/settings.js";
 import { mapState } from "pinia";
 import graticuleOverlay from "./streamComponents/Graticule.vue";
-import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
+import { bindMovementInputs, unbindMovementInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
 const ONE_PIXEL_FALLBACK = "data:image/PNG;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
@@ -92,8 +92,8 @@ export default {
       "graticuleVerticalLines",
       "graticuleHorizontalLines",
     ]),
-    canClickToMove() {
-      return this.thingAvailable("stage") && this.thingAvailable("camera_stage_mapping");
+    csmAvailable() {
+      return this.csmIsAvailable();
     },
     streamEnabled() {
       return this.ready && !this.disableStream;
@@ -125,7 +125,7 @@ export default {
     // Initial Timeout
     this.resizeTimeoutId = setTimeout(this.handleDoneResize, 500);
 
-    bindHardwareInputs(this);
+    bindMovementInputs(this);
 
     // set up an intersection observer
     // We capture the 'stop' function returned by VueUse so we can kill it later
@@ -164,7 +164,7 @@ export default {
       clearTimeout(this.flashTimeoutId);
     }
 
-    unbindHardwareInputs(this);
+    unbindMovementInputs(this);
 
     // Kill the Intersection Observer
     if (this.stopIntersectionObserver) {
@@ -279,8 +279,8 @@ export default {
     },
 
     clickMonitor: function (event) {
-      // Return if there is no stage or camera stage mapping
-      if (!this.canClickToMove) return;
+      // Return if there is camera stage mapping
+      if (!this.csmAvailable) return;
 
       // Calculate steps from event coordinates
       let xCoordinate = event.offsetX;
