@@ -304,9 +304,9 @@ class Timelapse(OFMThing):
                 [
                     ui.TextBlock(
                         text=(
-                            "Timelapse takes still images at regular intervals. "
-                            "Set the total time the microscope should capture for "
-                            "and how many seconds apart to schedule each image. "
+                            "Timelapse captures images at regular intervals. <br/><br/>"
+                            "Set the total time the microscope should capture for, "
+                            "and how many seconds apart to schedule each image. <br/><br/>"
                             "In the Gallery, you can view the  "
                             "individual JPEGs or download them together as a ZIP."
                         ),

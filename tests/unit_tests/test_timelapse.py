@@ -56,7 +56,7 @@ def test_timelapse_tab_description_and_ui_endpoint(timelapse_thing):
         tab_ui.ui_elements_sidebar.root
     )
     assert isinstance(intro, TextBlock)
-    assert "still images" in intro.text
+    assert "Timelapse captures images at regular intervals" in intro.text
     assert isinstance(duration, PropertyControl)
     assert duration.property_name == "duration"
     assert duration.label == "Total Capture Duration"
