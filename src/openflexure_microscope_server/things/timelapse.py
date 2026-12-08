@@ -302,14 +302,23 @@ class Timelapse(OFMThing):
         return ui.SidebarTabSpec(
             ui_elements_sidebar=ui.UIElementList(
                 [
+                    ui.TextBlock(
+                        text=(
+                            "Timelapse takes still images at regular intervals. "
+                            "Set the total time the microscope should capture for "
+                            "and how many seconds apart to schedule each image. "
+                            "In the Gallery, you can view the  "
+                            "individual JPEGs or download them together as a ZIP."
+                        ),
+                    ),
                     ui.property_control_for(
                         self,
                         "duration",
-                        label="Total Duration",
+                        label="Total Capture Duration",
                         input_style="DurationHMS",
                     ),
                     ui.property_control_for(
-                        self, "dt", label="Time Between Captures (seconds)"
+                        self, "dt", label="Seconds Between Each Capture"
                     ),
                     ui.property_control_for(
                         self, "autofocus_enabled", label="Autofocus Before Each Capture"
