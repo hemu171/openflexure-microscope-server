@@ -21,7 +21,7 @@ test.describe("Application Router Navigation", () => {
     for (const route of primaryRoutes) {
       await page.goto(`/#${route}`);
       await expect(page).toHaveURL(new RegExp(`#${route}$`));
-      // Optional: Verify the page didn't crash or render empty
+      // Verify the page didn't is not empty (empty pages can happen if Vue has an error in mounting)
       await expect(page.locator("body")).not.toBeEmpty();
     }
   });
