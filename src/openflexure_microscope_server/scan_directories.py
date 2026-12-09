@@ -73,6 +73,7 @@ class ScanGalleryInfo(BaseModel):
     xy_sites_visited: Optional[int]
     xy_sites_imaged: int
     z_stack_dzis: list[str] = []
+    workflow: Optional[str]
 
 
 class BaseScanData(BaseModel):
@@ -369,10 +370,11 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
                 for index, dzi_path in enumerate(info.z_stack_dzis)
             ]
 
+            starting_index = 0 if info.workflow == "CChipWorkflow" else len(items) // 2
             return DirectoryViewerData(
                 items=items,
                 scroll_direction="vertical",
-                starting_index=len(items) // 2,
+                starting_index=starting_index,
             )
 
         # Normal 1 plane scan
@@ -777,6 +779,7 @@ class ScanDirectory:
             dzi=dzi,
             stitched_jpeg=stitched_jpeg,
             z_stack_dzis=z_stack_dzis,
+            workflow=None if scan_data is None else scan_data.workflow,
             xy_sites_imaged=xy_sites_imaged,
         )
 
