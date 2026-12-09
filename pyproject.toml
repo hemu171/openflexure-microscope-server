@@ -158,7 +158,7 @@ ignore = [
     "PLC0415", # Allow tests to import later as this is needed for mocking
 ]
 # Developer CLI scripts
-"{pull_webapp,picamera_tests,change_log_helper}.py" = [
+"{pull_webapp,picamera_tests,change_log_helper,combine_py_js_coverage}.py" = [
     "T20", # Printing is normal in small CLI scripts
 ]
 
