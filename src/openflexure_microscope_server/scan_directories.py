@@ -23,9 +23,11 @@ import labthings_fastapi as lt
 
 from openflexure_microscope_server.formatter import format_duration
 from openflexure_microscope_server.gallery_db import (
+    DirectoryViewerData,
     DZIViewerData,
     GalleryCardMessages,
     GalleryEntry,
+    ImageViewerData,
     OFMGalleryDBEngine,
 )
 from openflexure_microscope_server.stitching import StitchingSettings
@@ -70,6 +72,7 @@ class ScanGalleryInfo(BaseModel):
     thing: str = "smart_scan"
     xy_sites_visited: Optional[int]
     xy_sites_imaged: int
+    z_stack_dzis: list[str] = []
 
 
 class BaseScanData(BaseModel):
@@ -343,21 +346,41 @@ class ScanGalleryDBEngine(OFMGalleryDBEngine):
             gallery_added_data={} if gallery_added_data is None else gallery_added_data,
         )
 
-    def _create_viewer_data(self, entry: GalleryEntry) -> Optional[DZIViewerData]:
+    def _create_viewer_data(
+        self, entry: GalleryEntry
+    ) -> Optional[DZIViewerData | DirectoryViewerData]:
         """Create the viewer data for the GalleryEntryModel.
 
         :param entry: The GalleryEntry from the database for this item.
         """
         info = ScanGalleryInfo(**entry.gallery_info)
-        if info.dzi is None:
-            return None
-        dzi_path = f"{entry.path}/{info.dzi}"
         if info.duration is None:
             duration_str = "Unknown"
         else:
             duration_str = format_duration(info.duration, decimal_places=0)
+
+        # z-stacks use the same directory viewer as timelapse
+        if info.z_stack_dzis:
+            items: list[ImageViewerData | DZIViewerData] = [
+                DZIViewerData(
+                    path=self._mounted_path(f"{entry.path}/{dzi_path}"),
+                    title=f"Z layer {index + 1} / {len(info.z_stack_dzis)}",
+                )
+                for index, dzi_path in enumerate(info.z_stack_dzis)
+            ]
+
+            return DirectoryViewerData(
+                items=items,
+                scroll_direction="vertical",
+                starting_index=len(items) // 2,
+            )
+
+        # Normal 1 plane scan
+        if info.dzi is None:
+            return None
+
         return DZIViewerData(
-            path=self._mounted_path(dzi_path),
+            path=self._mounted_path(f"{entry.path}/{info.dzi}"),
             title=f"{info.number_of_images} images | Duration {duration_str}",
         )
 
@@ -524,6 +547,25 @@ class ScanDirectory:
             raise FileNotFoundError(
                 f"The scan directory {self.dir_path} cannot be found"
             )
+
+    def get_z_stack_dzis(self) -> list[str]:
+        """Return stitched z-layer DZIs relative to the scan directory."""
+        if self.images_dir is None:
+            return []
+
+        z_stack_dir = os.path.join(self.images_dir, "z_stacks")
+
+        if not os.path.isdir(z_stack_dir):
+            return []
+
+        dzi_files = sorted(
+            filename
+            for filename in os.listdir(z_stack_dir)
+            if filename.endswith("_stitched.dzi")
+            and os.path.isfile(os.path.join(z_stack_dir, filename))
+        )
+
+        return [f"{IMG_DIR_NAME}/z_stacks/{filename}" for filename in dzi_files]
 
     @classmethod
     def new_scan_dir(cls, scan_name: str, base_scan_dir: str) -> "ScanDirectory":
@@ -725,15 +767,17 @@ class ScanDirectory:
             if scan_data is None
             else scan_data.xy_sites_imaged
         )
+        z_stack_dzis = self.get_z_stack_dzis()
 
         return ScanGalleryInfo(
             duration=duration,
             xy_sites_visited=None if scan_data is None else scan_data.xy_sites_visited,
             number_of_images=number_of_images,
-            xy_sites_imaged=xy_sites_imaged,
-            stitch_available=stitch_available,
+            stitch_available=stitch_available or bool(z_stack_dzis),
             dzi=dzi,
             stitched_jpeg=stitched_jpeg,
+            z_stack_dzis=z_stack_dzis,
+            xy_sites_imaged=xy_sites_imaged,
         )
 
     def all_files(self, skip_dirs: Optional[list[str]] = None) -> list[str]:
