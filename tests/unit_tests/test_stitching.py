@@ -105,8 +105,9 @@ FINAL_EXPECTED_COMMAND = [
     "openflexure-stitching",
     "--stitching-mode",
     "all",
-    "--stitch-dzi",
-    "--no-stitch-tiff",
+    "--formats",
+    "JPEG",
+    "DZI",
     "--tile-size",
     "8192",
     "--minimum-overlap",
@@ -123,9 +124,24 @@ def test_final_stitcher_command_tiff():
     """Check that the tiff can be requested."""
     # Modify defaults
     expected_command = copy(FINAL_EXPECTED_COMMAND)
-    expected_command[4] = "--stitch-tiff"
+    expected_command.insert(expected_command.index("--tile-size"), "TIFF")
     stitcher = FinalStitcher(
         FAKE_DIR, logger=LOGGER, stitching_settings=DEFAULT_SETTINGS, stitch_tiff=True
+    )
+    assert stitcher.command == expected_command
+
+
+def test_final_stitcher_command_z_stack():
+    """Check that the stack flag adds per-layer DZIs to the regular output."""
+    expected_command = copy(FINAL_EXPECTED_COMMAND)
+    expected_command.insert(
+        expected_command.index("--minimum-overlap"), "--stitch-z-stack-dzi"
+    )
+    stitcher = FinalStitcher(
+        FAKE_DIR,
+        logger=LOGGER,
+        stitching_settings=DEFAULT_SETTINGS,
+        stitch_z_stack_dzi=True,
     )
     assert stitcher.command == expected_command
 
@@ -134,8 +150,8 @@ def test_final_stitcher_command_with_settings():
     """Check that values are set as expected when set from a ScanData dictionary."""
     # Modify defaults
     expected_command = copy(FINAL_EXPECTED_COMMAND)
-    expected_command[8] = "0.36"
-    expected_command[10] = "0.25"
+    expected_command[expected_command.index("--minimum-overlap") + 1] = "0.36"
+    expected_command[expected_command.index("--resize") + 1] = "0.25"
 
     stitcher = FinalStitcher(
         FAKE_DIR,
@@ -370,6 +386,7 @@ def test_stitch_all_scans_continues_after_error(mocker, caplog, smart_scan_thing
         "stitch_available": False,
         "dzi": None,
         "stitched_jpeg": None,
+        "workflow": "MockWorkflow",
     }
 
     scans = [

@@ -275,11 +275,7 @@ class FinalStitcher(BaseStitcher):
         :param stitching_settings: A StitchingSettings model this can be loaded from a
             HistoricScanData for this scan as a dictionary.
         :param stitch_tiff: Whether to stitch a pyramidal TIFF.
-        :param stitch_z_stack_dzi: Whether to stitch a z-stack DZI.
-
-        When ``stitch_z_stack_dzi`` is True, the images are interpreted as a
-        z-stack (multiple images captured at each xy site) and the resulting
-        DZI is a z-stack DZI rather than a single image.
+        :param stitch_z_stack_dzi: Whether to also stitch a DZI for each z layer.
         """
         if not isinstance(stitching_settings, StitchingSettings):
             raise StitcherValidationError(
@@ -298,15 +294,12 @@ class FinalStitcher(BaseStitcher):
         )
         self._mode = "all"
 
-        tiff_arg = "--stitch-tiff" if stitch_tiff else "--no-stitch-tiff"
-        z_stack_arg = ["--stitch-z-stack-dzi"] if stitch_z_stack_dzi else []
-        self._extra_args = [
-            "--stitch-dzi",
-            tiff_arg,
-            *z_stack_arg,
-            "--tile-size",
-            str(STITCH_TILE_SIZE),
-        ]
+        formats = ["JPEG", "DZI"]
+        if stitch_tiff:
+            formats.append("TIFF")
+        self._extra_args = ["--formats", *formats, "--tile-size", str(STITCH_TILE_SIZE)]
+        if stitch_z_stack_dzi:
+            self._extra_args.append("--stitch-z-stack-dzi")
 
     def run(self) -> None:
         """Run the final stitch logging any output.
