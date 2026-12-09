@@ -37,7 +37,7 @@ def main() -> None:
     total_statements_covered = js_statements_covered + python_statements_covered
 
     print(
-        f"Grand total: {total_statements} statements where {js_statements_covered} "
+        f"Grand total: {total_statements} statements where {total_statements_covered} "
         "are covered."
     )
 
