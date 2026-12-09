@@ -32,6 +32,8 @@ test.describe("Guided Tour", () => {
   });
 
   test("shows tour button in settings tab", async ({ page }) => {
+    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Confirm Exit" }).click();
     await page.getByRole("link", { name: /Settings/ }).click();
     await expect(page.getByRole("button", { name: "Take A Tour" })).toBeVisible();
   });
