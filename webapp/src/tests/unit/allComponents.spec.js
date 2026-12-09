@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { shallowMount, flushPromises } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
+import { createRouter, createMemoryHistory } from "vue-router";
 import { componentOverrides } from "./overrides";
 
 /**
@@ -122,6 +123,17 @@ describe("Unit Test", () => {
     }
 
     /**
+     * Create a memory router for testing
+     * This is needed for components that use vue-router features like <router-link> or <router-view>
+     * The router is created with a memory history to avoid polluting the browser history
+     * The router is created with a single route that matches any path and renders a dummy component
+     */
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/:pathMatch(.*)*", component: { template: "<div />" } }],
+    });
+
+    /**
      * Dynamically assign the test runner (it.skip if in the list, otherwise standard it)
      * Run the test
      * Look up the specific config for this file, default to an empty object
@@ -143,6 +155,7 @@ describe("Unit Test", () => {
 
         global: {
           plugins: [
+            router,
             createTestingPinia({
               createSpy: vi.fn,
               initialState: override.initialState || {},
