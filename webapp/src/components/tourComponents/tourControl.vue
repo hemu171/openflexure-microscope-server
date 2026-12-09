@@ -8,9 +8,11 @@ import { eventBus } from "@/eventBus.js";
 export default {
   name: "TourControl",
 
-  inject: {
-    // AppContent provides the tab tours in sidebar order. Each has a tab ID and steps.
-    componentTours: { default: () => [] },
+  props: {
+    tabOrder: {
+      type: Array,
+      required: true,
+    },
   },
 
   data() {
@@ -62,16 +64,12 @@ export default {
       const tab = step?.data?.tab;
       const innerTab = step?.data?.innerTab;
 
-      if (tab) {
-        document.getElementById(`${tab}-tab-icon`)?.click();
-        await nextTick();
+      if (!tab) return;
 
-        // Allow Vue and the browser to update the visible tab.
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      }
+      const targetPath = innerTab ? `/${tab}/${innerTab}` : `/${tab}`;
 
-      if (innerTab) {
-        document.getElementById(`setting-${innerTab}-tab-icon`)?.click();
+      if (this.$route.path !== targetPath) {
+        await this.$router.push(targetPath);
         await nextTick();
 
         await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -110,7 +108,32 @@ export default {
       }
     },
 
-    buildTour() {
+    /**
+     * Get the tour information from each tab.
+     */
+    async resolveTabTours() {
+      const routesByPath = new Map(
+        this.$router.getRoutes().map((r) => [r.path, r.components?.default]),
+      );
+
+      // Get the ordered tab IDs (inject `tabOrder` from AppContent instead of `componentTours`)
+      const resolved = await Promise.all(
+        this.tabOrder.map(async (id) => {
+          const entry = routesByPath.get(`/${id}`);
+          if (!entry) return null;
+
+          // If it's a lazy loader function, call it to get the module; otherwise it's already resolved
+          const component = typeof entry === "function" ? (await entry()).default : entry;
+
+          return component?.tour ? { ...component.tour, tab: id } : null;
+        }),
+      );
+
+      return resolved.filter(Boolean);
+    },
+
+    async buildTour() {
+      const componentTours = await this.resolveTabTours();
       const welcome = {
         steps: [
           {
@@ -132,16 +155,11 @@ export default {
       };
 
       // Add the two standalone screens around the tabs, then make one list of steps.
-      return [welcome, ...this.componentTours, finish].flatMap(({ tab, steps }) => {
+      return [welcome, ...componentTours, finish].flatMap(({ tab, steps }) => {
         if (!Array.isArray(steps)) return [];
 
-        // Standalone screens have no target. Other steps need an element to highlight.
-        const availableSteps = steps.filter((step) => {
-          return !step.element || document.querySelector(step.element) !== null;
-        });
-
-        return availableSteps.map((step) => {
-          // Use the tour's tab as the default. Individual steps can add or override details.
+        // Use the tour's tab as the default. Individual steps can add or override details.
+        return steps.map((step) => {
           const navigation = tab ? { tab } : {};
           const data = { ...navigation, ...step.data };
 
@@ -161,11 +179,11 @@ export default {
       });
     },
 
-    startTour() {
+    async startTour() {
       // Prevent multiple instances of the tour running at once.
       if (this.tour) return;
 
-      const steps = this.buildTour();
+      const steps = await this.buildTour();
 
       this.exitConfirmation = false;
       this.navigationInProgress = false;
@@ -319,3 +337,24 @@ export default {
   },
 };
 </script>
+
+<style>
+/* Keep the UIkit confirmation modal above the Driver.js tour. */
+.driver-overlay {
+  z-index: 1000 !important;
+}
+
+.driver-popover {
+  z-index: 1001 !important;
+}
+
+.driver-active .uk-modal {
+  z-index: 2000 !important;
+}
+
+/* Allow the modal and its buttons to receive clicks during the tour. */
+.driver-active .uk-modal,
+.driver-active .uk-modal * {
+  pointer-events: auto !important;
+}
+</style>
