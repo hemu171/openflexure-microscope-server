@@ -580,6 +580,7 @@ class SmartScanThing(OFMThing):
                     images_dir,
                     overlap=stitching_settings.overlap,
                     correlation_resize=stitching_settings.correlation_resize,
+                    corr_mask_radius=stitching_settings.corr_mask_radius,
                 )
 
             # This is the main loop of the scan!

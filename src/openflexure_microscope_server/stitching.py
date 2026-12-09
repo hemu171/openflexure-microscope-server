@@ -58,6 +58,9 @@ class StitchingSettings(BaseModel):
     overlap: float
     """The overlap between adjacent images as a fraction of the image size."""
 
+    corr_mask_radius: int | None = None
+    """The correlation mask radius, if a workflow overrides the stitcher default."""
+
 
 class ExternalSigkillError(ChildProcessError):
     """Exception called when stitch is killed by an external process calling Sigkill."""
@@ -102,7 +105,12 @@ class BaseStitcher:
     """
 
     def __init__(
-        self, images_dir: str, *, overlap: float, correlation_resize: float
+        self,
+        images_dir: str,
+        *,
+        overlap: float,
+        correlation_resize: float,
+        corr_mask_radius: int | None = None,
     ) -> None:
         """Initialise a stitcher.
 
@@ -111,6 +119,7 @@ class BaseStitcher:
         :param images_dir: The images directory of the scan to stitch.
         :param overlap: The scan overlap.
         :param correlation_resize: The fraction to resize images by when correlating.
+        :param corr_mask_radius: Override the stitching correlation mask radius.
         """
         # Set minimum overlap to 90% of the scan overlap to catch only images
         # directly adjacent, not images with overlapping corners.
@@ -129,6 +138,7 @@ class BaseStitcher:
         self.correlation_resize = float(correlation_resize)
         self._mode = "all"
         self._extra_args: list[str] = []
+        self.corr_mask_radius = corr_mask_radius
 
     @property
     def command(self) -> list[str]:
@@ -146,6 +156,8 @@ class BaseStitcher:
             "--resize",
             f"{float(self.correlation_resize)}",
         ]
+        if self.corr_mask_radius is not None:
+            setting_args.extend(["--corr-mask-radius", str(self.corr_mask_radius)])
         full_cmd = initial_args + self._extra_args + setting_args + [self.images_dir]
         validate_command(full_cmd)
         return full_cmd
@@ -174,7 +186,12 @@ class PreviewStitcher(BaseStitcher):
     """
 
     def __init__(
-        self, images_dir: str, *, overlap: float, correlation_resize: float
+        self,
+        images_dir: str,
+        *,
+        overlap: float,
+        correlation_resize: float,
+        corr_mask_radius: int | None = None,
     ) -> None:
         """Initialise a preview stitcher.
 
@@ -183,9 +200,13 @@ class PreviewStitcher(BaseStitcher):
         :param images_dir: The images directory of the scan to stitch.
         :param overlap: The scan overlap.
         :param correlation_resize: The fraction to resize images by when correlating.
+        :param corr_mask_radius: Override the stitching correlation mask radius.
         """
         super().__init__(
-            images_dir, overlap=overlap, correlation_resize=correlation_resize
+            images_dir,
+            overlap=overlap,
+            correlation_resize=correlation_resize,
+            corr_mask_radius=corr_mask_radius,
         )
         self._popen_lock = threading.Lock()
         self._popen_obj: Optional[subprocess.Popen] = None
@@ -268,8 +289,12 @@ class FinalStitcher(BaseStitcher):
         self.logger = logger
         overlap = stitching_settings.overlap
         correlation_resize = stitching_settings.correlation_resize
+        corr_mask_radius = stitching_settings.corr_mask_radius
         super().__init__(
-            images_dir, overlap=overlap, correlation_resize=correlation_resize
+            images_dir,
+            overlap=overlap,
+            correlation_resize=correlation_resize,
+            corr_mask_radius=corr_mask_radius,
         )
         self._mode = "all"
 

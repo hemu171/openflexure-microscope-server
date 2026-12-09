@@ -959,6 +959,14 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
             stack_dz=self.stack_dz, images_to_save=self.stack_images_to_save
         )
 
+    def _get_stitching_settings_model(
+        self, save_resolution: tuple[int, int]
+    ) -> StitchingSettings:
+        """Set the correlation mask radius for CChip stitching."""
+        settings = super()._get_stitching_settings_model(save_resolution)
+        settings.corr_mask_radius = 15
+        return settings
+
     def _build_scan_settings(self, base_kwargs: dict) -> CChipScanSettingsModel:
         """Construct the SettingModel for all_settings."""
         stack_params = self.create_stack_params()
