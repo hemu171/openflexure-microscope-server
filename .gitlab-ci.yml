@@ -2,10 +2,8 @@
 # python.yml:
 # - creates a venv and installs dev dependencies
 # - configures git username and email for unit tests
-# - sets python jobs to only run when a .py file is edited
 # javascript.yml:
 # - performs npm install based on the provided image and path
-# - sets javascript jobs to only run when a .js or .vue
 #   file is edited
 include:
   - project: 'openflexure/ci-templates'
@@ -90,17 +88,14 @@ spelling:
     - codespell --config .codespellrc2 .
 
 # Python static analysis and formatting with ruff
-# Only runs when a .py file is edited
 ruff-checks:
   stage: analysis
   extends: .python_server
   script:
     - ruff check
     - ruff format --check
-  # Only run on changed python files
 
 # Python type checking with Mypy
-# Only runs when a .py file is edited
 mypy:
   stage: analysis
   extends: .python_server
@@ -122,7 +117,6 @@ mypy:
         path: mypy/cobertura.xml
 
 # Python unit tests with PyTest
-# Only runs when a .py file is edited
 pytest:
   stage: testing
   extends: .python_server
@@ -136,7 +130,6 @@ pytest:
       - .coverage.main
 
 # Combine CI coverage with coverage from Picamera
-# Only runs when a .py file is edited
 combined-tests:
   stage: testing
   extends: .python_server
@@ -160,7 +153,6 @@ combined-tests:
 
 # JavaScript linting and testing
 # ESLint, StyleLint and ViTest
-# Only runs when a .js or .vue file is edited
 javascript-lint-and-test:
   stage: testing
   extends: .javascript_webapp
@@ -226,7 +218,6 @@ test_integration_playwright:
       - test-results/
       - webapp_integration_results.xml
 
-# Only runs when a .py file is edited unless the commit branch is V3
 build-docs:
   extends:
     - .python_server
@@ -269,7 +260,6 @@ merge-docs:
     name: review/$CI_COMMIT_REF_SLUG
     url: https://$CI_PROJECT_ROOT_NAMESPACE.gitlab.io/-/openflexure-microscope-server/-/jobs/$CI_JOB_ID/artifacts/apidocs/index.html
 
-# Only runs when a .py file is edited
 server_lifecycle_test:
   extends: .python_server
   stage: integration
