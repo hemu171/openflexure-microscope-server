@@ -629,6 +629,8 @@ class ScanDirectory:
 
     def get_modified_time(self) -> float:
         """Return the newest mtime of the images folder or its non-captured images."""
+        # Check within the images directory. If the images directory doesn't exist then use
+        # the outer directory so that a modified time is always set.
         folder = self.images_dir or self.dir_path
         modified = os.path.getmtime(folder)
         with os.scandir(folder) as entries:
