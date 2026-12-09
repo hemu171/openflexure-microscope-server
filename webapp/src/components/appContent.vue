@@ -248,11 +248,17 @@ export default {
   },
 
   computed: {
+    /**
+     * The path for the currently selected tab.
+     */
     currentTab: function () {
       const topLevelPath = this.$route.matched[0]?.path;
       return topLevelPath ? topLevelPath.replace(/^\//, "") : "view";
     },
 
+    /**
+     * An array of all tabs IDs in order that the tabs should show.
+     */
     tabOrder: function () {
       return this.allTabs.map((tab) => tab.id);
     },
