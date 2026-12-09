@@ -49,8 +49,8 @@ export default defineConfig({
       provider: "v8",
       clean: true,
       cleanOnStart: true,
-      // text gives output on STOUT and html creates an artifact
-      reporter: ["text"],
+      // text gives output on STOUT and json-summary creates an artifact
+      reporter: ["text", "json-summary"],
       all: true,
       // Files to include or exclude in coverage
       include: ["src/**/*.vue", "src/**/*.js", "src/**/*.mjs"],

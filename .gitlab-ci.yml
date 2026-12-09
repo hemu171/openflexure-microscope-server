@@ -129,28 +129,6 @@ pytest:
       - report.xml
       - .coverage.main
 
-# Combine CI coverage with coverage from Picamera
-combined-tests:
-  stage: testing
-  extends: .python_server
-  needs:
-    - job: pytest
-      artifacts: true
-  script:
-    - ./picamera_tests.py unzip
-    - coverage combine
-    # Use -i to ignore file changing between the two runs. We check the relevant ones.
-    - coverage report -i
-    - coverage xml -i
-  coverage: '/(?i)total.*? (100(?:\.0+)?\%|[1-9]?\d(?:\.\d+)?\%)$/'
-  artifacts:
-    when: always
-    reports:
-      junit: report.xml
-      coverage_report:
-        coverage_format: cobertura
-        path: coverage.xml
-
 # JavaScript linting and testing
 # ESLint, StyleLint and ViTest
 javascript-lint-and-test:
@@ -161,6 +139,36 @@ javascript-lint-and-test:
     - npm run lint:style
     # Run with :leaks which is slower but detects async leaks.
     - npm run test:unit:leaks
+  artifacts:
+    when: always
+    paths:
+      - webapp/coverage/coverage-summary.json
+
+# Combine test coverage from python (combine from both running in CI and the saved
+# results from the Picamera tests) with the javascript coverage
+combined-tests:
+  stage: testing
+  extends: .python_server
+  needs:
+    - job: pytest
+      artifacts: true
+    - job: javascript-lint-and-test
+      artifacts: true
+  script:
+    - ./picamera_tests.py unzip
+    - coverage combine
+    # Use -i to ignore file changing between the two runs. We check the relevant ones.
+    - coverage report -i
+    - coverage xml -i
+    - ./combine_py_js_coverage.py
+  coverage: '/Combined coverage: ([01-9\.]+)%$/'
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
 
 # Build JS app
 build:
