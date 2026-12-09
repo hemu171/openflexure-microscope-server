@@ -22,7 +22,7 @@ from openflexure_microscope_server.utilities import is_path_safe
 
 IS_WINDOWS = os.name == "nt"
 
-STITCHING_CMD = "openflexure-stitch"
+STITCHING_CMD = "openflexure-stitching"
 
 # The target width and height to correlate images. Used to choose
 # a suitable correlation_resize factor in scan_workflows
@@ -57,6 +57,9 @@ class StitchingSettings(BaseModel):
 
     overlap: float
     """The overlap between adjacent images as a fraction of the image size."""
+
+    corr_mask_radius: int | None = None
+    """The correlation mask radius, if a workflow overrides the stitcher default."""
 
 
 class ExternalSigkillError(ChildProcessError):
@@ -102,7 +105,12 @@ class BaseStitcher:
     """
 
     def __init__(
-        self, images_dir: str, *, overlap: float, correlation_resize: float
+        self,
+        images_dir: str,
+        *,
+        overlap: float,
+        correlation_resize: float,
+        corr_mask_radius: int | None = None,
     ) -> None:
         """Initialise a stitcher.
 
@@ -111,6 +119,7 @@ class BaseStitcher:
         :param images_dir: The images directory of the scan to stitch.
         :param overlap: The scan overlap.
         :param correlation_resize: The fraction to resize images by when correlating.
+        :param corr_mask_radius: Override the stitching correlation mask radius.
         """
         # Set minimum overlap to 90% of the scan overlap to catch only images
         # directly adjacent, not images with overlapping corners.
@@ -129,6 +138,7 @@ class BaseStitcher:
         self.correlation_resize = float(correlation_resize)
         self._mode = "all"
         self._extra_args: list[str] = []
+        self.corr_mask_radius = corr_mask_radius
 
     @property
     def command(self) -> list[str]:
@@ -138,14 +148,16 @@ class BaseStitcher:
 
         # The command, and the mode
         base_args = shlex.split(STITCHING_CMD, posix=not IS_WINDOWS)
-        initial_args = base_args + ["--stitching_mode", self._mode]
+        initial_args = base_args + ["--stitching-mode", self._mode]
         # Use float() just to really ensure that anything input is a float
         setting_args = [
-            "--minimum_overlap",
+            "--minimum-overlap",
             f"{float(self.min_overlap)}",
             "--resize",
             f"{float(self.correlation_resize)}",
         ]
+        if self.corr_mask_radius is not None:
+            setting_args.extend(["--corr-mask-radius", str(self.corr_mask_radius)])
         full_cmd = initial_args + self._extra_args + setting_args + [self.images_dir]
         validate_command(full_cmd)
         return full_cmd
@@ -174,7 +186,12 @@ class PreviewStitcher(BaseStitcher):
     """
 
     def __init__(
-        self, images_dir: str, *, overlap: float, correlation_resize: float
+        self,
+        images_dir: str,
+        *,
+        overlap: float,
+        correlation_resize: float,
+        corr_mask_radius: int | None = None,
     ) -> None:
         """Initialise a preview stitcher.
 
@@ -183,14 +200,18 @@ class PreviewStitcher(BaseStitcher):
         :param images_dir: The images directory of the scan to stitch.
         :param overlap: The scan overlap.
         :param correlation_resize: The fraction to resize images by when correlating.
+        :param corr_mask_radius: Override the stitching correlation mask radius.
         """
         super().__init__(
-            images_dir, overlap=overlap, correlation_resize=correlation_resize
+            images_dir,
+            overlap=overlap,
+            correlation_resize=correlation_resize,
+            corr_mask_radius=corr_mask_radius,
         )
         self._popen_lock = threading.Lock()
         self._popen_obj: Optional[subprocess.Popen] = None
 
-        self._mode = "preview_stitch"
+        self._mode = "preview-stitch"
 
     def start(self) -> None:
         """Start stitching a preview of the scan in a background subprocess.
@@ -243,6 +264,7 @@ class FinalStitcher(BaseStitcher):
         logger: logging.Logger,
         stitching_settings: StitchingSettings,
         stitch_tiff: bool = False,
+        stitch_z_stack_dzi: bool = False,
     ) -> None:
         """Initialise a final stitcher, this has more args than the base class.
 
@@ -253,6 +275,7 @@ class FinalStitcher(BaseStitcher):
         :param stitching_settings: A StitchingSettings model this can be loaded from a
             HistoricScanData for this scan as a dictionary.
         :param stitch_tiff: Whether to stitch a pyramidal TIFF.
+        :param stitch_z_stack_dzi: Whether to also stitch a DZI for each z layer.
         """
         if not isinstance(stitching_settings, StitchingSettings):
             raise StitcherValidationError(
@@ -262,18 +285,21 @@ class FinalStitcher(BaseStitcher):
         self.logger = logger
         overlap = stitching_settings.overlap
         correlation_resize = stitching_settings.correlation_resize
+        corr_mask_radius = stitching_settings.corr_mask_radius
         super().__init__(
-            images_dir, overlap=overlap, correlation_resize=correlation_resize
+            images_dir,
+            overlap=overlap,
+            correlation_resize=correlation_resize,
+            corr_mask_radius=corr_mask_radius,
         )
         self._mode = "all"
 
-        tiff_arg = "--stitch_tiff" if stitch_tiff else "--no-stitch_tiff"
-        self._extra_args = [
-            "--stitch_dzi",
-            tiff_arg,
-            "--tile_size",
-            str(STITCH_TILE_SIZE),
-        ]
+        formats = ["JPEG", "DZI"]
+        if stitch_tiff:
+            formats.append("TIFF")
+        self._extra_args = ["--formats", *formats, "--tile-size", str(STITCH_TILE_SIZE)]
+        if stitch_z_stack_dzi:
+            self._extra_args.append("--stitch-z-stack-dzi")
 
     def run(self) -> None:
         """Run the final stitch logging any output.

@@ -6,10 +6,18 @@
           {{ selectedItem.name }}
         </h2>
 
-        <!-- Scan information -->
+        <!-- Current image information -->
         <div class="scan-info">
           <span v-if="title">
             {{ title }}
+          </span>
+          <br />
+          <span v-if="title">
+            {{ currentFilename }}
+          </span>
+
+          <span v-if="isDirectory" class="image-count">
+            {{ currentImageNumber }} / {{ imageCount }} images
           </span>
         </div>
 
@@ -27,29 +35,27 @@
 
       <!-- Viewer -->
       <div v-if="imageSource" id="viewer_container" class="viewer_container">
-        <OpenSeadragonViewer
-          id="openseadragon"
-          ref="openseadragon"
-          :src="imageSource"
-          :source-index="sourceIndex"
-          :brightness="brightness"
-          :contrast="contrast"
-          :saturation="saturation"
-          @entering-fullscreen="enteringFullscreen = true"
-        />
-      </div>
-      <div v-if="sourceIndexMax" class="viewer-controls">
-        <label>
-          Image
-          <input
-            v-model.number="sourceIndex"
-            type="range"
-            min="0"
-            :max="sourceIndexMax"
-            step="1"
-            @input="updateSourceIndex"
+        <!-- Image viewer -->
+        <div class="viewer-image">
+          <OpenSeadragonViewer
+            ref="openseadragon"
+            :src="imageSource"
+            :source-index="sourceIndex"
+            :brightness="brightness"
+            :contrast="contrast"
+            :saturation="saturation"
+            @entering-fullscreen="enteringFullscreen = true"
           />
-        </label>
+        </div>
+
+        <!-- Image navigation -->
+        <ImageNavigation
+          v-if="isDirectory"
+          :current-image="currentImageNumber"
+          :image-count="imageCount"
+          :scroll-direction="selectedItem.viewer_data.scroll_direction"
+          @change="currentImageNumber = $event"
+        />
       </div>
       <!-- Controls -->
       <div v-if="imageSource" class="viewer-controls">
@@ -83,19 +89,24 @@
 <script>
 import UIkit from "uikit";
 import OpenSeadragonViewer from "./openSeadragonViewer.vue";
+import ImageNavigation from "./imageNavigation.vue";
 import { formatDuration } from "@/js_utils/formatter.mjs";
 
 export default {
   name: "GalleryModal",
+
   components: {
     OpenSeadragonViewer,
+    ImageNavigation,
   },
+
   props: {
     selectedItem: {
       type: Object,
       default: null,
     },
   },
+
   data() {
     return {
       brightness: 1,
@@ -104,46 +115,123 @@ export default {
       enteringFullscreen: false,
       modalEl: null,
       beforeHideHandler: null,
-      sourceIndex: null,
       imageSource: null,
+      currentImageNumber: null,
     };
   },
+
   computed: {
-    title() {
-      if (this.selectedItem.viewer_data.data_type !== "Directory") {
-        return this.selectedItem.viewer_data.title;
-      }
-      return this.selectedItem.viewer_data.items[this.sourceIndex].title;
+    isDirectory() {
+      return this.selectedItem?.viewer_data?.data_type === "Directory";
     },
-    sourceIndexMax() {
-      if (this.selectedItem?.viewer_data.data_type !== "Directory") {
+
+    imageCount() {
+      if (!this.isDirectory) {
+        return 0;
+      }
+
+      return this.selectedItem.viewer_data.items.length;
+    },
+
+    sourceIndex() {
+      if (!this.isDirectory || this.currentImageNumber === null) {
         return null;
       }
-      return this.selectedItem.viewer_data.items.length - 1;
+
+      // The navigation shows image 1 first. Array indexes start at 0.
+      return this.currentImageNumber - 1;
+    },
+
+    title() {
+      if (!this.selectedItem?.viewer_data) {
+        return null;
+      }
+
+      if (!this.isDirectory) {
+        return this.selectedItem.viewer_data.title;
+      }
+
+      const item = this.selectedItem.viewer_data.items[this.sourceIndex];
+
+      return item?.title ?? null;
+    },
+
+    currentFilename() {
+      let source = this.imageSource;
+      if (Array.isArray(source)) {
+        // Use the first image until the sequence has a selected index.
+        const index = this.sourceIndex ?? 0;
+        source = source[index];
+      }
+
+      let url;
+      if (typeof source === "string") {
+        url = source;
+      } else {
+        url = source?.url;
+      }
+      if (!url) {
+        return "";
+      }
+
+      // The label shows the filename without the URL's query parameters.
+      const lastPathSegment = url.split("/").pop();
+      const encodedFilename = lastPathSegment.split("?")[0];
+      return decodeURIComponent(encodedFilename);
     },
   },
+
   watch: {
     selectedItem: {
       deep: true,
       handler() {
         let item = this.selectedItem;
+
+        if (!item?.viewer_data) {
+          this.imageSource = null;
+          this.currentImageNumber = null;
+          return;
+        }
+
         if (item.viewer_data.data_type === "Image") {
-          this.sourceIndex = null;
+          this.currentImageNumber = null;
+
           this.imageSource = {
             type: "image",
             url: `${this.baseUri}/data/${item.viewer_data.path}`,
           };
         } else if (item.viewer_data.data_type === "DZI") {
-          this.sourceIndex = null;
+          this.currentImageNumber = null;
+
           this.imageSource = `${this.baseUri}/data/${item.viewer_data.path}`;
         } else if (item.viewer_data.data_type === "Directory") {
-          this.sourceIndex = item.viewer_data.starting_index;
-          this.imageSource = item.viewer_data.items.map((image) => ({
-            type: "image",
-            url: `${this.baseUri}/data/${image.path}`,
-          }));
+          const items = item.viewer_data.items;
+
+          if (!items || items.length === 0) {
+            this.currentImageNumber = null;
+            this.imageSource = null;
+            return;
+          }
+
+          // The server can select a starting layer, such as the middle of a z-stack.
+          // Keep its index within the list before converting it to the displayed number.
+          const startingIndex = item.viewer_data.starting_index ?? 0;
+          const lastIndex = items.length - 1;
+          const indexWithinList = Math.max(0, Math.min(startingIndex, lastIndex));
+          this.currentImageNumber = indexWithinList + 1;
+
+          this.imageSource = items.map((image) => {
+            // The data URL already supplies the slash before the image path.
+            const relativePath = image.path.replace(/^\/+/, "");
+            const url = `${this.baseUri}/data/${relativePath}`;
+
+            if (image.data_type === "DZI") {
+              return url;
+            }
+            return { type: "image", url };
+          });
         } else {
-          this.sourceIndex = null;
+          this.currentImageNumber = null;
           this.imageSource = null;
         }
       },
@@ -166,7 +254,6 @@ export default {
   },
   methods: {
     formatDuration,
-
     show() {
       UIkit.modal(this.$refs.viewerModal).show();
     },
@@ -186,11 +273,6 @@ export default {
 </script>
 
 <style scoped>
-input[type="range"] {
-  pointer-events: auto;
-  z-index: 1001;
-}
-
 #viewer-modal {
   padding: 10px;
 }
@@ -219,12 +301,36 @@ input[type="range"] {
   justify-self: center;
   font-size: 1.4rem;
   font-weight: normal;
+  text-align: center;
+}
+
+.image-count {
+  display: block;
+  font-size: 1rem;
 }
 
 .viewer-header-buttons {
   justify-self: end;
   display: flex;
   gap: 0.5rem;
+}
+
+.viewer_container {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  overflow: hidden;
+}
+
+.viewer-image {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .controlsContainer {
@@ -239,12 +345,6 @@ input[type="range"] {
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.5rem;
-}
-
-.viewer_container {
-  flex: 1 1 auto;
-  position: relative;
-  overflow: hidden;
 }
 
 .reset-button {
