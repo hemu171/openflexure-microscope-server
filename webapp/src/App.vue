@@ -11,6 +11,7 @@
 
 <script>
 // Import components
+import axios from "axios";
 import appContent from "./components/appContent.vue";
 import loadingContent from "./components/loadingContent.vue";
 import portraitWarning from "./components/genericComponents/portraitWarning.vue";
@@ -33,6 +34,8 @@ export default {
       appAvailable: false,
       systemDark: undefined,
       themeObserver: undefined,
+      connectTimer: null,
+      loadingThingDescriptions: false,
     };
   },
 
@@ -90,16 +93,48 @@ export default {
   beforeUnmount: function () {
     // Disconnect the theme observer
     this.mql.removeEventListener("change", this.themeWatchdog);
+    clearTimeout(this.connectTimer);
   },
 
   methods: {
-    ...mapActions(useSettingsStore, ["setConnected"]),
-
+    ...mapActions(useSettingsStore, ["setConnected", "resetState"]),
+    ...mapActions(useWotStore, ["removeAllThingDescriptions", "fetchThingDescriptions"]),
+    /**
+     * Check for a connection to the microscope.
+     */
     async checkConnection() {
-      this.waiting = true;
-      const wotStore = useWotStore();
       try {
-        await wotStore.fetchThingDescriptions(`${this.baseUri}/thing_descriptions/`);
+        await axios.get(`${this.baseUri}/things/`, { timeout: 1000 });
+        if (!this.ready & !this.loadingThingDescriptions) {
+          // If the microscope is not in a loaded state, loads the thing descriptions.
+          this.loadThingDescriptions();
+        }
+      } catch (error) {
+        if (
+          axios.isAxiosError(error) && // Axios error and not runtime error
+          !error.response && // There is no response attached
+          Boolean(error.request) // A request was actually sent so is defined
+        ) {
+          // Microscope is disconnected. Reset the state, setting ready to false and
+          // remove all thing descriptions.
+          this.resetState();
+          this.removeAllThingDescriptions();
+        }
+      }
+      // Re-check the connection every 3s, unless we are waiting for it to connect the
+      // first time in which case wait for only 0.1s
+      this.connectTimer = setTimeout(this.checkConnection, this.waiting ? 100 : 3000);
+    },
+    /**
+     * Load all Thing Descriptions to allow the app to start.
+     *
+     * This runs setConnected() when they have loaded, which sets the `ready` in the
+     * store starting the microscope.
+     */
+    async loadThingDescriptions() {
+      try {
+        this.loadingThingDescriptions = true;
+        await this.fetchThingDescriptions(`${this.baseUri}/thing_descriptions/`);
         for (let requiredThing of ["camera", "system"]) {
           if (!this.thingAvailable(requiredThing)) {
             throw new Error(`No ${requiredThing} found, the GUI won't work without one.`);
@@ -117,7 +152,7 @@ export default {
       } catch (error) {
         this.error = error;
       } finally {
-        this.waiting = false;
+        this.loadingThingDescriptions = false;
       }
     },
   },

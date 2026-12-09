@@ -59,7 +59,7 @@ export default {
 
   methods: {
     ...mapActions(useSettingsStore, ["resetState"]),
-    ...mapActions(useWotStore, ["deleteAllThingDescriptions"]),
+    ...mapActions(useWotStore, ["removeAllThingDescriptions"]),
     systemRequest: function (action) {
       let message;
       if (action == "reboot") {
@@ -72,7 +72,7 @@ export default {
           // Post and silence errors
           axios.post(this.thingActionUrl("system", action)).catch(() => {});
           this.resetState();
-          this.deleteAllThingDescriptions();
+          this.removeAllThingDescriptions();
         },
         () => {},
       );
