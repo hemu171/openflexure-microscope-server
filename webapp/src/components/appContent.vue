@@ -313,25 +313,33 @@ export default {
 
   async mounted() {
     const store = useSettingsStore();
-    bindAppInputs(this);
-    // await server tabs so they are added to gallery
-    await this.setServerTabs();
-    // A global signal listener to switch tab
-    eventBus.on("globalSwitchTab", this.handleGlobalSwitchTab);
-    // A global signal listener to increment tab
-    eventBus.on("globalIncrementTab", this.handleGlobalIncrementTab);
-    // A global signal listener to decrement tab
-    eventBus.on("globalDecrementTab", this.handleGlobalDecrementTab);
-    if (store.ready) {
-      this.tourRequired = await this.readThingProperty("system", "tour_required");
+    try {
+      bindAppInputs(this);
+      // await server tabs so they are added to gallery
+      await this.setServerTabs();
+      // A global signal listener to switch tab
+      eventBus.on("globalSwitchTab", this.handleGlobalSwitchTab);
+      // A global signal listener to increment tab
+      eventBus.on("globalIncrementTab", this.handleGlobalIncrementTab);
+      // A global signal listener to decrement tab
+      eventBus.on("globalDecrementTab", this.handleGlobalDecrementTab);
+      if (store.ready) {
+        this.tourRequired = await this.readThingProperty("system", "tour_required");
 
-      this.startCalModalIfNeeded();
+        this.startCalModalIfNeeded();
+      }
+
+      this.allTabs.forEach((tab) => {
+        this.addTabRoute(tab);
+      });
+      router.addRoute({
+        // Anything else (e.g. /a/b/c)
+        path: "/:pathMatch(.*)*",
+        redirect: "/view",
+      });
+    } finally {
+      this.serverTabsLoaded = true;
     }
-
-    this.allTabs.forEach((tab) => {
-      this.addTabRoute(tab);
-    });
-    this.serverTabsLoaded = true;
   },
 
   beforeUnmount() {
