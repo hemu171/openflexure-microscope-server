@@ -22,10 +22,10 @@ export default {
 
   computed: {
     stageAvailable() {
-      return this.thingAvailable("stage");
+      return this.stageIsAvailable();
     },
     autofocusAvailable() {
-      return this.thingAvailable("autofocus");
+      return this.autofocusIsAvailable();
     },
   },
 
