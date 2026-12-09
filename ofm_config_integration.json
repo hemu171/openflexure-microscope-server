@@ -3,13 +3,13 @@
     "patch": {
         "things": {
             "plain_thing": {
-                "class": "tests.extensions.test_things:PlainThing"
+                "class": "tests.extensions.fixture_things:PlainThing"
             },
             "sidebar_thing": {
-                "class": "tests.extensions.test_things:SidebarThing"
+                "class": "tests.extensions.fixture_things:SidebarThing"
             },
             "action_log_thing": {
-                "class": "tests.extensions.test_things:ActionLogThing"
+                "class": "tests.extensions.fixture_things:ActionLogThing"
             }
         }
     }
