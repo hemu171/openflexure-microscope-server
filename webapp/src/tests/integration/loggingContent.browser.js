@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.js";
 
 /**
  * Executes browser interactions to validate the Logging component UI state.
@@ -10,25 +10,7 @@ import { test, expect } from "@playwright/test";
  */
 
 test.describe("Logging", () => {
-  test.beforeEach(async ({ page }) => {
-    page.on("pageerror", (error) => {
-      throw error;
-    });
-
-    // Prevent CalibrationWizard and auto-tour from opening mid-test
-    await page.route("**/calibration_required*", (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: "false" }),
-    );
-    await page.route("**/system/tour_required*", (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: "false" }),
-    );
-
-    await page.goto("http://localhost:5000/index.html");
-    await page.getByRole("link", { name: /Logging/ }).click();
-  });
-
   test("test", async ({ page }) => {
-    await page.goto("http://localhost:5000/index.html");
     /** Navigate to the Logging tab */
     await page.getByRole("link", { name: /Logging/ }).click();
 
