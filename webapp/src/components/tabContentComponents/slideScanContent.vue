@@ -113,6 +113,7 @@ import scanSettingsModal from "./slideScanComponents/scanSettingsModal.vue";
 import { formatDuration } from "@/js_utils/formatter.mjs";
 import { mapState } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
+
 export default {
   name: "SlideScanContent",
 

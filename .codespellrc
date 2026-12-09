@@ -17,6 +17,7 @@ skip = node_modules,
        .venv,
        *.egg-info,
        ./webapp/coverage/*,
+       ./webapp/playwright-report/*,
        *.svg,
 
 regex = [a-zA-Z0-9\-'’]+

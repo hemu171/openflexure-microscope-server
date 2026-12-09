@@ -6,20 +6,17 @@
          this means other components will not load until we have Thing Descriptions. -->
     <loadingContent v-if="!ready" />
     <appContent v-else />
-    <keyboardHelp ref="keyboardHelp" />
   </div>
 </template>
 
 <script>
 // Import components
 import appContent from "./components/appContent.vue";
-import keyboardHelp from "./components/modalComponents/keyboardHelp.vue";
 import loadingContent from "./components/loadingContent.vue";
 import portraitWarning from "./components/genericComponents/portraitWarning.vue";
 import { mapWritableState, mapState, mapActions } from "pinia";
 import { useSettingsStore } from "@/stores/settings.js";
 import { useWotStore } from "@/stores/wot.js";
-import { bindHardwareInputs, unbindHardwareInputs } from "@/js_utils/keyboardAndMouseControls.js";
 
 // Export main app
 export default {
@@ -27,7 +24,6 @@ export default {
 
   components: {
     appContent,
-    keyboardHelp,
     loadingContent,
     portraitWarning,
   },
@@ -91,15 +87,9 @@ export default {
     this.checkConnection();
   },
 
-  created: function () {
-    bindHardwareInputs(this); // Turn keys ON when connected
-  },
-
   beforeUnmount: function () {
     // Disconnect the theme observer
     this.mql.removeEventListener("change", this.themeWatchdog);
-    // Remove scrollwheel listener
-    unbindHardwareInputs(this);
   },
 
   methods: {

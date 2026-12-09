@@ -116,9 +116,6 @@ export default {
     eventBus.on("globalMoveEvent", this.move);
     // A global signal listener to update position text boxes
     eventBus.on("globalUpdatePositionEvent", this.updatePosition);
-    // A global signal listener to perform a move action in pixels
-    eventBus.on("globalMoveInImageCoordinatesEvent", this.onMoveImage);
-
     // Update the current position in text boxes
     await this.updatePosition();
   },
@@ -133,7 +130,6 @@ export default {
     // Remove global signal listener to perform a move action
     eventBus.off("globalMoveEvent", this.move);
     eventBus.off("globalUpdatePositionEvent", this.updatePosition);
-    eventBus.off("globalMoveInImageCoordinatesEvent", this.onMoveImage);
   },
 
   methods: {
@@ -145,10 +141,6 @@ export default {
           resolve();
         }, ms);
       });
-    },
-
-    onMoveImage(payload) {
-      this.moveInImageCoordinatesRequest(payload.x, payload.y, payload.absolute);
     },
 
     async move(payload) {
@@ -188,31 +180,6 @@ export default {
     moveComplete() {
       this.updatePosition();
       this.moveLock = false;
-    },
-    async moveInImageCoordinatesRequest(x, y) {
-      // If not movement-locked
-      if (!this.moveLock) {
-        // Lock move requests
-        this.moveLock = true;
-        const response = await this.invokeAction(
-          "camera_stage_mapping",
-          "move_in_image_coordinates",
-          {
-            x: x,
-            y: y,
-          },
-        );
-
-        // If the component has been unmounted, we should not attempt to poll for completion
-        if (this.isUnmounted) return;
-
-        this.pollUntilComplete(
-          response.data.href,
-          null, // Nothing to do while ongoing
-          this.moveComplete, // Call move complete once done.
-          200,
-        );
-      }
     },
 
     async updatePosition() {

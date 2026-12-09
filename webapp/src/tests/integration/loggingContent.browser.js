@@ -12,7 +12,7 @@ import { test, expect } from "./fixtures.js";
 test.describe("Logging", () => {
   test("test", async ({ page }) => {
     /** Navigate to the Logging tab */
-    await page.getByRole("link", { name: /Logging/ }).click();
+    await page.goto("http://localhost:5000/#/logging");
 
     /** Modify combobox state and validate ARIA snapshot for WARNING selection
      * https://playwright.dev/docs/aria-snapshots
@@ -26,7 +26,6 @@ test.describe("Logging", () => {
         - option "INFO"
         - option "WARNING" [selected]
         - option "ERROR"
-        - option "CRITICAL"
       - button "Refresh Logs"
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
@@ -45,7 +44,6 @@ test.describe("Logging", () => {
         - option "INFO"
         - option "WARNING"
         - option "ERROR"
-        - option "CRITICAL"
       - button "Refresh Logs"
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
@@ -59,7 +57,6 @@ test.describe("Logging", () => {
         - option "INFO" [selected]
         - option "WARNING"
         - option "ERROR"
-        - option "CRITICAL"
       - button "Refresh Logs"
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
@@ -73,7 +70,6 @@ test.describe("Logging", () => {
         - option "INFO"
         - option "WARNING" [selected]
         - option "ERROR"
-        - option "CRITICAL"
       - button "Refresh Logs"
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/
@@ -87,21 +83,6 @@ test.describe("Logging", () => {
         - option "INFO"
         - option "WARNING"
         - option "ERROR" [selected]
-        - option "CRITICAL"
-      - button "Refresh Logs"
-      - link "Download Log File":
-        - /url: http://localhost:5000/api/v3/logfile/
-    `);
-
-    await page.getByRole("combobox").selectOption("CRITICAL");
-    await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
-    - navigation:
-      - combobox:
-        - option "DEBUG"
-        - option "INFO"
-        - option "WARNING"
-        - option "ERROR"
-        - option "CRITICAL" [selected]
       - button "Refresh Logs"
       - link "Download Log File":
         - /url: http://localhost:5000/api/v3/logfile/

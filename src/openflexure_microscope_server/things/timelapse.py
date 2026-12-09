@@ -293,7 +293,10 @@ class Timelapse(OFMThing):
 
     # Create a tab in the UI
     tab_description: ui.TabDescription = lt.property(
-        default=ui.TabDescription(title="Timelapse", icon="timelapse"), readonly=True
+        default=ui.TabDescription(
+            title="Timelapse", icon="timelapse", path="/timelapse"
+        ),
+        readonly=True,
     )
 
     @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
@@ -302,14 +305,23 @@ class Timelapse(OFMThing):
         return ui.SidebarTabSpec(
             ui_elements_sidebar=ui.UIElementList(
                 [
+                    ui.TextBlock(
+                        text=(
+                            "Timelapse captures images at regular intervals. <br/><br/>"
+                            "Set the total time the microscope should capture for, "
+                            "and how many seconds apart to schedule each image. <br/><br/>"
+                            "In the Gallery, you can view the  "
+                            "individual JPEGs or download them together as a ZIP."
+                        ),
+                    ),
                     ui.property_control_for(
                         self,
                         "duration",
-                        label="Total Duration",
+                        label="Total Capture Duration",
                         input_style="DurationHMS",
                     ),
                     ui.property_control_for(
-                        self, "dt", label="Time Between Captures (seconds)"
+                        self, "dt", label="Seconds Between Each Capture"
                     ),
                     ui.property_control_for(
                         self, "autofocus_enabled", label="Autofocus Before Each Capture"
