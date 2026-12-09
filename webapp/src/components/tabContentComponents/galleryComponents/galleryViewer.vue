@@ -41,6 +41,7 @@
             ref="openseadragon"
             :src="imageSource"
             :source-index="sourceIndex"
+            :is-z-stack="selectedItem.viewer_data.scroll_direction === 'vertical'"
             :brightness="brightness"
             :contrast="contrast"
             :saturation="saturation"

@@ -7,6 +7,7 @@
 <script>
 import OpenSeaDragon from "openseadragon";
 import { useIntersectionObserver } from "@vueuse/core";
+import { createZStackViewer } from "./zStackViewer.mjs";
 
 export default {
   name: "OpenSeadragonViewer",
@@ -19,6 +20,10 @@ export default {
     sourceIndex: {
       type: [Number, null],
       default: null,
+    },
+    isZStack: {
+      type: Boolean,
+      default: false,
     },
     brightness: {
       type: Number,
@@ -41,6 +46,7 @@ export default {
       osdViewer: null,
       isLoading: false,
       queuedIndex: null,
+      zStackViewer: null,
     };
   },
 
@@ -52,7 +58,11 @@ export default {
     },
     sourceIndex() {
       if (this.osdViewer && this.sourceIndex !== null) {
-        this.requestNewImage(this.sourceIndex);
+        if (this.zStackViewer) {
+          this.zStackViewer.select(this.sourceIndex);
+        } else {
+          this.requestNewImage(this.sourceIndex);
+        }
       }
     },
     brightness() {
@@ -77,14 +87,16 @@ export default {
   },
 
   beforeUnmount() {
-    // Remove global signal listener to perform a gallery refresh
-    if (this.osdViewer) {
-      this.osdViewer.destroy();
-      this.osdViewer = null;
-    }
+    this.destroyViewer();
   },
 
   methods: {
+    destroyViewer() {
+      this.zStackViewer?.dispose();
+      this.zStackViewer = null;
+      this.osdViewer?.destroy();
+      this.osdViewer = null;
+    },
     visibilityChanged(isVisible) {
       // adding this check to avoid error when the viewer is not yet initialized.
       if (isVisible) {
@@ -94,22 +106,19 @@ export default {
       } else {
         // Don't destroy if viewer is in fullscreen
         if (this.osdViewer && !this.osdViewer.isFullPage()) {
-          this.osdViewer.destroy();
-          this.osdViewer = null;
+          this.destroyViewer();
         }
       }
     },
 
     async loadOpenSeaDragon() {
       if (this.osdViewer) {
-        this.osdViewer.destroy();
-        this.osdViewer = null;
+        this.destroyViewer();
       }
       await this.$nextTick();
 
-      if (this.$refs.osdContainer) {
-        this.$refs.osdContainer.innerHTML = "";
-      }
+      if (!this.$refs.osdContainer || this.osdViewer) return;
+      this.$refs.osdContainer.innerHTML = "";
 
       // Open one image at a time. For a sequence, start at the selected index.
       let tileSource = this.src;
@@ -118,13 +127,15 @@ export default {
         tileSource = this.src[index];
       }
 
+      const zStack = this.isZStack && Array.isArray(this.src);
       this.osdViewer = OpenSeaDragon({
         element: this.$refs.osdContainer,
         crossOriginPolicy: "Anonymous",
         drawer: "auto",
         preserveViewport: false,
         buildPyramid: false,
-        tileSources: tileSource,
+        tileSources: zStack ? undefined : tileSource,
+        ...(zStack ? { blendTime: 0 } : {}),
         showNavigationControl: false,
         maxZoomPixelRatio: 4, // how far you can zoom in, as a ratio of pixel size
         zoomPerScroll: 1.5, // how much to zoom in per scroll wheel
@@ -133,7 +144,7 @@ export default {
           clickToZoom: false,
         },
         imageLoaderLimit: 4,
-        maxImageCacheCount: 100,
+        maxImageCacheCount: zStack ? 200 : 100,
         timeout: 30000,
       });
       // This detects if the OSD API has Context Recovery and enables it
@@ -144,6 +155,10 @@ export default {
         this.osdViewer.drawer.setContextRecoveryEnabled(true);
       }
 
+      if (zStack) {
+        this.zStackViewer = createZStackViewer(this.osdViewer, this.src);
+        this.zStackViewer.select(this.sourceIndex ?? 0);
+      }
       this.updateFilter();
     },
     /**
