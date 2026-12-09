@@ -2,38 +2,37 @@
 # python.yml:
 # - creates a venv and installs dev dependencies
 # - configures git username and email for unit tests
-# - sets python jobs to only run when a .py file is edited
 # javascript.yml:
 # - performs npm install based on the provided image and path
-# - sets javascript jobs to only run when a .js or .vue
 #   file is edited
 include:
   - project: 'openflexure/ci-templates'
     file: '/python.yml'
-    ref: v1.0.0
+    ref: v2.0.0
   - project: 'openflexure/ci-templates'
     file: '/javascript.yml'
-    ref: v1.0.0
+    ref: v2.0.0
+  - project: 'openflexure/ci-templates'
+    file: '/rules.yml'
+    ref: v2.0.0
 
 # We are using this job to pass the image name, path,
 # and cache path to the javascript template job
 .javascript_webapp:
-  extends: .javascript
+  extends:
+    - .javascript
+    - .default_rules
   variables:
     JS_IMAGE: node:26
     JS_PATH: webapp
     JS_CACHE_PATH: webapp/node_modules
 
-# Collects together common trigger rules for
-# reusability
-.rules_common:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_COMMIT_TAG
-    - if: $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - when: never
+.python_server:
+  extends:
+    - .python
+    - .default_rules
+  variables:
+    PYTHON_IMAGE: $LATEST_SERVER_IMAGE
 
 stages:
   - prepare
@@ -62,9 +61,9 @@ meta-build-image:
 
 line-ending-check:
   stage: analysis
-  extends: .rules_common
+  extends: .default_rules
   #use a base python image as it is ubuntu based and has bash, alpine is just sh
-  image: python:3.11
+  image: python:3.14
   script:
     # Throw an error if there are any windows line endings.
     - '! git grep -Iq --perl-regexp "\r" HEAD'
@@ -72,20 +71,16 @@ line-ending-check:
 # Check webapp and server have matching version string
 version-check:
   stage: analysis
-  extends: .rules_common
+  extends: .default_rules
   #use a base python image as nothing needs to be installed
-  image: python:3.11
+  image: python:3.14
   script:
     - ./check_version_sync.py
 
 # A job to protect reviewers from Julian's terrible spelling.
 spelling:
   stage: analysis
-  extends:
-    - .python
-    # Extending this job means that the rules section defined
-    # in .rules_common overwrites any rules defined in .python
-    - .rules_common
+  extends: .python_server
   script:
     # Run with our standard regex, best for normal text and snake-case
     - codespell .
@@ -93,20 +88,17 @@ spelling:
     - codespell --config .codespellrc2 .
 
 # Python static analysis and formatting with ruff
-# Only runs when a .py file is edited
 ruff-checks:
   stage: analysis
-  extends: .python
+  extends: .python_server
   script:
     - ruff check
     - ruff format --check
-  # Only run on changed python files
 
 # Python type checking with Mypy
-# Only runs when a .py file is edited
 mypy:
   stage: analysis
-  extends: .python
+  extends: .python_server
   script:
     - mkdir -p mypy
     - mypy src --cobertura-xml-report mypy --no-error-summary > mypy-out.txt
@@ -125,10 +117,9 @@ mypy:
         path: mypy/cobertura.xml
 
 # Python unit tests with PyTest
-# Only runs when a .py file is edited
 pytest:
   stage: testing
-  extends: .python
+  extends: .python_server
   script:
     - pytest
     - mv .coverage .coverage.main
@@ -139,10 +130,9 @@ pytest:
       - .coverage.main
 
 # Combine CI coverage with coverage from Picamera
-# Only runs when a .py file is edited
 combined-tests:
   stage: testing
-  extends: .python
+  extends: .python_server
   needs:
     - job: pytest
       artifacts: true
@@ -163,7 +153,6 @@ combined-tests:
 
 # JavaScript linting and testing
 # ESLint, StyleLint and ViTest
-# Only runs when a .js or .vue file is edited
 javascript-lint-and-test:
   stage: testing
   extends: .javascript_webapp
@@ -178,7 +167,6 @@ build:
   stage: build
   extends:
     - .javascript_webapp
-    - .rules_common
   script:
     # Build JS application for production
     - npm run build
@@ -195,7 +183,7 @@ build:
 # Playwright UI Integration Tests
 test_integration_playwright:
   stage: integration
-  extends: .rules_common
+  extends: .default_rules
   image: python:3.13-trixie
   needs:
     - job: build
@@ -230,12 +218,9 @@ test_integration_playwright:
       - test-results/
       - webapp_integration_results.xml
 
-# Only runs when a .py file is edited unless the commit branch is V3
 build-docs:
   extends:
-   - .python
-   # Always build docs
-   - .rules_common
+    - .python_server
   stage: build
   script:
     - |
@@ -258,7 +243,7 @@ build-docs:
 # Merges client and server docs for the Developer Documentation.
 merge-docs:
   stage: integration
-  extends: .rules_common
+  extends: .default_rules
   image: alpine:latest
   needs:
     - job: build
@@ -275,9 +260,8 @@ merge-docs:
     name: review/$CI_COMMIT_REF_SLUG
     url: https://$CI_PROJECT_ROOT_NAMESPACE.gitlab.io/-/openflexure-microscope-server/-/jobs/$CI_JOB_ID/artifacts/apidocs/index.html
 
-# Only runs when a .py file is edited
 server_lifecycle_test:
-  extends: .python
+  extends: .python_server
   stage: integration
   needs:
     - job: build
@@ -288,7 +272,7 @@ server_lifecycle_test:
 # Pytest integration tests, seperate from the lifecycle test
 integration_tests:
   stage: integration
-  extends: .python
+  extends: .python_server
   script:
     - pytest tests/integration_tests
   # Don't report this coverage to in the Merge Request or combine with other
