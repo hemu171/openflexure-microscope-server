@@ -35,6 +35,7 @@ export default {
       systemDark: undefined,
       themeObserver: undefined,
       connectTimer: null,
+      loadingThingDescriptions: false,
     };
   },
 
@@ -104,7 +105,7 @@ export default {
     async checkConnection() {
       try {
         await axios.get(`${this.baseUri}/things/`, { timeout: 1000 });
-        if (!this.ready) {
+        if (!this.ready & !this.loadingThingDescriptions) {
           // If the microscope is not in a loaded state, loads the thing descriptions.
           this.loadThingDescriptions();
         }
@@ -132,6 +133,7 @@ export default {
      */
     async loadThingDescriptions() {
       try {
+        this.loadingThingDescriptions = true;
         await this.fetchThingDescriptions(`${this.baseUri}/thing_descriptions/`);
         for (let requiredThing of ["camera", "system"]) {
           if (!this.thingAvailable(requiredThing)) {
@@ -149,6 +151,8 @@ export default {
         this.error = null;
       } catch (error) {
         this.error = error;
+      } finally {
+        this.loadingThingDescriptions = false;
       }
     },
   },
