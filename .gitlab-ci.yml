@@ -8,13 +8,13 @@
 include:
   - project: 'openflexure/ci-templates'
     file: '/python.yml'
-    ref: split-rules
+    ref: v2.0.0
   - project: 'openflexure/ci-templates'
     file: '/javascript.yml'
-    ref: split-rules
+    ref: v2.0.0
   - project: 'openflexure/ci-templates'
     file: '/rules.yml'
-    ref: split-rules
+    ref: v2.0.0
 
 # We are using this job to pass the image name, path,
 # and cache path to the javascript template job
