@@ -161,6 +161,7 @@ export default {
       taskRunning: false,
       log: [],
       taskStatus: "",
+      bootstrapping: false,
     };
   },
 
@@ -299,17 +300,24 @@ export default {
       }
     },
 
-    bootstrapTask: function () {
-      // Starts the process of creating a new Action task
-      if (this.requiresConfirmation) {
-        this.modalConfirm(this.confirmationMessage).then(
-          () => {
-            this.startTask();
-          },
-          () => {},
-        );
-      } else {
+    async bootstrapTask() {
+      // Starts the process of creating a new Action task unless it is already in the
+      // process of bootstrapping
+      if (this.bootstrapping) return;
+      this.bootstrapping = true;
+
+      try {
+        if (this.requiresConfirmation) {
+          try {
+            await this.modalConfirm(this.confirmationMessage);
+          } catch {
+            return;
+          }
+        }
+
         this.startTask();
+      } finally {
+        this.bootstrapping = false;
       }
     },
 
