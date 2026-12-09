@@ -9,7 +9,6 @@ import { useSettingsStore } from "@/stores/settings";
  */
 
 const move_keys = ["up", "down", "left", "right", "pageup", "pagedown"];
-const single_keys = ["?", "c", "a", "shift+down", "shift+up"];
 
 // Native KeyboardEvent.key values for move_keys, used by the keyup fallback
 const native_move_keys = {
@@ -26,9 +25,9 @@ const jogTime = 300; // Minimum interval between keyboard jog requests in millis
 let lastJogTime = 0;
 const keysDown = new Set(); // A set of keys being pressed, to allow simultaneous keys
 
-// Stack of active components; the top entry receives all hardware inputs
-const activeContexts = [];
-const getActiveContext = () => activeContexts[activeContexts.length - 1];
+// Stack of active components that use the movement keys
+const activeMovementContexts = [];
+const getActiveMovementContext = () => activeMovementContexts[activeMovementContexts.length - 1];
 
 // Override Mousetrap's default stopCallback: ignore shortcuts while typing in inputs,
 // selects, textareas, contenteditable elements and lightboxes, unless the element
@@ -58,7 +57,7 @@ Mousetrap.prototype.stopCallback = function (e, element) {
  * Handle global mouse wheel events to be associated with navigation
  */
 function handleWheel(event) {
-  const context = getActiveContext();
+  const context = getActiveMovementContext();
   if (!context || !event.target?.closest?.(".scrollTarget")) return;
 
   const z_rel = event.deltaY / 100;
@@ -68,7 +67,7 @@ function handleWheel(event) {
 }
 
 function handleBlur() {
-  const context = getActiveContext();
+  const context = getActiveMovementContext();
   if (context && keysDown.size > 0) {
     keysDown.clear();
     jogStop(context);
@@ -87,44 +86,65 @@ function handleBlur() {
 function handleKeyUp(event) {
   const key = native_move_keys[event.key];
   if (key && keysDown.delete(key)) {
-    updateJogFromKeys(getActiveContext());
+    updateJogFromKeys(getActiveMovementContext());
   }
 }
 
-export function bindHardwareInputs(context) {
+/**
+ * Bind global inputs for the app.
+ */
+export function bindAppInputs(context) {
+  Mousetrap.bind("?", () => {
+    context.$refs.keyboardHelp.toggle();
+  });
+
+  // This signal is managed on lifecycle mounted and unmounted optionsAPI at appContent.vue.
+  Mousetrap.bind("shift+down", () => eventBus.emit("globalIncrementTab", {}));
+  // This signal is managed on lifecycle mounted and unmounted optionsAPI at appContent.vue.
+  Mousetrap.bind("shift+up", () => eventBus.emit("globalDecrementTab", {}));
+}
+
+/**
+ * Unbind global inputs for the app.
+ *
+ * This is important to prevent memory leaks and unintended behavior when components are destroyed.
+ */
+export function unbindAppInputs() {
+  Mousetrap.unbind("?");
+  Mousetrap.unbind("shift+down");
+  Mousetrap.unbind("shift+up");
+}
+
+export function bindMovementInputs(context) {
+  // Don't bind if there is not stage
+  if (!context.stageIsAvailable()) return;
   // If another component is currently jogging, stop it before handing over
-  const previous = getActiveContext();
+  const previous = getActiveMovementContext();
   if (previous && previous !== context && keysDown.size > 0) {
     keysDown.clear();
     jogStop(previous);
   }
 
   // Move context to top of stack if already present, otherwise push
-  const existingIndex = activeContexts.indexOf(context);
+  const existingIndex = activeMovementContexts.indexOf(context);
   if (existingIndex !== -1) {
-    activeContexts.splice(existingIndex, 1);
+    activeMovementContexts.splice(existingIndex, 1);
   }
-  activeContexts.push(context);
+  activeMovementContexts.push(context);
 
   // Only attach global listeners on the first active component
-  if (activeContexts.length > 1) return;
+  if (activeMovementContexts.length > 1) return;
 
   window.addEventListener("wheel", handleWheel);
   window.addEventListener("blur", handleBlur);
   window.addEventListener("keyup", handleKeyUp);
-
-  Mousetrap.bind("?", () => {
-    // Use the most recently bound context that provides keyboard help.
-    const owner = [...activeContexts].reverse().find((ctx) => ctx.$refs?.keyboardHelp);
-    owner?.$refs.keyboardHelp.toggle();
-  });
 
   Mousetrap.bind(
     move_keys,
     (event, key) => {
       event.preventDefault();
       keysDown.add(key);
-      updateJogFromKeys(getActiveContext());
+      updateJogFromKeys(getActiveMovementContext());
     },
     "keydown",
   );
@@ -134,45 +154,37 @@ export function bindHardwareInputs(context) {
     (event, key) => {
       event.preventDefault();
       keysDown.delete(key);
-      updateJogFromKeys(getActiveContext());
+      updateJogFromKeys(getActiveMovementContext());
     },
     "keyup",
   );
 
   // The following signal is managed (on/off) by actionButton.vue at this.submitOnEvent.
-  Mousetrap.bind("c", () => eventBus.emit("globalCaptureEvent", {}));
-  // The following signal is managed (on/off) by actionButton.vue at this.submitOnEvent.
   // There's no visual feedback when the event is triggered
-  Mousetrap.bind("a", () => eventBus.emit("globalFastAutofocusEvent", {}));
-  // This signal is managed on lifecycle mounted and unmounted optionsAPI at appContent.vue.
-  Mousetrap.bind("shift+down", () => eventBus.emit("globalIncrementTab", {}));
-  // This signal is managed on lifecycle mounted and unmounted optionsAPI at appContent.vue.
-  Mousetrap.bind("shift+up", () => eventBus.emit("globalDecrementTab", {}));
+  if (context.autofocusIsAvailable()) {
+    Mousetrap.bind("a", () => context.invokeAction("autofocus", "fast_autofocus", { dz: 2000 }));
+  }
 }
 
-/**
- * Unbind hardware input listeners (mouse wheel and keyboard shortcuts) from the app.
- * This is important to prevent memory leaks and unintended behavior when components are destroyed.
- */
-export function unbindHardwareInputs(context) {
-  const index = activeContexts.indexOf(context);
+export function unbindMovementInputs(context) {
+  const index = activeMovementContexts.indexOf(context);
   if (index === -1) return;
 
   // Stop any in-progress jog before removing the active owner
-  if (index === activeContexts.length - 1 && keysDown.size > 0) {
+  if (index === activeMovementContexts.length - 1 && keysDown.size > 0) {
     keysDown.clear();
     jogStop(context);
   }
 
-  activeContexts.splice(index, 1);
+  activeMovementContexts.splice(index, 1);
 
   // Only tear down global listeners when no component needs them
-  if (activeContexts.length > 0) return;
+  if (activeMovementContexts.length > 0) return;
 
   window.removeEventListener("wheel", handleWheel);
   window.removeEventListener("blur", handleBlur);
   window.removeEventListener("keyup", handleKeyUp);
-  Mousetrap.unbind(single_keys);
+  Mousetrap.unbind("a");
   Mousetrap.unbind(move_keys, "keydown");
   Mousetrap.unbind(move_keys, "keyup");
 }
