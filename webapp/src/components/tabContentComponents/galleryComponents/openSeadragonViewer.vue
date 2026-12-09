@@ -111,7 +111,12 @@ export default {
         this.$refs.osdContainer.innerHTML = "";
       }
 
-      const tileSource = Array.isArray(this.src) ? this.src[this.sourceIndex ?? 0] : this.src;
+      // Open one image at a time. For a sequence, start at the selected index.
+      let tileSource = this.src;
+      if (Array.isArray(this.src)) {
+        const index = this.sourceIndex ?? 0;
+        tileSource = this.src[index];
+      }
 
       this.osdViewer = OpenSeaDragon({
         element: this.$refs.osdContainer,
@@ -176,9 +181,12 @@ export default {
     async loadImage(index) {
       const viewer = this.osdViewer;
 
-      const oldItem = viewer.world.getItemCount()
-        ? viewer.world.getItemAt(viewer.world.getItemCount() - 1)
-        : null;
+      // Keep the last image on screen until its replacement has faded in.
+      const itemCount = viewer.world.getItemCount();
+      let oldItem = null;
+      if (itemCount > 0) {
+        oldItem = viewer.world.getItemAt(itemCount - 1);
+      }
 
       viewer.addTiledImage({
         tileSource: this.src[index],
