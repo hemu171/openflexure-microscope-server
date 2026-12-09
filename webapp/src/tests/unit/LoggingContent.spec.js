@@ -135,13 +135,22 @@ describe("Test LoggingContent.vue", () => {
     expect(wrapper.vm.filteredGroups).toHaveLength(1);
   });
 
-  it("shows no groups when CRITICAL is selected", async () => {
+  it("includes critical logs under ERROR without a separate filter option", async () => {
+    const criticalLog = {
+      ...realLogs[0],
+      level: "CRITICAL",
+      message: "Server could not continue",
+    };
+    axios.get.mockResolvedValueOnce({ data: [criticalLog] });
     await wrapper.vm.updateLogs();
 
-    wrapper.vm.filterLevel = "CRITICAL";
-    await wrapper.vm.$nextTick();
+    const filter = wrapper.get("#logging-filter-level");
+    expect(filter.findAll("option").map((option) => option.text())).not.toContain("CRITICAL");
+    await filter.setValue("ERROR");
 
-    expect(wrapper.vm.filteredGroups).toHaveLength(0);
+    expect(wrapper.vm.filteredGroups).toHaveLength(1);
+    expect(wrapper.vm.filteredGroups[0].highestLevel).toBe("CRITICAL");
+    expect(wrapper.vm.filteredGroups[0].logs).toEqual([criticalLog]);
   });
 
   it("keeps the failed calibration group visible at ERROR level", async () => {
