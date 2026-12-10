@@ -27,7 +27,7 @@ describe("Settings Store", () => {
       const store = useSettingsStore();
       // Checks whole state items
       expect(store.ready).toBe(false);
-      expect(store.waiting).toBe(false);
+      expect(store.waiting).toBe(true);
       expect(store.appTheme).toBe("system");
       expect(store.activeStreams).toEqual({});
       expect(store.error).toBe("");
@@ -74,7 +74,8 @@ describe("Settings Store", () => {
 
       store.resetState();
 
-      expect(store.waiting).toBe(false);
+      // Waiting should stay true once the microscope has connected for the first time.
+      expect(store.waiting).toBe(true);
       expect(store.ready).toBe(false);
       expect(store.error).toBe("Microscope is not connected.");
     });

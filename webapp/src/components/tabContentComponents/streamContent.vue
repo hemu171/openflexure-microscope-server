@@ -103,6 +103,8 @@ export default {
       if (this.isVisible && this.streamEnabled) {
         const url = new URL(`${this.baseUri}/camera/mjpeg_stream`);
         url.searchParams.append("streamId", this.streamId);
+        // Add cache busting for reconnection is stream was active
+        url.searchParams.append("_t", Date.now());
         return url.toString();
       }
 
