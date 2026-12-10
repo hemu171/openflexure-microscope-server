@@ -58,7 +58,7 @@ class StitchingSettings(BaseModel):
     overlap: float
     """The overlap between adjacent images as a fraction of the image size."""
 
-    corr_mask_radius: int | None = None
+    corr_mask_radius: int | None = 15
     """The correlation mask radius, if a workflow overrides the stitcher default."""
 
 
@@ -110,7 +110,7 @@ class BaseStitcher:
         *,
         overlap: float,
         correlation_resize: float,
-        corr_mask_radius: int | None = None,
+        corr_mask_radius: int | None = 15,
     ) -> None:
         """Initialise a stitcher.
 

@@ -298,6 +298,7 @@ class RectGridWorkflow(
         return StitchingSettings(
             overlap=self.overlap,
             correlation_resize=correlation_resize,
+            corr_mask_radius = 15
         )
 
     def _build_scan_settings(self, base_kwargs: dict) -> RectGridSettingModelType:
