@@ -11,7 +11,6 @@ import { test, expect } from "./fixtures.js";
 
 test.describe("PlainThing", () => {
   test("test", async ({ page }) => {
-    await page.goto("http://localhost:5000/index.html");
     await page.getByRole("link", { name: "science Plain" }).click();
     await expect(page.locator("#plain-tab-content")).toMatchAriaSnapshot(
       `- paragraph: Hello World`,
