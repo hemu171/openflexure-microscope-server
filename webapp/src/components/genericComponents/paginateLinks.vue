@@ -1,5 +1,5 @@
 <template>
-  <div v-if="totalPages > 1" class="pagination-container uk-margin-top uk-flex uk-flex-center">
+  <div class="pagination-container uk-margin-top uk-flex uk-flex-center">
     <ul class="uk-pagination">
       <li :class="{ 'uk-disabled': currentPage === 1 }">
         <a href="#" @click.prevent="$emit('changePage', currentPage - 1)">
