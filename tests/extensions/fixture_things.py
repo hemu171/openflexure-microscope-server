@@ -103,15 +103,8 @@ class StreamDisplaySidebar(OFMThing):
             ui_elements_sidebar=ui.UIElementList([ui.TextBlock(text="Hello Sidebar")]),
             ui_elements_main=ui.UIElementList(
                 [
-                    ui.Container(
-                        css_class="uk-width-expand",
-                        children=ui.UIElementList(
-                            [
-                                ui.TextBlock(
-                                    text="This is a stream display. It will show the camera stream."
-                                ),
-                            ]
-                        ),
+                    ui.TextBlock(
+                        text="This is a stream display. It will show the camera stream."
                     ),
                     ui.StreamDisplay(
                         stream_id="test_stream",
@@ -139,15 +132,8 @@ class StreamDisplayPlain(OFMThing):
         return ui.PlainTabSpec(
             ui_elements=ui.UIElementList(
                 [
-                    ui.Container(
-                        css_class="uk-width-expand",
-                        children=ui.UIElementList(
-                            [
-                                ui.TextBlock(
-                                    text="This is a stream display. It will show the camera stream."
-                                ),
-                            ]
-                        ),
+                    ui.TextBlock(
+                        text="This is a stream display. It will show the camera stream."
                     ),
                     ui.StreamDisplay(
                         stream_id="test_stream",
