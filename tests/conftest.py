@@ -11,6 +11,7 @@ from typing import Optional
 
 import pytest
 
+from config_patching import load_patched_config
 from labthings_fastapi.testing import create_thing_without_server
 
 from openflexure_microscope_server.things.smart_scan import (
@@ -22,7 +23,7 @@ from .shared_utils.lt_test_utils import LabThingsTestEnv
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 EXAMPLE_SETTINGS_DIR = os.path.join(THIS_DIR, "assets", "settings")
 REPO_ROOT = os.path.dirname(THIS_DIR)
-SIM_CONFIG = os.path.join(REPO_ROOT, "ofm_config_simulation.json")
+SIM_CONFIG = os.path.join(REPO_ROOT, "config_simulation.yml")
 
 
 @pytest.fixture(autouse=True)
@@ -43,8 +44,7 @@ def restore_root_logger():
 @pytest.fixture
 def simulation_test_env():
     """Yield a server with the configuration from the simulation json."""
-    with open(SIM_CONFIG, "r", encoding="utf-8") as f_obj:
-        config_dict = json.load(f_obj)
+    config_dict = load_patched_config(SIM_CONFIG)
     with LabThingsTestEnv(
         things=config_dict["things"],
         application_config=config_dict["application_config"],

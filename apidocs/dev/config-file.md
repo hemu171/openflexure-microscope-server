@@ -1,20 +1,20 @@
 # The Configuration File
 
-By default, this configuration file is read from `/var/openflexure/settings/ofm_config.json` when the microscope is run as a service. If it is run at the command line, you should specify the configuration file path using the `-c` command line flag.
+By default, this configuration file is read from `/var/openflexure/settings/ofm_config.yml` when the microscope is run as a service. If it is run at the command line, you should specify the configuration file path using the `-c` command line flag.
 
 The default configuration file links to the configuration file in the repository:
 
-```json
-{
-    "base_config_file": "/var/openflexure/application/openflexure-microscope-server/ofm_config_full.json"
-}
+```yml
+base_config_file: "openflexure_microscope_server::ofm_config_full.json"
 ```
+
+The file can be in yml or json (or json5 if the `json5` package is installed)
 
 ## Understanding and modifying the base configuration file
 
 This section describes how to change the microscope configuration for development. For example, when making a Merge Request to add a new Thing to the standard microscope configuration. **Do not do this for customising a single microscope.** For customiston please refeer to the section on [customising the configuration](#section-customise-config).
 
-The specification for the configuration file is set by [LabThings FastAPI](https://labthings-fastapi.readthedocs.io/). The file is a JSON file. As such, it cannot contain comments.
+The specification for the configuration file is set by [LabThings FastAPI](https://labthings-fastapi.readthedocs.io/). The config patching mechanism in OpenFlexure server will always convert to valid json for LabThings FastAPI, as such yaml can be used to allow comments. This description will use JSON notation.
 
 The configuration file has three keys:
 
@@ -47,12 +47,12 @@ If further information needs to be supplied then the value should be a dictionar
 For example:
 
 ```json
-"camera": {
-    "class": "openflexure_microscope_server.things.camera.picamera:StreamingPiCamera2",
+"smart_scan": {
+    "class": "openflexure_microscope_server.things.smart_scan:SmartScanThing",
     "kwargs": {
-        "camera_board": "picamera_v2"
+        "default_workflow": "histo_scan_workflow"
     }
-}
+},
 ```
 
 ## Customising the configuration :id=section-customise-config
@@ -72,32 +72,19 @@ For our configuration file, an extra key `patch` is added that describes how to 
 > **Note**
 > HQ camera support is currently experimental in v3. While it can be used, it is not as thoroughly tested or supported as the standard v2 camera module.
 
-You can configure a microscope for the Raspberry Pi HQ Camera by specifying the `camera_board` keyword argument for the `camera` `Thing`. The value needs to change from `picamera_v2` to `picamera_hq`. This will load the HQ camera tuning file and configure the pipeline accordingly.
+You can configure a microscope for the Raspberry Pi HQ Camera by specifying the correct `camera` `Thing`. The class needs to change from `PiCameraV2` to `PiCameraHQ`. This will load the HQ camera tuning file and configure the pipeline accordingly.
 
-As the only key that needs changing is `things.camera.kwargs.camera_board` the patch is:
+As the only key that needs changing is `things.camera` the patch is:
 
-```json
-{
-    "base_config_file": "/var/openflexure/application/openflexure-microscope-server/ofm_config_full.json",
-    "patch": {
-        "things": {
-            "camera": {
-                "kwargs": {
-                    "camera_board": "picamera_hq"
-                }
-            }
-        }
-    }
-}
+```yaml
+base_config_file: "openflexure_microscope_server::ofm_config_full.json"
+patch: 
+    things:
+        camera: "openflexure_microscope_server.things.camera.picamera:PiCameraHQ"
 ```
 
 This will change the camera section to:
 
 ```json
-"camera": {
-    "class": "openflexure_microscope_server.things.camera.picamera:StreamingPiCamera2",
-    "kwargs": {
-        "camera_board": "picamera_hq"
-    }
-}
+"camera": "openflexure_microscope_server.things.camera.picamera:PiCameraHQ"
 ```
