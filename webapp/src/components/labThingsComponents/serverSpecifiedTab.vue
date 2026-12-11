@@ -12,7 +12,7 @@
       <server-specified-interface v-else :elements="elements_main" />
     </div>
   </div>
-  <div v-else class="uk-height-1-1 uk-margin-remove uk-padding-remove">
+  <div v-else class="uk-height-1-1 uk-margin-remove uk-padding-remove server-specified-main">
     <server-specified-interface :elements="elements" />
   </div>
 </template>
