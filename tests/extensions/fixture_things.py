@@ -10,7 +10,8 @@ class PlainThing(OFMThing):
     """Display a simple tab without hardware dependencies."""
 
     tab_description: ui.TabDescription = lt.property(
-        default=ui.TabDescription(title="Plain", icon="science"), readonly=True
+        default=ui.TabDescription(title="Plain", icon="science", path="/plain"),
+        readonly=True,
     )
 
     @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
@@ -25,7 +26,8 @@ class SidebarThing(OFMThing):
     """Display a sidebar tab without hardware dependencies."""
 
     tab_description: ui.TabDescription = lt.property(
-        default=ui.TabDescription(title="Sidebar", icon="science"), readonly=True
+        default=ui.TabDescription(title="Sidebar", icon="science", path="/sidebar"),
+        readonly=True,
     )
 
     @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
@@ -41,7 +43,10 @@ class ActionLogThing(OFMThing):
     """Display a sidebar tab with an action log display."""
 
     tab_description: ui.TabDescription = lt.property(
-        default=ui.TabDescription(title="Action Log", icon="science"), readonly=True
+        default=ui.TabDescription(
+            title="Action Log", icon="science", path="/action-log"
+        ),
+        readonly=True,
     )
 
     @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
