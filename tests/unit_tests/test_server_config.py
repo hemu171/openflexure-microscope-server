@@ -14,9 +14,11 @@ from openflexure_microscope_server.server import OFMApplicationData
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(THIS_DIR))
-FULL_CONFIG = os.path.join(REPO_ROOT, "ofm_config_full.json")
-SIM_CONFIG = os.path.join(REPO_ROOT, "ofm_config_simulation.json")
-MANUAL_CONFIG = os.path.join(REPO_ROOT, "ofm_config_manual.json")
+FULL_CONFIG = os.path.join(
+    REPO_ROOT, "src", "openflexure_microscope_server", "server_config.yml"
+)
+SIM_CONFIG = os.path.join(REPO_ROOT, "config_simulation.yml")
+MANUAL_CONFIG = os.path.join(REPO_ROOT, "config_manual.yml")
 
 
 def test_customise_server(mocker):

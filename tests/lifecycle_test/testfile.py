@@ -24,7 +24,7 @@ import labthings_fastapi as lt
 THIS_DIR: str = os.path.dirname(os.path.realpath(__file__))
 WORKING_DIR: str = os.path.join(THIS_DIR, "working_dir")
 REPO_DIR: str = os.path.dirname(os.path.dirname(THIS_DIR))
-CONFIG_FILE: str = os.path.join(REPO_DIR, "ofm_config_simulation.json")
+CONFIG_FILE: str = os.path.join(REPO_DIR, "config_simulation.yml")
 SERVER_CMD: list[str] = [
     "openflexure-microscope-server",
     "-c",
