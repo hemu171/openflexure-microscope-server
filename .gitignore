@@ -94,6 +94,8 @@ openflexure_microscope/cobertura.xml
 /tests/unit_tests/utilities/*.pstats
 /tests/unit_tests/utilities/*.png
 coverage/
+# Playwright test results
+/webapp/test-results/
 # Files created by simulator
 openflexure/
 
