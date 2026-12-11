@@ -1,0 +1,16 @@
+{
+    "base_config_file": "../../ofm_config_simulation.json",
+    "patch": {
+        "things": {
+            "plain_thing": {
+                "class": "ofm_extension_fixtures.fixture_things:PlainThing"
+            },
+            "sidebar_thing": {
+                "class": "ofm_extension_fixtures.fixture_things:SidebarThing"
+            },
+            "action_log_thing": {
+                "class": "ofm_extension_fixtures.fixture_things:ActionLogThing"
+            }
+        }
+    }
+}
