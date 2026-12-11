@@ -82,3 +82,76 @@ class ActionLogThing(OFMThing):
     def test_action(self, name: str | None = None) -> None:
         """A test action that does nothing."""
         self.logger.info("Test action called with name: %s", name)
+
+
+class StreamDisplaySidebar(OFMThing):
+    """Display a sidebar tab with a stream display."""
+
+    tab_description: ui.TabDescription = lt.property(
+        default=ui.TabDescription(
+            title="Stream Display With Sidebar",
+            icon="science",
+            path="/stream_display_with_sidebar",
+        ),
+        readonly=True,
+    )
+
+    @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
+    def tab_ui(self) -> ui.SidebarTabSpec:
+        """Return the UI specification for the sidebar tab in the webapp."""
+        return ui.SidebarTabSpec(
+            ui_elements_sidebar=ui.UIElementList([ui.TextBlock(text="Hello Sidebar")]),
+            ui_elements_main=ui.UIElementList(
+                [
+                    ui.Container(
+                        css_class="uk-width-expand",
+                        children=ui.UIElementList(
+                            [
+                                ui.TextBlock(
+                                    text="This is a stream display. It will show the camera stream."
+                                ),
+                            ]
+                        ),
+                    ),
+                    ui.StreamDisplay(
+                        stream_id="test_stream",
+                    ),
+                ]
+            ),
+        )
+
+
+class StreamDisplayPlain(OFMThing):
+    """Display a plain tab with a stream display."""
+
+    tab_description: ui.TabDescription = lt.property(
+        default=ui.TabDescription(
+            title="Stream Display Plain",
+            icon="science",
+            path="/stream_display_plain",
+        ),
+        readonly=True,
+    )
+
+    @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
+    def tab_ui(self) -> ui.PlainTabSpec:
+        """Return the UI specification for the plain tab in the webapp."""
+        return ui.PlainTabSpec(
+            ui_elements=ui.UIElementList(
+                [
+                    ui.Container(
+                        css_class="uk-width-expand",
+                        children=ui.UIElementList(
+                            [
+                                ui.TextBlock(
+                                    text="This is a stream display. It will show the camera stream."
+                                ),
+                            ]
+                        ),
+                    ),
+                    ui.StreamDisplay(
+                        stream_id="test_stream",
+                    ),
+                ]
+            ),
+        )

@@ -1,5 +1,11 @@
 <template>
-  <div v-for="(element, index) in elements" :key="index" class="uk-margin">
+  <div
+    v-for="(element, index) in elements"
+    :key="index"
+    :class="
+      element.element_type === 'stream_display' ? 'server-specified-stream-slot' : 'uk-margin'
+    "
+  >
     <!-- eslint-disable vue/no-v-html -->
     <component :is="'h' + element.level" v-if="element.element_type === 'header_block'">
       <span v-html="element.text"></span>
@@ -39,9 +45,9 @@
         @changed="propertyChanged(index, $event)"
       />
     </simple-accordion>
-    <stream-display
+    <server-specified-stream-display
       v-else-if="element.element_type === 'stream_display'"
-      :stream-id="element.stream_id"
+      :stream-display-data="element"
     />
     <div v-else-if="element.element_type === 'container'" :class="element.css_class">
       <server-specified-interface
@@ -58,7 +64,7 @@ import SimpleAccordion from "../genericComponents/simpleAccordion.vue";
 import ServerSpecifiedPropertyControl from "./serverSpecifiedPropertyControl.vue";
 import ServerSpecifiedActionButton from "./serverSpecifiedActionButton.vue";
 import ServerSpecifiedActionButtonWithLog from "./serverSpecifiedActionButtonWithLog.vue";
-import StreamDisplay from "@/components/tabContentComponents/streamContent.vue";
+import ServerSpecifiedStreamDisplay from "./serverSpecifiedStreamDisplay.vue";
 
 export default {
   name: "ServerSpecifiedInterface",
@@ -68,7 +74,7 @@ export default {
     ServerSpecifiedPropertyControl,
     ServerSpecifiedActionButton,
     ServerSpecifiedActionButtonWithLog,
-    StreamDisplay,
+    ServerSpecifiedStreamDisplay,
   },
 
   props: {
@@ -109,4 +115,9 @@ export default {
 };
 </script>
 
-<style lang="less"></style>
+<style lang="less">
+.server-specified-stream-slot {
+  flex: 1 1 0;
+  min-height: 0;
+}
+</style>

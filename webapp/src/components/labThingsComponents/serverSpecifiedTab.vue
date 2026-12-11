@@ -7,7 +7,7 @@
     <div class="control-component">
       <server-specified-interface :elements="elements_sidebar" />
     </div>
-    <div class="view-component uk-width-expand">
+    <div class="view-component uk-width-expand server-specified-main">
       <streamDisplay v-if="elements_main.length === 0" :stream-id="setStreamId" />
       <server-specified-interface v-else :elements="elements_main" />
     </div>
@@ -76,4 +76,10 @@ export default {
 };
 </script>
 
-<style lang="less"></style>
+<style lang="less" scoped>
+.server-specified-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+</style>
