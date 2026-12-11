@@ -11,7 +11,6 @@ import { test, expect } from "./fixtures.js";
 
 test.describe("ActionLogThing", () => {
   test("test", async ({ page }) => {
-    await page.goto("http://localhost:5000/index.html#");
     await page.getByRole("link", { name: "science Action Log" }).click();
     await expect(page.locator("#action_log-tab-content")).toMatchAriaSnapshot(`
     - paragraph: Do some sort of action and see the log below
