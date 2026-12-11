@@ -102,3 +102,7 @@ openflexure/
 
 # Hypothesis
 .hypothesis
+
+# Complexipy
+.complexipy_cache/
+
