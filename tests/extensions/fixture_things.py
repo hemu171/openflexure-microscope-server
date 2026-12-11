@@ -44,7 +44,7 @@ class ActionLogThing(OFMThing):
 
     tab_description: ui.TabDescription = lt.property(
         default=ui.TabDescription(
-            title="Action Log", icon="science", path="/action-log"
+            title="Action Log", icon="science", path="/action_log"
         ),
         readonly=True,
     )
