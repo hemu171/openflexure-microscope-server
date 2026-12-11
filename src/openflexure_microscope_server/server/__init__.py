@@ -14,10 +14,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import labthings_fastapi as lt
+from config_patching import load_patched_config
 from labthings_fastapi.server import fallback
 from labthings_fastapi.server.config_model import ThingServerConfig
-
-from openflexure_microscope_server.utilities import load_patched_config
 
 from ..logging import (
     OFM_HANDLER,
