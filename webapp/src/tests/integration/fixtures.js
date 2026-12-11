@@ -21,7 +21,8 @@ export const test = base.extend({
       }),
     );
 
-    await page.goto("http://localhost:5000/index.html");
+    await page.goto("http://localhost:5000/#/view");
+    await expect(page.locator("#view-tab-content img[alt='Stream']")).toBeVisible();
     await use(page);
   },
 });
