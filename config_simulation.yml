@@ -1,5 +1,5 @@
 # Simulation configuration for development.
-#
+
 # A similar file sits in /var/openflexure/settings on the actual microscope.
 
 # This specifies the base configuration file used.
