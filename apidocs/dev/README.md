@@ -82,7 +82,7 @@ To start the simulation server:
 * Activate the virtual environment that was set up during installation
 * Run the following command:
 
-`openflexure-microscope-server --fallback -c ./ofm_config_simulation.json`
+`openflexure-microscope-server --fallback -c ./config_simulation.yml`
 
 > Note: If you would like more detailed logging information from both the OpenFlexure Microscope server and the LabThings server, you can add the `--debug` argument to the end of the above command to activate `DEBUG` level logs.
 
@@ -93,7 +93,7 @@ To start the simulation server:
 
 > Note: If you receive an error saying that port 5000 is already in use, you can specify a different port to run the simulation on using `--port`:
 >
->    `openflexure-microscope-server --fallback --port 8081 -c ./ofm_config_simulation.json`
+>    `openflexure-microscope-server --fallback --port 8081 -c ./config_simulation.yml`
 
 A [full video walkthrough of running the simulation server](https://youtu.be/Z8verCqfj9s) is available on our YouTube Channel.
 
