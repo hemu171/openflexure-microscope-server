@@ -1,0 +1,14 @@
+# Configuration for the OpenFlexure Microscope Server with a Raspberry Pi HQ Camera.
+
+# This specifies the base configuration file used.
+base_config_file: "openflexure_microscope_server::ofm_config_full.json"
+
+# Optionally add a patch to configure the microscope using the key "patch" and a patch
+# in the style of JSON Merge Patch (See RFC 7396). This patch file is processed by the
+# config-patching library.
+#
+# RFC 7396: https://www.rfc-editor.org/info/rfc7396/
+# config-patching: https://gitlab.com/openflexure/config-patching
+patch:
+  things:
+    camera: openflexure_microscope_server.things.camera.picamera:PiCameraHQ

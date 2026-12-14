@@ -206,7 +206,7 @@ test_integration_playwright:
     - npx playwright install chromium --with-deps
     - cd ..
   script:
-    - openflexure-microscope-server -c tests/extensions/ofm_config_extensions.json &
+    - openflexure-microscope-server -c tests/extensions/config_simulation_with_extensions.yml &
     - cd webapp
     - npx wait-on -t 60000 http-get://localhost:5000
     - npm run test:integration
