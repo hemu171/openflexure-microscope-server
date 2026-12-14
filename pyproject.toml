@@ -58,6 +58,7 @@ manual = [
 
 [project.scripts]
 openflexure-microscope-server = "openflexure_microscope_server.server:serve_from_cli"
+ofm-generate-config = "openflexure_microscope_server.generate_config:generate_main"
 
 
 [project.urls]

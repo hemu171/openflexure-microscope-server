@@ -3,12 +3,15 @@
 
 import json
 import os
+from tempfile import TemporaryDirectory
 from unittest import mock
 
 from fastapi.testclient import TestClient
 
 import labthings_fastapi as lt
 from config_patching import load_patched_config
+
+from openflexure_microscope_server.generate_config import generate_main
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -32,11 +35,13 @@ def mock_picamera2_import() -> None:
 def main() -> None:
     """Generate openapi description and Thing descriptions."""
     mock_picamera2_import()
-    config = os.path.join(
-        ROOT_DIR, "src", "openflexure_microscope_server", "server_config.yml"
-    )
 
-    config_dict = load_patched_config(config)
+    # Use the config generations script the microscope uses to create the config file
+    # then load it.
+    with TemporaryDirectory() as tmp_dir:
+        config_file = os.path.join(tmp_dir, "config.yml")
+        generate_main(["full", "-o", config_file])
+        config_dict = load_patched_config(config_file)
 
     config_dict["application_config"]["data_folder"] = "/tmp/data"
     config_dict["application_config"]["log_folder"] = "/tmp/log"
