@@ -100,12 +100,17 @@ class MiniStreamDisplaySidebar(OFMThing):
     def tab_ui(self) -> ui.SidebarTabSpec:
         """Return the UI specification for the sidebar tab in the webapp."""
         return ui.SidebarTabSpec(
-            ui_elements_sidebar=ui.UIElementList([ui.TextBlock(text="Hello Sidebar")]),
+            ui_elements_sidebar=ui.UIElementList(
+                [
+                    ui.TextBlock(text="Mini stream in sidebar."),
+                    ui.MiniStreamDisplay(
+                        stream_id="test_stream",
+                    ),
+                ]
+            ),
             ui_elements_main=ui.UIElementList(
                 [
-                    ui.TextBlock(
-                        text="This is a mini stream display. It will show the camera stream."
-                    ),
+                    ui.TextBlock(text="Mini stream in main tab."),
                     ui.MiniStreamDisplay(
                         stream_id="test_stream",
                     ),
@@ -132,9 +137,7 @@ class MiniStreamDisplayPlain(OFMThing):
         return ui.PlainTabSpec(
             ui_elements=ui.UIElementList(
                 [
-                    ui.TextBlock(
-                        text="This is a mini stream display. It will show the camera stream."
-                    ),
+                    ui.TextBlock(text="Mini stream in plain tab."),
                     ui.MiniStreamDisplay(
                         stream_id="test_stream",
                     ),
