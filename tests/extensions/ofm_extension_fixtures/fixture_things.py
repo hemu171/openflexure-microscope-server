@@ -144,3 +144,46 @@ class MiniStreamDisplayPlain(OFMThing):
                 ]
             ),
         )
+
+
+class StreamDisplaySidebar(OFMThing):
+    """Display a sidebar tab with a stream display."""
+
+    tab_description: ui.TabDescription = lt.property(
+        default=ui.TabDescription(
+            title="Stream Display With Sidebar",
+            icon="science",
+            path="/stream_display_with_sidebar",
+        ),
+        readonly=True,
+    )
+
+    @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
+    def tab_ui(self) -> ui.SidebarTabSpec:
+        """Return the UI specification for the sidebar tab in the webapp."""
+        return ui.SidebarTabSpec(
+            ui_elements_sidebar=ui.UIElementList(
+                [
+                    ui.TextBlock(text="Stream display in main."),
+                ]
+            ),
+            ui_elements_main=ui.StreamDisplay(),
+        )
+
+
+class StreamDisplayPlain(OFMThing):
+    """Display a plain tab with a stream display."""
+
+    tab_description: ui.TabDescription = lt.property(
+        default=ui.TabDescription(
+            title="Stream Display Plain",
+            icon="science",
+            path="/stream_display_plain",
+        ),
+        readonly=True,
+    )
+
+    @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
+    def tab_ui(self) -> ui.PlainTabSpec:
+        """Return the UI specification for the plain tab in the webapp."""
+        return ui.PlainTabSpec()
