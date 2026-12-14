@@ -7,12 +7,12 @@
     <div class="control-component">
       <server-specified-interface :elements="elements_sidebar" />
     </div>
-    <div class="view-component uk-width-expand server-specified-main">
+    <div class="view-component uk-width-expand uk-flex uk-flex-column">
       <streamDisplay v-if="elements_main.length === 0" :stream-id="setStreamId" />
       <server-specified-interface v-else :elements="elements_main" />
     </div>
   </div>
-  <div v-else class="uk-height-1-1 uk-margin-remove uk-padding-remove server-specified-main">
+  <div v-else class="uk-height-1-1 uk-margin-remove uk-padding-remove uk-flex uk-flex-column">
     <server-specified-interface :elements="elements" />
   </div>
 </template>
@@ -76,10 +76,4 @@ export default {
 };
 </script>
 
-<style lang="less" scoped>
-.server-specified-main {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-</style>
+<style lang="less" scoped></style>
