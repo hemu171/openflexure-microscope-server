@@ -11,16 +11,18 @@ import { test, expect } from "./fixtures.js";
 
 test.describe("ActionLogThing", () => {
   test("test", async ({ page }) => {
+    await page.goto("http://localhost:5000/#/view");
     await page.getByRole("link", { name: "science Action Log" }).click();
     await expect(page.locator("#action_log-tab-content")).toMatchAriaSnapshot(`
     - paragraph: Do some sort of action and see the log below
     - button "Test Action"
     `);
     await page.getByRole("button", { name: "Test Action" }).click();
+    await page.getByRole("button", { name: "Show full log" }).click();
     await expect(page.locator("#action_log-tab-content")).toMatchAriaSnapshot(`
     - paragraph: Do some sort of action and see the log below
-    - button "Show full log"
-    - text: The task completed successfully.
+    - button "Hide full log"
+    - text: "The task completed successfully. Test action called with name: example The task completed successfully."
     - button "Test Action"
     `);
   });
