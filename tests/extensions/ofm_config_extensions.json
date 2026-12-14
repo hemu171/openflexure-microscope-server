@@ -2,13 +2,13 @@
     "base_config_file": "../../ofm_config_simulation.json",
     "patch": {
         "things": {
-            "plain_thing": {
+            "plain": {
                 "class": "ofm_extension_fixtures.fixture_things:PlainThing"
             },
-            "sidebar_thing": {
+            "sidebar": {
                 "class": "ofm_extension_fixtures.fixture_things:SidebarThing"
             },
-            "action_log_thing": {
+            "action_log": {
                 "class": "ofm_extension_fixtures.fixture_things:ActionLogThing"
             }
         }
