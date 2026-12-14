@@ -45,7 +45,7 @@
     </simple-accordion>
     <mini-stream-display
       v-else-if="element.element_type === 'mini_stream_display'"
-      :stream-display-data="element"
+      :stream-id="element.stream_id"
     />
     <div v-else-if="element.element_type === 'container'" :class="element.css_class">
       <server-specified-interface
