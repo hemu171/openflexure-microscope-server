@@ -412,6 +412,12 @@ class MiniStreamDisplay(BaseModel):
     stream_id: str
 
 
+class StreamDisplay(BaseModel):
+    """The data required for creating a stream display in the UI."""
+
+    element_type: Literal["stream_display"] = "stream_display"
+
+
 UIElementModels = (
     HeaderBlock
     | TextBlock
@@ -436,7 +442,7 @@ class PlainTabSpec(TabSpec):
     """The data required for adding a plain tab to the WebApp."""
 
     tab_spec: Literal["plain"] = "plain"
-    ui_elements: "UIElementList"
+    ui_elements: "UIElementList | StreamDisplay" = Field(default_factory=StreamDisplay)
 
 
 class SidebarTabSpec(TabSpec):
@@ -444,7 +450,9 @@ class SidebarTabSpec(TabSpec):
 
     tab_spec: Literal["sidebar"] = "sidebar"
     ui_elements_sidebar: "UIElementList"
-    ui_elements_main: "UIElementList"
+    ui_elements_main: "UIElementList | StreamDisplay" = Field(
+        default_factory=StreamDisplay
+    )
 
 
 TabSpecResponse = Annotated[
