@@ -2,7 +2,7 @@
   <div
     v-for="(element, index) in elements"
     :key="index"
-    :class="[element.element_type, 'uk-margin']"
+    :class="[element.element_type.replace(/_/g, '-') + '-container', 'uk-margin']"
   >
     <!-- eslint-disable vue/no-v-html -->
     <component :is="'h' + element.level" v-if="element.element_type === 'header_block'">
@@ -43,7 +43,6 @@
         @changed="propertyChanged(index, $event)"
       />
     </simple-accordion>
-    <!-- TODO sort the stream_id-->
     <mini-stream-display
       v-else-if="element.element_type === 'mini_stream_display'"
       :stream-display-data="element"
@@ -115,7 +114,7 @@ export default {
 </script>
 
 <style scoped lang="less">
-.mini_stream_display {
+.mini-stream-display-container {
   display: flex;
   flex: 1 1 0;
   min-width: 0;
@@ -123,7 +122,7 @@ export default {
   margin: 0 !important;
 }
 
-.mini_stream_display :deep(.stream-display img) {
+.mini-stream-display-container :deep(.stream-display img) {
   inset: 0;
   width: 100%;
   height: 100%;
