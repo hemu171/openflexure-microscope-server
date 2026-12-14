@@ -13,7 +13,7 @@
     </div>
   </div>
   <div v-else class="uk-height-1-1 uk-margin-remove uk-padding-remove uk-flex uk-flex-column">
-    <streamDisplay v-if="elements_main.length === 0" :stream-id="setStreamId" />
+    <streamDisplay v-if="elements.length === 0" :stream-id="setStreamId" />
     <server-specified-interface v-else :elements="elements" />
   </div>
 </template>
