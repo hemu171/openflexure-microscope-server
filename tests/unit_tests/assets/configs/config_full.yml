@@ -1,4 +1,4 @@
-# Configuration for the OpenFlexure Microscope Server
+# Configuration for the OpenFlexure Microscope Server.
 
 # This specifies the base configuration file used.
 base_config_file: "openflexure_microscope_server::ofm_config_full.json"
