@@ -2,9 +2,7 @@
   <div
     v-for="(element, index) in elements"
     :key="index"
-    :class="
-      element.element_type === 'stream_display' ? 'server-specified-stream-slot' : 'uk-margin'
-    "
+    :class="[element.element_type, 'uk-margin']"
   >
     <!-- eslint-disable vue/no-v-html -->
     <component :is="'h' + element.level" v-if="element.element_type === 'header_block'">
@@ -45,8 +43,9 @@
         @changed="propertyChanged(index, $event)"
       />
     </simple-accordion>
-    <server-specified-stream-display
-      v-else-if="element.element_type === 'stream_display'"
+    <!-- TODO sort the stream_id-->
+    <mini-stream-display
+      v-else-if="element.element_type === 'mini_stream_display'"
       :stream-display-data="element"
     />
     <div v-else-if="element.element_type === 'container'" :class="element.css_class">
@@ -60,21 +59,21 @@
 </template>
 
 <script>
+import MiniStreamDisplay from "../genericComponents/miniStreamDisplay.vue";
 import SimpleAccordion from "../genericComponents/simpleAccordion.vue";
 import ServerSpecifiedPropertyControl from "./serverSpecifiedPropertyControl.vue";
 import ServerSpecifiedActionButton from "./serverSpecifiedActionButton.vue";
 import ServerSpecifiedActionButtonWithLog from "./serverSpecifiedActionButtonWithLog.vue";
-import ServerSpecifiedStreamDisplay from "./serverSpecifiedStreamDisplay.vue";
 
 export default {
   name: "ServerSpecifiedInterface",
 
   components: {
+    MiniStreamDisplay,
     SimpleAccordion,
     ServerSpecifiedPropertyControl,
     ServerSpecifiedActionButton,
     ServerSpecifiedActionButtonWithLog,
-    ServerSpecifiedStreamDisplay,
   },
 
   props: {
@@ -115,9 +114,19 @@ export default {
 };
 </script>
 
-<style lang="less">
-.server-specified-stream-slot {
+<style scoped lang="less">
+.mini_stream_display {
+  display: flex;
   flex: 1 1 0;
+  min-width: 0;
   min-height: 0;
+  margin: 0 !important;
+}
+
+.mini_stream_display :deep(.stream-display img) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 </style>

@@ -10,6 +10,12 @@
             },
             "action_log_thing": {
                 "class": "ofm_extension_fixtures.fixture_things:ActionLogThing"
+            },
+            "mini_stream_display_sidebar": {
+                "class": "ofm_extension_fixtures.fixture_things:MiniStreamDisplaySidebar"
+            },
+            "mini_stream_display_plain": {
+                "class": "ofm_extension_fixtures.fixture_things:MiniStreamDisplayPlain"
             }
         }
     }
