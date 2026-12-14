@@ -13,6 +13,7 @@ from typing import (
     TypeVar,
 )
 
+from prometheus_client import Counter
 from pydantic import BaseModel
 
 import labthings_fastapi as lt
@@ -53,6 +54,10 @@ from openflexure_microscope_server.ui import (
 )
 
 SettingModelType = TypeVar("SettingModelType", bound=BaseModel)
+
+capture_counter = Counter(
+    "openflexure_scan_captured", "Number captures", ["capture_decision"]
+)
 
 
 class WorkflowStartError(lt.exceptions.InvocationError):
@@ -655,7 +660,9 @@ class HistoScanWorkflow(RectGridWorkflow[HistoScanSettingsModel], SmartStackMixi
                 # Return early if the image is background.
                 msg = f"Skipping {xyz_pos} as it is {bg_message}."
                 self.logger.info(msg)
+                capture_counter.labels("skipped_background").inc()
                 return False, None, 0
+        capture_counter.labels("saved").inc()
 
         return self._perform_smart_stack(settings, xyz_pos)
 
