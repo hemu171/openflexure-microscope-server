@@ -313,6 +313,11 @@ class SmartScanThing(OFMThing):
         return self._ongoing_scan
 
     def _get_scan_dir(self, scan_name: str) -> ScanDirectory:
+        """Get the directory of a scan that already exists."""
+        # Check the scan is in the directory to stop attempts at abiitrary path
+        # traversal.
+        if self.gallery_db_engine.get(scan_name) is None:
+            raise RuntimeError(f"{scan_name} is not a scan.")
         return ScanDirectory(scan_name, self.data_dir)
 
     @lt.property
@@ -757,6 +762,11 @@ class SmartScanThing(OFMThing):
 
     def _delete_scan(self, scan_name: str) -> bool:
         """Delete a scan."""
+        # Check that the scan exists in the database before deleting. This is essential
+        # to stop arbitrary deletion of directories.
+        if self.gallery_db_engine.get(scan_name) is None:
+            self.logger.error(f"{scan_name} is not a scan.")
+            return False
         if self._ongoing_scan is not None and scan_name == self.ongoing_scan.name:
             self.logger.error("Attempted to delete ongoing scan.")
             return False
