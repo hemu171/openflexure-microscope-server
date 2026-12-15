@@ -102,7 +102,7 @@ It's recommended to use two parallel terminal tabs or sessions (Terminal A, Term
 Run at repository root level in `Terminal A`, ensure the package is installed, ie. `pip install -e .`:
 
 ``` bash
-openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
+openflexure-microscope-server --fallback -c ./config_simulation.yml
 ```
 
 Run inside webapp sub-directory `cd webapp` from `Terminal B`:
@@ -114,7 +114,7 @@ npm run test:integration
 Single command for local testing, (run at repository root level)
 
 ```bash
-cd webapp || { echo -e "\nError: Go to repository root directory level and retry\n"; return 1; } && npm run lint && npm run lint:style && npm run build && cd .. && pip install -e . && openflexure-microscope-server --fallback -c ./ofm_config_simulation.json & SERVER_PID=$! ; sleep 10 ; cd webapp && { npm run test:unit && npm run test:integration; } ; EXIT_CODE=$? ; kill $SERVER_PID ; [ $EXIT_CODE -eq 0 ] && echo 'Test-end' || echo -e '\nError: Test sequence failed\n'
+cd webapp || { echo -e "\nError: Go to repository root directory level and retry\n"; return 1; } && npm run lint && npm run lint:style && npm run build && cd .. && pip install -e . && openflexure-microscope-server --fallback -c ./config_simulation.yml & SERVER_PID=$! ; sleep 10 ; cd webapp && { npm run test:unit && npm run test:integration; } ; EXIT_CODE=$? ; kill $SERVER_PID ; [ $EXIT_CODE -eq 0 ] && echo 'Test-end' || echo -e '\nError: Test sequence failed\n'
 
 ```
 
