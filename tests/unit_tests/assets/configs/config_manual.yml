@@ -1,4 +1,4 @@
-# Manual configuration.
+# Configuration for the manual OpenFlexure Microscope with webcam optics.
 
 # This specifies the base configuration file used.
 base_config_file: "openflexure_microscope_server::ofm_config_manual.json"

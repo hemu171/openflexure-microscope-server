@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 HEADING = {
-    "manual": "# Manual configuration.",
+    "manual": "# Configuration for the manual OpenFlexure Microscope with webcam optics.",
     "full": "# Configuration for the OpenFlexure Microscope Server.",
     "full-hq": (
         "# Configuration for the OpenFlexure Microscope Server with a Raspberry Pi "
