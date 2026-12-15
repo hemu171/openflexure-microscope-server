@@ -11,7 +11,7 @@ of the repository the server can be started with run:
 
 .. code-block:: bash
 
-    openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
+    openflexure-microscope-server --fallback -c ./config_simulation.yml
 
 
 Note: If you are using Windows, we advise running this command in PowerShell.

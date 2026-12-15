@@ -1,0 +1,10 @@
+# Simulation configuration with a number of test extensions for integration testing.
+base_config_file: "openflexure_microscope_server::ofm_config_simulation.json"
+
+# Patch to include the extensions
+
+patch:
+  things:
+    plain: ofm_extension_fixtures.fixture_things:PlainThing
+    sidebar: ofm_extension_fixtures.fixture_things:SidebarThing
+    action_log: ofm_extension_fixtures.fixture_things:ActionLogThing

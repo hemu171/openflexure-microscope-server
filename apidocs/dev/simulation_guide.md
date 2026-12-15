@@ -20,7 +20,7 @@ The simulation server GUI is a copy of the GUI you would find on the hardware wi
 2. **Run the simulation server** using the following command:
 
    ```bash
-   openflexure-microscope-server --fallback -c ./ofm_config_simulation.json
+   openflexure-microscope-server --fallback -c ./config_simulation.yml
    ```
 
    > Note: If you are using Windows, we advise running this command in PowerShell. If it doesn't work this, might be a permission issue on managed machines, in which case try executing the command in a CMD terminal.
