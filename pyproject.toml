@@ -31,6 +31,8 @@ dependencies = [
   "simplejpeg >= 1.8.2",
   "semver ~= 3.0",
   "SQLAlchemy ~= 2.0.51",
+  "config-patching==0.1.0",
+  "pyyaml",
 ]
 
 [project.optional-dependencies]
@@ -56,6 +58,7 @@ manual = [
 
 [project.scripts]
 openflexure-microscope-server = "openflexure_microscope_server.server:serve_from_cli"
+ofm-generate-config = "openflexure_microscope_server.generate_config:generate_main"
 
 
 [project.urls]
@@ -177,6 +180,7 @@ section-order = ["future", "standard-library", "third-party", "ours", "first-par
 
 [tool.ruff.lint.isort.sections]
 ours = [
+    "config_patching",
     "openflexure_stitching",
     "sangaboard",
     "labthings_fastapi",
