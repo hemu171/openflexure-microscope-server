@@ -17,10 +17,11 @@ test.describe("ActionLogThing", () => {
     - button "Test Action"
     `);
     await page.getByRole("button", { name: "Test Action" }).click();
+    await page.getByRole("button", { name: "Show full log" }).click();
     await expect(page.locator("#action_log-tab-content")).toMatchAriaSnapshot(`
     - paragraph: Do some sort of action and see the log below
-    - button "Show full log"
-    - text: The task completed successfully.
+    - button "Hide full log"
+    - text: "The task completed successfully. Test action called with name: example The task completed successfully."
     - button "Test Action"
     `);
   });
