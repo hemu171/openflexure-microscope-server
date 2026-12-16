@@ -123,11 +123,16 @@ pytest:
   script:
     - pytest
     - mv .coverage .coverage.main
+    - ./picamera_tests.py unzip
+    - coverage combine
+    # Use -i to ignore file changing between the two runs. We check the relevant ones.
+    - coverage report -i --precision=2
+    - coverage xml -i
   artifacts:
     when: always
     paths:
       - report.xml
-      - .coverage.main
+      - coverage.xml
 
 # JavaScript linting and testing
 # ESLint, StyleLint and ViTest
@@ -139,6 +144,7 @@ javascript-lint-and-test:
     - npm run lint:style
     # Run with :leaks which is slower but detects async leaks.
     - npm run test:unit:leaks
+    - node -p "'JS statements ' + require('./coverage/coverage-summary.json').total.statements.pct + '%'"
   artifacts:
     when: always
     paths:
@@ -155,15 +161,13 @@ combined-tests:
     - job: javascript-lint-and-test
       artifacts: true
   script:
-    - ./picamera_tests.py unzip
-    - coverage combine
-    # Use -i to ignore file changing between the two runs. We check the relevant ones.
-    - coverage report -i
-    - coverage xml -i
     - ./combine_py_js_coverage.py
   coverage: '/Combined coverage: ([01-9\.]+)%$/'
   artifacts:
     when: always
+    paths:
+      - python-badge.json
+      - js-badge.json
     reports:
       junit: report.xml
       coverage_report:
