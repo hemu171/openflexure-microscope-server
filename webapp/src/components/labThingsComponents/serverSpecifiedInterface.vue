@@ -1,5 +1,5 @@
 <template>
-  <div v-for="(element, index) in elements" :key="index" :class="'uk-margin'">
+  <div v-for="(element, index) in elements" :key="index" class="'uk-margin'">
     <!-- eslint-disable vue/no-v-html -->
     <component :is="'h' + element.level" v-if="element.element_type === 'header_block'">
       <span v-html="element.text"></span>
