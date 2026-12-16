@@ -7,6 +7,18 @@ import os
 import xml.etree.ElementTree as ET
 
 
+def write_badge(name: str, covered: int, total: int) -> None:
+    """Write a Shields.io endpoint for statement coverage."""
+    badge = {
+        "schemaVersion": 1,
+        "label": f"{name} coverage",
+        "message": f"{covered / total:.2%}" if total else "N/A",
+        "color": "blue" if total else "lightgrey",
+    }
+    with open(f"{name.lower()}-badge.json", "w", encoding="utf-8") as output:
+        json.dump(badge, output)
+
+
 def main() -> None:
     """Read and combine the python and javascript coverage."""
     tree = ET.parse("coverage.xml")
@@ -32,6 +44,9 @@ def main() -> None:
         f"Javascript has {js_statements} statements where {js_statements_covered} "
         "are covered."
     )
+
+    write_badge("Python", python_statements_covered, python_statements)
+    write_badge("JS", js_statements_covered, js_statements)
 
     total_statements = js_statements + python_statements
     total_statements_covered = js_statements_covered + python_statements_covered
