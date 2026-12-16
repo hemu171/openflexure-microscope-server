@@ -1,8 +1,8 @@
 # OpenFlexure Microscope Software
 
-[![Python coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/v3/coverage.svg?job=pytest&key_text=Python+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=v3)
-[![JS coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/v3/coverage.svg?job=javascript-lint-and-test&key_text=JS+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=v3)
-[![Combined coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/v3/coverage.svg?job=combined-tests&key_text=Combined+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=v3)
+[![Python coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/%{current_ref}/coverage.svg?job=pytest&key_text=Python+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=%{current_ref})
+[![JS coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/%{current_ref}/coverage.svg?job=javascript-lint-and-test&key_text=JS+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=%{current_ref})
+[![Combined coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/%{current_ref}/coverage.svg?job=combined-tests&key_text=Combined+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=%{current_ref})
 
 > ## This is the v3 development branch
 > We are no longer actively developing v2, but v3 is not yet released.
