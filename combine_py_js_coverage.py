@@ -9,11 +9,24 @@ import xml.etree.ElementTree as ET
 
 def write_badge(name: str, covered: int, total: int) -> None:
     """Write a Shields.io endpoint for statement coverage."""
+    # Match GitLab's default test coverage badge colours.
+    ratio = covered / total if total else None
+    if ratio is None:
+        colour = "#9f9f9f"
+    elif ratio >= 0.95:
+        colour = "#4c1"
+    elif ratio >= 0.90:
+        colour = "#a3c51c"
+    elif ratio >= 0.75:
+        colour = "#dfb317"
+    else:
+        colour = "#e05d44"
+
     badge = {
         "schemaVersion": 1,
         "label": f"{name} coverage",
-        "message": f"{covered / total:.2%}" if total else "N/A",
-        "color": "blue" if total else "lightgrey",
+        "message": f"{ratio:.2%}" if ratio is not None else "N/A",
+        "color": colour,
     }
     with open(f"{name.lower()}-badge.json", "w", encoding="utf-8") as output:
         json.dump(badge, output)
