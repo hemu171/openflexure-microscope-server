@@ -1,9 +1,5 @@
 <template>
-  <div
-    v-for="(element, index) in elements"
-    :key="index"
-    :class="[element.element_type.replace(/_/g, '-') + '-container', 'uk-margin']"
-  >
+  <div v-for="(element, index) in elements" :key="index" :class="'uk-margin'">
     <!-- eslint-disable vue/no-v-html -->
     <component :is="'h' + element.level" v-if="element.element_type === 'header_block'">
       <span v-html="element.text"></span>
@@ -113,19 +109,4 @@ export default {
 };
 </script>
 
-<style scoped lang="less">
-.mini-stream-display-container {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
-  margin: 0 !important;
-}
-
-.mini-stream-display-container :deep(.stream-display img) {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-</style>
+<style lang="less"></style>

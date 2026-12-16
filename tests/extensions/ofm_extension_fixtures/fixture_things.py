@@ -110,9 +110,13 @@ class MiniStreamDisplaySidebar(OFMThing):
             ),
             ui_elements_main=ui.UIElementList(
                 [
-                    ui.TextBlock(text="Mini stream in main tab."),
-                    ui.MiniStreamDisplay(
-                        stream_id="test_stream",
+                    ui.Container(
+                        css_class="uk-width-medium",
+                        children=ui.UIElementList(
+                            [
+                                ui.MiniStreamDisplay(stream_id="test_stream"),
+                            ]
+                        ),
                     ),
                 ]
             ),
@@ -138,8 +142,13 @@ class MiniStreamDisplayPlain(OFMThing):
             ui_elements=ui.UIElementList(
                 [
                     ui.TextBlock(text="Mini stream in plain tab."),
-                    ui.MiniStreamDisplay(
-                        stream_id="test_stream",
+                    ui.Container(
+                        css_class="uk-width-medium",
+                        children=ui.UIElementList(
+                            [
+                                ui.MiniStreamDisplay(stream_id="test_stream"),
+                            ]
+                        ),
                     ),
                 ]
             ),
