@@ -1,5 +1,5 @@
 <template>
-  <div v-for="(element, index) in elements" :key="index" class="uk-margin">
+  <div v-for="(element, index) in elements" :key="index" :class="'uk-margin'">
     <!-- eslint-disable vue/no-v-html -->
     <component :is="'h' + element.level" v-if="element.element_type === 'header_block'">
       <span v-html="element.text"></span>
@@ -39,8 +39,8 @@
         @changed="propertyChanged(index, $event)"
       />
     </simple-accordion>
-    <stream-display
-      v-else-if="element.element_type === 'stream_display'"
+    <mini-stream-display
+      v-else-if="element.element_type === 'mini_stream_display'"
       :stream-id="element.stream_id"
     />
     <div v-else-if="element.element_type === 'container'" :class="element.css_class">
@@ -54,21 +54,21 @@
 </template>
 
 <script>
+import MiniStreamDisplay from "../genericComponents/miniStreamDisplay.vue";
 import SimpleAccordion from "../genericComponents/simpleAccordion.vue";
 import ServerSpecifiedPropertyControl from "./serverSpecifiedPropertyControl.vue";
 import ServerSpecifiedActionButton from "./serverSpecifiedActionButton.vue";
 import ServerSpecifiedActionButtonWithLog from "./serverSpecifiedActionButtonWithLog.vue";
-import StreamDisplay from "@/components/tabContentComponents/streamContent.vue";
 
 export default {
   name: "ServerSpecifiedInterface",
 
   components: {
+    MiniStreamDisplay,
     SimpleAccordion,
     ServerSpecifiedPropertyControl,
     ServerSpecifiedActionButton,
     ServerSpecifiedActionButtonWithLog,
-    StreamDisplay,
   },
 
   props: {

@@ -8,12 +8,16 @@
       <server-specified-interface :elements="elements_sidebar" />
     </div>
     <div class="view-component uk-width-expand">
-      <streamDisplay v-if="elements_main.length === 0" :stream-id="setStreamId" />
+      <streamDisplay
+        v-if="elements_main?.element_type === 'stream_display'"
+        :stream-id="setStreamId"
+      />
       <server-specified-interface v-else :elements="elements_main" />
     </div>
   </div>
   <div v-else class="uk-height-1-1 uk-margin-remove uk-padding-remove">
-    <server-specified-interface :elements="elements" />
+    <streamDisplay v-if="elements?.element_type === 'stream_display'" :stream-id="setStreamId" />
+    <server-specified-interface v-else :elements="elements" />
   </div>
 </template>
 
@@ -76,4 +80,4 @@ export default {
 };
 </script>
 
-<style lang="less"></style>
+<style lang="less" scoped></style>
