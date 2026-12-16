@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.js";
+import { test, expect } from "../fixtures/playwright.js";
 
 /**
  * Executes browser interactions to validate the Logging component UI state.
