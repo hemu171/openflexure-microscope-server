@@ -110,6 +110,7 @@ class MiniStreamDisplaySidebar(OFMThing):
             ),
             ui_elements_main=ui.UIElementList(
                 [
+                    ui.TextBlock(text="Mini stream in main tab."),
                     ui.Container(
                         css_class="uk-width-medium",
                         children=ui.UIElementList(
