@@ -1,8 +1,8 @@
 # OpenFlexure Microscope Software
 
-[![Python coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/%{current_ref}/coverage.svg?job=pytest&key_text=Python+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=%{current_ref})
-[![JS coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/%{current_ref}/coverage.svg?job=javascript-lint-and-test&key_text=JS+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=%{current_ref})
-[![Combined coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/%{current_ref}/coverage.svg?job=combined-tests&key_text=Combined+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=%{current_ref})
+[![v3 Python coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fgitlab.com%2Fopenflexure%2Fopenflexure-microscope-server%2F-%2Fjobs%2Fartifacts%2Fv3%2Fraw%2Fpython-badge.json%3Fjob%3Dcombined-tests&label=v3+Python+coverage)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=v3)
+[![v3 JS coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fgitlab.com%2Fopenflexure%2Fopenflexure-microscope-server%2F-%2Fjobs%2Fartifacts%2Fv3%2Fraw%2Fjs-badge.json%3Fjob%3Dcombined-tests&label=v3+JS+coverage)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=v3)
+[![v3 combined coverage](https://gitlab.com/openflexure/openflexure-microscope-server/badges/v3/coverage.svg?job=combined-tests&key_text=v3+combined+coverage&key_width=150)](https://gitlab.com/openflexure/openflexure-microscope-server/-/pipelines?ref=v3)
 
 > ## This is the v3 development branch
 > We are no longer actively developing v2, but v3 is not yet released.

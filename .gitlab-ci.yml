@@ -128,7 +128,6 @@ pytest:
     # Use -i to ignore file changing between the two runs. We check the relevant ones.
     - coverage report -i --precision=2
     - coverage xml -i
-  coverage: '/([0-9.]+%)$/'
   artifacts:
     when: always
     paths:
@@ -146,7 +145,6 @@ javascript-lint-and-test:
     # Run with :leaks which is slower but detects async leaks.
     - npm run test:unit:leaks
     - node -p "'JS statements ' + require('./coverage/coverage-summary.json').total.statements.pct + '%'"
-  coverage: '/^JS statements [0-9.]+%$/'
   artifacts:
     when: always
     paths:
@@ -167,6 +165,9 @@ combined-tests:
   coverage: '/Combined coverage: ([01-9\.]+)%$/'
   artifacts:
     when: always
+    paths:
+      - python-badge.json
+      - js-badge.json
     reports:
       junit: report.xml
       coverage_report:
