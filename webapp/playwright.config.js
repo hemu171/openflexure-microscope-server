@@ -1,7 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
-  testDir: "./src/tests/integration",
   testMatch: "**/*.browser.js",
 
   // Fail the build on CI if accidentally left test.only in the source code.
@@ -16,8 +15,14 @@ export default defineConfig({
 
   projects: [
     {
-      name: "chromium",
+      name: "chromium-integration",
       use: { ...devices["Desktop Chrome"] },
+      testDir: "./src/tests/integration",
+    },
+    {
+      name: "chromium-extensions",
+      use: { ...devices["Desktop Chrome"] },
+      testDir: "./src/tests/extensions",
     },
   ],
 

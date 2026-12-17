@@ -189,7 +189,7 @@ build:
       - "apidocs"
 
 # Playwright UI Integration Tests
-test_integration_playwright:
+.playwright-setup:
   stage: integration
   extends: .default_rules
   image: python:3.13-trixie
@@ -200,16 +200,10 @@ test_integration_playwright:
     - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
     - apt-get install -y nodejs
     - pip install -e .
-    - pip install -e tests/extensions
     - cd webapp
     - npm ci
     - npx playwright install chromium --with-deps
     - cd ..
-  script:
-    - openflexure-microscope-server -c tests/extensions/config_simulation_with_extensions.yml &
-    - cd webapp
-    - npx wait-on -t 60000 http-get://localhost:5000
-    - npm run test:integration
   after_script:
     # The `|| true` guards ensure a missing folder doesn't fail the cleanup step.
     - mv webapp/test-results ./test-results || true
@@ -226,6 +220,23 @@ test_integration_playwright:
       - playwright-report/
       - test-results/
       - webapp_integration_results.xml
+
+test_integration_playwright:
+  extends: .playwright-setup
+  script:
+    - openflexure-microscope-server -c config_simulation.yml &
+    - cd webapp
+    - npx wait-on -t 60000 http-get://localhost:5000
+    - npm run test:integration
+
+test_integration_playwright_extensions:
+  extends: .playwright-setup
+  script:
+    - pip install -e tests/extensions
+    - openflexure-microscope-server -c tests/extensions/config_simulation_with_extensions.yml &
+    - cd webapp
+    - npx wait-on -t 60000 http-get://localhost:5000
+    - npm run test:integration:extensions
 
 build-docs:
   extends:
