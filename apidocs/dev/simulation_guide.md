@@ -21,7 +21,7 @@ The simulation server GUI is a copy of the GUI you would find on the hardware wi
    openflexure-microscope-server --fallback -c ./config_simulation.yml
    ```
 
-   > Note: If you are using Windows, we advise running this command in PowerShell. If it doesn't work this, might be a permission issue on managed machines, in which case try executing the command in a CMD terminal.
+   > Note: If you are using Windows, we advise running this command in PowerShell. If it doesn't work, this might be a permission issue on managed machines, in which case try executing the command in a CMD terminal.
 
 This can fail with an error that the chosen port is already in use. In that case, append `--port 8081`
 
