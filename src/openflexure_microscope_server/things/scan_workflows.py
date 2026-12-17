@@ -929,15 +929,24 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
     _planner_cls = RegularGridPlanner
     _settings_model = CChipScanSettingsModel
 
-    overlap: float = lt.setting(default=0.1, ge=0.1, le=0.7)
+    overlap: float = lt.setting(default=0.2, ge=0.1, le=0.7)
     """The fraction that adjacent images should overlap in x and y.
 
     This must be between 0.1 and 0.7.
     """
-    x_count: int = lt.setting(default=5, readonly=False)
+    x_count: int = lt.setting(default=6, readonly=False)
     """The number of columns in the scan."""
-    y_count: int = lt.setting(default=7, readonly=False)
+    y_count: int = lt.setting(default=8, readonly=False)
     """The number of rows in the scan."""
+
+    autofocus_dz: int = lt.setting(default=1000, ge=400, le=3000)
+    """The z distance to perform an autofocus in steps.
+
+    Must be greater than or equal to 400, and less than or equal to 3000.
+
+    Note that 200 steps is the backlash correction size, so the value
+    must be above this. 3000 is a sensible limit for 20x objectives.
+    """
 
     stack_images_to_save: int = lt.setting(default=9, readonly=False)
     """The number of images to save in a stack.
@@ -958,6 +967,14 @@ class CChipWorkflow(RectGridWorkflow[CChipScanSettingsModel]):
         return StackParams(
             stack_dz=self.stack_dz, images_to_save=self.stack_images_to_save
         )
+
+    def _get_stitching_settings_model(
+        self, save_resolution: tuple[int, int]
+    ) -> StitchingSettings:
+        """Set the correlation mask radius for CChip stitching."""
+        settings = super()._get_stitching_settings_model(save_resolution)
+        settings.corr_mask_radius = 15
+        return settings
 
     def _build_scan_settings(self, base_kwargs: dict) -> CChipScanSettingsModel:
         """Construct the SettingModel for all_settings."""
