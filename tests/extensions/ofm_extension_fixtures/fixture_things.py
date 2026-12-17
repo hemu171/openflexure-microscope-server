@@ -82,3 +82,118 @@ class ActionLogThing(OFMThing):
     def test_action(self, name: str | None = None) -> None:
         """A test action that does nothing."""
         self.logger.info("Test action called with name: %s", name)
+
+
+class MiniStreamDisplaySidebar(OFMThing):
+    """Display a sidebar tab with a mini stream display."""
+
+    tab_description: ui.TabDescription = lt.property(
+        default=ui.TabDescription(
+            title="Mini Stream Display With Sidebar",
+            icon="science",
+            path="/mini_stream_display_with_sidebar",
+        ),
+        readonly=True,
+    )
+
+    @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
+    def tab_ui(self) -> ui.SidebarTabSpec:
+        """Return the UI specification for the sidebar tab in the webapp."""
+        return ui.SidebarTabSpec(
+            ui_elements_sidebar=ui.UIElementList(
+                [
+                    ui.TextBlock(text="Mini stream in sidebar."),
+                    ui.MiniStreamDisplay(
+                        stream_id="test_stream",
+                    ),
+                ]
+            ),
+            ui_elements_main=ui.UIElementList(
+                [
+                    ui.TextBlock(text="Mini stream in main tab."),
+                    ui.Container(
+                        css_class="uk-width-medium",
+                        children=ui.UIElementList(
+                            [
+                                ui.MiniStreamDisplay(stream_id="test_stream"),
+                            ]
+                        ),
+                    ),
+                ]
+            ),
+        )
+
+
+class MiniStreamDisplayPlain(OFMThing):
+    """Display a plain tab with a mini stream display."""
+
+    tab_description: ui.TabDescription = lt.property(
+        default=ui.TabDescription(
+            title="Mini Stream Display Plain",
+            icon="science",
+            path="/mini_stream_display_plain",
+        ),
+        readonly=True,
+    )
+
+    @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
+    def tab_ui(self) -> ui.PlainTabSpec:
+        """Return the UI specification for the plain tab in the webapp."""
+        return ui.PlainTabSpec(
+            ui_elements=ui.UIElementList(
+                [
+                    ui.TextBlock(text="Mini stream in plain tab."),
+                    ui.Container(
+                        css_class="uk-width-medium",
+                        children=ui.UIElementList(
+                            [
+                                ui.MiniStreamDisplay(stream_id="test_stream"),
+                            ]
+                        ),
+                    ),
+                ]
+            ),
+        )
+
+
+class StreamDisplaySidebar(OFMThing):
+    """Display a sidebar tab with a stream display."""
+
+    tab_description: ui.TabDescription = lt.property(
+        default=ui.TabDescription(
+            title="Stream Display With Sidebar",
+            icon="science",
+            path="/stream_display_with_sidebar",
+        ),
+        readonly=True,
+    )
+
+    @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
+    def tab_ui(self) -> ui.SidebarTabSpec:
+        """Return the UI specification for the sidebar tab in the webapp."""
+        return ui.SidebarTabSpec(
+            ui_elements_sidebar=ui.UIElementList(
+                [
+                    ui.TextBlock(text="Stream display in main."),
+                ]
+            ),
+            ui_elements_main=ui.StreamDisplay(),
+        )
+
+
+class StreamDisplayPlain(OFMThing):
+    """Display a plain tab with a stream display."""
+
+    tab_description: ui.TabDescription = lt.property(
+        default=ui.TabDescription(
+            title="Stream Display Plain",
+            icon="science",
+            path="/stream_display_plain",
+        ),
+        readonly=True,
+    )
+
+    @lt.endpoint("get", "tab_ui", responses=ui.WEBAPP_TAB_RESPONSE)
+    def tab_ui(self) -> ui.PlainTabSpec:
+        """Return the UI specification for the plain tab in the webapp."""
+        return ui.PlainTabSpec()
