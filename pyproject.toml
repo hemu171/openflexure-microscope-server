@@ -67,19 +67,28 @@ ofm-generate-config = "openflexure_microscope_server.generate_config:generate_ma
 "Source" = "https://gitlab.com/openflexure/openflexure-microscope-server/"
 
 [build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
-# The [tool.poetry] metadata has been removed from this file, because 
-# we have switched to Pipenv for dependency management and setuptools
-# for the build system.  All metadata has been moved either to
-# Pipfile or setup.py.
-# The one key that doesn't map over nicely is the exclusion of 
-# the node_modules folder, i.e. the line below:
-#exclude = ["**/node_modules/"] # I've tried to put this in the "packages" key but not sure it works.
-# I have left it here in case we ever switch back to Poetry, but I 
-# don't believe it's critical at present, because we don't use 
-# the Python package - we distribute a tarball directly.
+[tool.hatch.build.targets.sdist]
+include = [
+    "src"
+]
+exclude = [
+    "webapp/node_modules"
+]
+artifacts = [
+    "src/*.json",
+    "src/*.jinja",
+    "src/openflexure_microscope_server/static"
+]
+
+[tool.hatch.build.targets.wheel]
+artifacts = [
+    "src/*.json",
+    "src/*.jinja",
+    "src/openflexure_microscope_server/static"
+]
 
 [tool.mypy]
 plugins = ["pydantic.mypy"]
