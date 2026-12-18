@@ -102,3 +102,6 @@ openflexure/
 
 # Hypothesis
 .hypothesis
+
+# unlighthouse
+.unlighthouse/
