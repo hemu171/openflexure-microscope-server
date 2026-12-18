@@ -199,9 +199,12 @@ build:
   needs:
     - job: build
       artifacts: true
+  variables:
+    PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
+    CHROME_PATH: /usr/bin/chromium
   before_script:
     - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
-    - apt-get install -y nodejs
+    - apt-get update && apt-get install -y nodejs chromium
     - pip install -e .
     - cd webapp
     - npm ci
@@ -212,17 +215,37 @@ build:
     - mv webapp/test-results ./test-results || true
     - mv webapp/playwright-report ./playwright-report || true
     - mv webapp/webapp_integration_results.xml ./webapp_integration_results.xml || true
+    - mv webapp/.unlighthouse-ci ./unlighthouse-report || true
   artifacts:
     name: "playwright-screenshots-$CI_JOB_NAME-$CI_COMMIT_REF_SLUG"
     when: always
     expire_in: 1 week
-    expose_as: "Playwright Screenshots and Report"
+    expose_as: "Playwright and Unlighthouse Reports"
     reports:
       junit: webapp_integration_results.xml
     paths:
       - playwright-report/
       - test-results/
       - webapp_integration_results.xml
+      - unlighthouse-report/
+
+test_integration_playwright:
+  extends: .playwright-setup
+  script:
+    - openflexure-microscope-server -c config_simulation.yml &
+    - cd webapp
+    - npx wait-on -t 60000 http-get://localhost:5000
+    - npm run test:integration
+    - npm run test:profiling
+
+test_integration_playwright_extensions:
+  extends: .playwright-setup
+  script:
+    - pip install -e tests/extensions
+    - openflexure-microscope-server -c tests/extensions/config_simulation_with_extensions.yml &
+    - cd webapp
+    - npx wait-on -t 60000 http-get://localhost:5000
+    - npm run test:integration:extensions
 
 test_integration_playwright:
   extends: .playwright-setup

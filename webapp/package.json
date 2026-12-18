@@ -20,6 +20,7 @@
     "test:unit:leaks": "cross-env NODE_OPTIONS=--expose-gc vitest run src/tests/unit/ --detectAsyncLeaks",
     "test:integration": "playwright test --project=chromium-integration",
     "test:integration:extensions": "playwright test --project=chromium-extensions",
+    "test:profiling": "npx unlighthouse-ci --config-file ./unlighthouse.config.mjs --build-static --output-path .unlighthouse-ci",
     "build:docs": "vue-docgen -c docgen.config.js && jsdoc2md --configure .jsdoc2md.json > ../apidocs/webapp_docs/JS.md"
   },
   "dependencies": {
@@ -69,10 +70,11 @@
     "typescript-eslint": "^8.72.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.0",
-    "vue-docgen-cli": "^4.79.0"
+    "vue-docgen-cli": "^4.79.0",
+    "unlighthouse": "^0.20.0"
   },
   "overrides": {
-    "glob": "12.0"
+    "glob": "^15.0.8"
   },
   "postcss": {
     "plugins": {
