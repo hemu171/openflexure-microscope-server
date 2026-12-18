@@ -50,13 +50,15 @@ export function formatValue(value, maxDigits = 4) {
     return `{${entries.join(", ")}}`;
   }
 
-  // Attempt to coerce to number as numbers in input boxes may be represented as strings
-  let asNum = Number(value);
-  if (!Number.isNaN(asNum)) {
-    return formatNumber(asNum, maxDigits);
+  if (typeof value === "number") {
+    return formatNumber(value, maxDigits);
   }
-  // Only if the string will not coerce to a number do we output the value.
-  return value;
+  // Numeric input fields can supply strings. Blank fields carry no number.
+  if (typeof value === "string" && value.trim() !== "") {
+    const number = Number(value);
+    if (!Number.isNaN(number)) return formatNumber(number, maxDigits);
+  }
+  return String(value);
 }
 
 /**
