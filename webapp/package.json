@@ -69,10 +69,11 @@
     "typescript-eslint": "^8.72.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.0",
-    "vue-docgen-cli": "^4.79.0"
+    "vue-docgen-cli": "^4.79.0",
+    "unlighthouse": "^0.20.0"
   },
   "overrides": {
-    "glob": "12.0"
+    "glob": "^15.0.8"
   },
   "postcss": {
     "plugins": {
