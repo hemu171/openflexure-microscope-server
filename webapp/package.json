@@ -20,6 +20,7 @@
     "test:unit:leaks": "cross-env NODE_OPTIONS=--expose-gc vitest run src/tests/unit/ --detectAsyncLeaks",
     "test:integration": "playwright test --project=chromium-integration",
     "test:integration:extensions": "playwright test --project=chromium-extensions",
+    "test:profile": "npx unlighthouse-ci --config-file ./unlighthouse.config.ts --build-static --output-path .unlighthouse-ci",
     "build:docs": "vue-docgen -c docgen.config.js && jsdoc2md --configure .jsdoc2md.json > ../apidocs/webapp_docs/JS.md"
   },
   "dependencies": {
