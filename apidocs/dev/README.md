@@ -69,7 +69,6 @@ ofm activate
 ofm stop
 cd /var/openflexure
 sudo -u openflexure-ws env "PATH=$PATH" openflexure-microscope-server --fallback -c settings/ofm_config.json --host 0.0.0.0 --port 5000
-
 ```
 
 > Note: If you would like more detailed logging information from both the OpenFlexure Microscope server and the LabThings server, you can add the `--debug` argument to the end of the above command to activate `DEBUG` level logs.
@@ -82,7 +81,9 @@ To start the simulation server:
 * Activate the virtual environment that was set up during installation
 * Run the following command:
 
-`openflexure-microscope-server --fallback -c ./config_simulation.yml`
+```bash
+openflexure-microscope-server --fallback -c ./config_simulation.yml`
+```
 
 > Note: If you would like more detailed logging information from both the OpenFlexure Microscope server and the LabThings server, you can add the `--debug` argument to the end of the above command to activate `DEBUG` level logs.
 
