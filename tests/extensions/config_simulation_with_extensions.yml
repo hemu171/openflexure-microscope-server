@@ -8,3 +8,7 @@ patch:
     plain: ofm_extension_fixtures.fixture_things:PlainThing
     sidebar: ofm_extension_fixtures.fixture_things:SidebarThing
     action_log: ofm_extension_fixtures.fixture_things:ActionLogThing
+    mini_stream_display_sidebar: ofm_extension_fixtures.fixture_things:MiniStreamDisplaySidebar
+    mini_stream_display_plain: ofm_extension_fixtures.fixture_things:MiniStreamDisplayPlain
+    stream_display_sidebar: ofm_extension_fixtures.fixture_things:StreamDisplaySidebar
+    stream_display_plain: ofm_extension_fixtures.fixture_things:StreamDisplayPlain

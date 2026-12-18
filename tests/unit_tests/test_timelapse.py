@@ -24,7 +24,12 @@ from openflexure_microscope_server.things.timelapse import (
     TimelapseCaptureData,
     TimelapseGalleryInfo,
 )
-from openflexure_microscope_server.ui import ActionButton, PropertyControl, TextBlock
+from openflexure_microscope_server.ui import (
+    ActionButton,
+    PropertyControl,
+    StreamDisplay,
+    TextBlock,
+)
 
 
 @pytest.fixture
@@ -51,7 +56,8 @@ def test_timelapse_tab_description_and_ui_endpoint(timelapse_thing):
     tab_ui = timelapse_thing.tab_ui()
 
     assert tab_ui.tab_spec == "sidebar"
-    assert len(tab_ui.ui_elements_main.root) == 0
+    assert isinstance(tab_ui.ui_elements_main, StreamDisplay)
+
     intro, duration, interval, autofocus, autofocus_range, capture = (
         tab_ui.ui_elements_sidebar.root
     )

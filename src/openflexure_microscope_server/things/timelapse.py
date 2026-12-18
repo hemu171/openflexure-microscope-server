@@ -338,8 +338,7 @@ class Timelapse(OFMThing):
                     ),
                 ],
             ),
-            # An empty UIElementList in ui_elements_main provides only a stream as the main view
-            ui_elements_main=ui.UIElementList([]),
+            ui_elements_main=ui.StreamDisplay(),
         )
 
     dt: float = lt.setting(default=2.0, ge=0.2)
