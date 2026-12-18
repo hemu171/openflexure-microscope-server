@@ -174,7 +174,7 @@ export default {
             },
             {
               path: "tour",
-              component: () => import("@/components/tourComponents/tourControl.vue"),
+              component: () => import("@/components/tourComponents/tourButtons.vue"),
             },
           ],
         },
