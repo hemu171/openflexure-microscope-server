@@ -164,6 +164,9 @@ combined-tests:
   coverage: '/Combined coverage: ([01-9\.]+)%$/'
   artifacts:
     when: always
+    paths:
+      - python-badge.json
+      - js-badge.json
     reports:
       junit: report.xml
       coverage_report:
